@@ -1014,7 +1014,7 @@ th{font-size:10.5px;font-weight:500;letter-spacing:.06em}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.60 (access titles)</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.61 (read-only login)</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -4179,8 +4179,8 @@ function chatCard(j){
   if(!JobChat.avail()) return `<div class="card"><h4>Job chat</h4><div class="note">The job chat works in the online app: <a href="https://ajpirone-hash.github.io/action-project-pro/" target="_blank" rel="noopener">Action Project PRO online</a>.</div></div>`;
   return `<div class="card chatcard"><h4 style="margin-bottom:2px">💬 Job chat</h4><div class="note">Ask a question about this job. Everyone who can sign in sees it.</div>
     <div id="chatList" class="chatlist" aria-live="polite"></div>
-    <div class="chatin"><textarea id="chatText" rows="2" maxlength="2000" placeholder="Type a question about this job…"></textarea><button class="btn chatsend" id="chatSend">Send</button></div>
-    <div class="note chathint">Enter sends · Shift+Enter for a new line</div>
+    ${Cloud.isReader() ? `<div class="note chathint">Read-only sign-in: you can read the chat but not post.</div>` : `<div class="chatin"><textarea id="chatText" rows="2" maxlength="2000" placeholder="Type a question about this job…"></textarea><button class="btn chatsend" id="chatSend">Send</button></div>
+    <div class="note chathint">Enter sends · Shift+Enter for a new line</div>`}
   </div>`;
 }
 const JobChat = {
@@ -4221,7 +4221,7 @@ const JobChat = {
   },
   markSeen(id){
     const k = Cloud.enc(id), s = this.sums[k];
-    if(!s || !this.seenLoaded || s.by===Cloud.email || this.ms(s.at) <= this.ms(this.seen[k])) return;
+    if(Cloud.isReader() || !s || !this.seenLoaded || s.by===Cloud.email || this.ms(s.at) <= this.ms(this.seen[k])) return;
     const tag = k + '@' + this.ms(s.at); if(this.marking===tag) return; this.marking = tag;
     this.root().collection('seen').doc(Cloud.email).set({[k]: firebase.firestore.FieldValue.serverTimestamp()}, {merge:true}).catch(e=>console.warn('chat seen:', e.message));
   },
@@ -4257,7 +4257,7 @@ const JobChat = {
     if(atBottom || this.justSent){ box.scrollTop = box.scrollHeight; this.justSent = false; }
   },
   async send(){
-    const ta = $('#chatText'); if(!ta) return;
+    const ta = $('#chatText'); if(!ta || Cloud.isReader()) return;
     const text = ta.value.trim(); if(!text) return;
     if(text.length > 2000) return toast('That message is too long (2,000 characters max).');
     const id = this.jobId; ta.value = ''; delete this.draft[id]; this.justSent = true;
@@ -4273,7 +4273,9 @@ const JobChat = {
   wire(j){
     if(!this.avail() || !$('#chatList')) return;
     this.watch(j.id);
-    const ta = $('#chatText'); ta.value = this.draft[j.id] || '';
+    const ta = $('#chatText');
+    if(!ta){ this.draw(); const bx = $('#chatList'); bx.scrollTop = bx.scrollHeight; return; }
+    ta.value = this.draft[j.id] || '';
     ta.oninput = ()=>{ this.draft[j.id] = ta.value; };
     ta.onkeydown = e=>{ if(e.key==='Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); this.send(); } };
     $('#chatSend').onclick = ()=>this.send();
@@ -5039,7 +5041,8 @@ const ROLES = {
   manager:   {label:'Plumbing manager',         short:'Manager',         edit:'all',  what:'Can edit everything'},
   estimator: {label:'Plumbing estimator',       short:'Estimator',       edit:'all',  what:'Can edit everything'},
   pm:        {label:'Plumbing project manager', short:'Project manager', edit:'pm',   what:'Edits the Project Manager page, views jobs'},
-  dept:      {label:'Plumbing department',      short:'View only',       edit:'none', what:'Views everything, changes nothing'}
+  dept:      {label:'Plumbing department',      short:'View only',       edit:'none', what:'Views everything, changes nothing'},
+  reader:    {label:'Read only (Claude)',       short:'Read only',       edit:'none', what:'Opens jobs and files only. Can\'t post in chat or change anything'}
 };
 const roleKey = r => ROLES[r] ? r : r==='editor' ? 'manager' : 'dept';
 
@@ -5051,6 +5054,9 @@ const Cloud = {
   enc: id => encodeURIComponent(String(id)).replace(/\./g,'%2E'),
   canEdit(){ return this.role==='owner' || (ROLES[this.role]||{}).edit==='all'; },
   canEditPM(){ return this.canEdit() || this.role==='pm'; },
+  /* v0.61: the read-only login for Claude. Like Plumbing department, plus no chat posts and no "seen" marks;
+     the Firestore rules refuse every write from this title, so the app just doesn't try. */
+  isReader(){ return this.role==='reader'; },
   roleLabel(){ return this.role==='owner' ? 'Owner' : (ROLES[this.role]||ROLES.dept).label; },
   strip(json){ if(json.indexOf('"pm":')<0) return json; const o = JSON.parse(json); delete o.pm; return JSON.stringify(o); },
   /* a job from its synced doc, with its pm/ doc on top */
@@ -5157,7 +5163,7 @@ const Cloud = {
       let m = null; try{ m = await this.db.collection('members').doc(this.email).get(); }catch(_){}
       if(!m || !m.exists){ sessionStorage.setItem('apNoAccess', this.email); await this.auth.signOut().catch(()=>{}); return; }
       this.role = roleKey(m.data().role);
-      if(m.data().mustChange) await this.choosePassword(u, m.ref);
+      if(m.data().mustChange && this.role!=='reader') await this.choosePassword(u, m.ref);
     }
     this.login('Loading jobs…', true);
     this.ws = this.db.collection('ws').doc(CLOUD_CONFIG.workspace || 'main');
@@ -5317,11 +5323,12 @@ const Cloud = {
       const em = $('#pEmail').value.trim().toLowerCase();
       if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return toast('Enter their email address');
       try{
-        const role = $('#pRole').value, temp = this.tempPassword();
+        const role = $('#pRole').value, reader = role==='reader', temp = reader ? this.strongPassword() : this.tempPassword();
         const isNew = await this.makeAccount(em, temp);
-        await this.db.collection('members').doc(em).set({role, addedBy:this.email, addedAt:new Date().toISOString(), mustChange:isNew});
+        await this.db.collection('members').doc(em).set({role, addedBy:this.email, addedAt:new Date().toISOString(), mustChange:isNew && !reader});
         $('#pEmail').value=''; load();
-        if(isNew) this.inviteCard(em, role, temp);
+        if(reader) this.readerCard(em, isNew ? temp : null);
+        else if(isNew) this.inviteCard(em, role, temp);
         else this.inviteCard(em, role, null);
       }catch(e){ toast('Could not add them: '+(e.message||e)); }
     };
@@ -5338,6 +5345,31 @@ const Cloud = {
     const W = ['Pipe','Valve','Flange','Copper','Trench','Riser','Elbow','Union','Header','Anchor','Hanger','Gauge'];
     const r = crypto.getRandomValues(new Uint32Array(3));
     return `${W[r[0]%W.length]}-${1000 + r[1]%9000}-${W[r[2]%W.length]}`;
+  },
+  /* v0.61: the read-only login keeps the password it's made with (nobody chooses a new one), so make it long */
+  strongPassword(){
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    return Array.from(crypto.getRandomValues(new Uint32Array(24)), n=>A[n%A.length]).join('').replace(/(.{6})(?!$)/g,'$1-');
+  },
+  readerCard(em, pw){
+    const settings = 'https://claude.ai/code/project/chan_01V1GRgiRFWY5CCELnFJfVj5';
+    $('#pickBox').innerHTML = `<h3>Read-only login ready</h3>
+      <div class="note">${esc(em)} can open every job, its chat and its files, and can't change anything. The Firebase rules enforce that, not just the screens.</div>
+      <div class="rdbox"><div><span>Email</span><b>${esc(em)}</b></div>
+        <div><span>Password</span>${pw ? `<b class="rdpw" id="rdPw">${esc(pw)}</b>` : `<b>the one this login already has</b>`}</div></div>
+      ${pw ? `<div class="note"><b>Only shown now.</b> Don't paste it into a Claude chat. Put it in the project's cloud environment instead:</div>
+      <ol class="rdsteps"><li>Open the Claude project, then <b>Project settings</b>, then the Cloud environment menu and the gear beside the environment.</li>
+        <li>Add <code>APP_READER_EMAIL</code> = <code>${esc(em)}</code></li>
+        <li>Add <code>APP_READER_PASSWORD</code> = the password above.</li>
+        <li>Save. New Claude threads can then sign in on their own.</li></ol>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px">
+        ${pw ? `<button class="btn primary" id="rdCopy">Copy password</button>` : ''}
+        <a class="btn" href="${settings}" target="_blank" rel="noopener">Open Claude project</a>
+        <button class="btn" id="rdDone">Done</button></div>`;
+    $('#pickBox').parentElement.style.width = 'min(560px,96%)';
+    $('#pick').classList.add('open');
+    $('#rdDone').onclick = ()=>$('#pick').classList.remove('open');
+    if(pw) $('#rdCopy').onclick = async ()=>{ try{ await navigator.clipboard.writeText(pw); toast('Password copied'); }catch(_){ const r = document.createRange(); r.selectNodeContents($('#rdPw')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); s.removeAllRanges(); toast('Password copied'); } };
   },
   appUrl(){ return location.origin + location.pathname; },
   accessText(role){ const e = ROLES[roleKey(role)].edit;
@@ -6086,6 +6118,14 @@ header .btn#btnJobs.on,header .btn#btnPM.on{background:rgba(255,255,255,.1);colo
 .pmempty{text-align:center;padding:40px 16px;color:var(--muted)}
 .pmempty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
 .viewonly:not(.pmrole) .pmedit{display:none!important}
+/* v0.61 read-only login card */
+#pickBox .rdbox{display:grid;gap:8px;margin:12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+#pickBox .rdbox div{display:grid;grid-template-columns:84px 1fr;gap:10px;align-items:baseline}
+#pickBox .rdbox span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+#pickBox .rdbox b{overflow-wrap:anywhere}
+#pickBox .rdpw{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:14px;letter-spacing:.02em}
+#pickBox .rdsteps{margin:6px 0 0 18px;padding:0;font-size:13px;line-height:1.6}
+#pickBox .rdsteps code{font-size:12px;padding:1px 5px;border-radius:5px;background:var(--bg);border:1px solid var(--line)}
 /* v0.60 access titles (People who can sign in) */
 .pplkey{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0 10px}
 @media (max-width:420px){.pplkey{grid-template-columns:1fr}}
