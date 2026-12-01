@@ -1014,7 +1014,7 @@ th{font-size:10.5px;font-weight:500;letter-spacing:.06em}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.62 (quote letter viewer)</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.63 (Claude can add files)</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -4662,7 +4662,7 @@ const JobDocs = {
   avail(){ return QuotePdfs.avail(); },
   ext: n => ((String(n).match(/\.([a-z0-9]+)$/i)||[])[1]||'').toLowerCase(),
   kindOf(n){ const x = this.ext(n); return x==='xlsx'||x==='xlsm' ? 'recap' : x==='docx'||x==='doc' ? 'letter' : 'file'; },
-  has(j, name, size){ return (j.docFiles||[]).some(e=>e.name===name && (!size || !e.size || +e.size===+size)); },
+  has(j, name, size){ return docsOf(j).some(e=>e.name===name && (!size || !e.size || +e.size===+size)); },
   async upload(j, file, kind, from){
     const name = file.name || 'document', x = this.ext(name);
     if(!DOC_TYPES[x]) throw new Error(`${name} is not a Word, Excel or PDF file`);
@@ -4686,11 +4686,13 @@ const JobDocs = {
   why(err){ return (err && err.code==='storage/unauthorized') ? "Firebase Storage rules need the Documents update (or your login can't add files)." : QuotePdfs.why(err); }
 };
 const DOC_LBL = {letter:'Quote letter', recap:'Recap', file:'File'};
+/* a job's saved files, plus any the Claude login added that an editor's app hasn't filed yet (v0.63) */
+function docsOf(j){ const L = j.docFiles||[]; return (typeof Cloud!=='undefined' && Cloud.ready && Cloud.uploads.size) ? L.concat(Cloud.pendingFor(j)) : L; }
 function docTag(name){ const x = JobDocs.ext(name); const c = x==='docx'||x==='doc' ? 'w' : x==='xlsx'||x==='xlsm' ? 'x' : x==='pdf' ? 'p' : '';
   return `<span class="dtag ${c}" aria-hidden="true">${esc((x||'file').toUpperCase().slice(0,4))}</span>`; }
 function recapsCard(j){
   const on = JobDocs.avail();
-  const L = (j.docFiles||[]).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  const L = docsOf(j).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
   const R = j.recaps||[];
   const saved = L.map(e=>{
     const sub = [DOC_LBL[e.kind]||'File', 'added '+fdate(String(e.at).slice(0,10))+(e.by?' by '+Cloud.nameOf(e.by):''), kb(e.size)].filter(Boolean);
@@ -4718,7 +4720,7 @@ const DocTab = {
   wire(j){
     const box = $('#docCard'); if(!box) return;
     box.querySelectorAll('[data-dopen]').forEach(a=>a.onclick = async ev=>{
-      const e = (j.docFiles||[]).find(x=>x.id===a.dataset.dopen); if(!e || e.url) return;
+      const e = docsOf(j).find(x=>x.id===a.dataset.dopen); if(!e || e.url) return;
       ev.preventDefault();
       try{ e.url = await Cloud.storage.ref(e.path).getDownloadURL(); location.href = e.url; }catch(err){ toast('Could not download it: '+JobDocs.why(err)); }
     });
@@ -5050,7 +5052,7 @@ const ROLES = {
   estimator: {label:'Plumbing estimator',       short:'Estimator',       edit:'all',  what:'Can edit everything'},
   pm:        {label:'Plumbing project manager', short:'Project manager', edit:'pm',   what:'Edits the Project Manager page, views jobs'},
   dept:      {label:'Plumbing department',      short:'View only',       edit:'none', what:'Views everything, changes nothing'},
-  reader:    {label:'Read only (Claude)',       short:'Read only',       edit:'none', what:'Opens jobs and files only. Can\'t post in chat or change anything'}
+  reader:    {label:'Read only (Claude)',       short:'Read only',       edit:'none', what:'Opens jobs and files, and can add new files to a job. Can\'t change or delete anything'}
 };
 const roleKey = r => ROLES[r] ? r : r==='editor' ? 'manager' : 'dept';
 
@@ -5065,6 +5067,33 @@ const Cloud = {
   /* v0.61: the read-only login for Claude. Like Plumbing department, plus no chat posts and no "seen" marks;
      the Firestore rules refuse every write from this title, so the app just doesn't try. */
   isReader(){ return this.role==='reader'; },
+  /* v0.63: files the Claude login added. It can't change a job, so each new file comes as a
+     ws/<ws>/uploads/<file id> doc {job, path, name, size, kind, by, at}. Everyone sees them in the
+     job's Files right away (docsOf); the first editor's app moves them into j.docFiles and deletes the doc. */
+  uploads: new Map(),
+  watchUploads(){
+    if(this.upUnsub) return;
+    this.upUnsub = this.ws.collection('uploads').onSnapshot(snap=>{
+      snap.docChanges().forEach(ch=>{ if(ch.type==='removed') this.uploads.delete(ch.doc.id); else this.uploads.set(ch.doc.id, ch.doc.data({serverTimestamps:'estimate'})); });
+      this.adoptUploads(); render(); if(openId) renderDrawer();
+    }, e=>console.warn('uploads:', e.message));
+  },
+  upEntry(id, u){ const at = u.at && u.at.toDate ? u.at.toDate().toISOString() : new Date().toISOString();
+    return {id, path:u.path, url:'', name:u.name, size:u.size, kind:u.kind||'file', at, by:u.by||'', from:'claude'}; },
+  pendingFor(j){ const k = this.enc(j.id), have = new Set((j.docFiles||[]).map(e=>e.id)), out = [];
+    this.uploads.forEach((u, id)=>{ if(u.job===k && !have.has(id)) out.push(this.upEntry(id, u)); }); return out; },
+  async adoptUploads(){
+    if(!this.canEdit() || this.adopting || !this.uploads.size) return;
+    this.adopting = true;
+    try{
+      const done = []; let n = 0;
+      this.uploads.forEach((u, id)=>{ const j = Store.jobs.find(x=>this.enc(x.id)===u.job); if(!j) return;
+        if(!(j.docFiles||[]).some(e=>e.id===id)){ (j.docFiles = j.docFiles||[]).push(this.upEntry(id, u)); n++; }
+        done.push(id); });
+      if(n) Store.save();
+      await Promise.all(done.map(id=>this.ws.collection('uploads').doc(id).delete().catch(e=>console.warn('uploads:', e.message))));
+    } finally { this.adopting = false; }
+  },
   roleLabel(){ return this.role==='owner' ? 'Owner' : (ROLES[this.role]||ROLES.dept).label; },
   strip(json){ if(json.indexOf('"pm":')<0) return json; const o = JSON.parse(json); delete o.pm; return JSON.stringify(o); },
   /* a job from its synced doc, with its pm/ doc on top */
@@ -5189,6 +5218,7 @@ const Cloud = {
       settings: meta('settings') || undefined, intake: meta('intake') || undefined});
     this.ready = true;
     JobChat.startBadges();
+    this.watchUploads();
     if(this.canEdit()) Store.save();                         // writes settings the first time only
     document.body.classList.toggle('viewonly', !this.canEdit());
     document.body.classList.toggle('pmrole', this.role==='pm');
@@ -5669,8 +5699,8 @@ function filesOf(j){
   (j.quotePdfs||[]).forEach(e=>L.push({k:'quote', at:String(e.at||''), html:row('quote', e.name,
     [e.supplier, e.docNo?'#'+e.docNo:'', e.docType], e.total, e.at, e.by, e.size,
     `<a class="btn sm" href="${esc(e.url||'#')}" target="_blank" rel="noopener" data-qopen="${esc(e.id)}">Open</a><button class="btn ghost sm qedit" data-qdel="${esc(e.id)}" title="Delete the online copy" aria-label="Delete ${esc(e.name)}">✕</button>`)}));
-  (j.docFiles||[]).forEach(e=>{ const k = e.kind==='letter'?'letter':e.kind==='recap'?'recap':'form';
-    L.push({k, at:String(e.at||''), html:row(k, e.name, [DOC_LBL[e.kind]||'File', e.from==='generated'?'made in the app':e.from==='tool forms'?'Warehouse forms':''], null, e.at, e.by, e.size,
+  docsOf(j).forEach(e=>{ const k = e.kind==='letter'?'letter':e.kind==='recap'?'recap':'form';
+    L.push({k, at:String(e.at||''), html:row(k, e.name, [DOC_LBL[e.kind]||'File', e.from==='generated'?'made in the app':e.from==='tool forms'?'Warehouse forms':e.from==='claude'?'added by Claude':''], null, e.at, e.by, e.size,
     `${k==='letter' && /^(pdf|docx)$/.test(JobDocs.ext(e.name)) ? `<button type="button" class="btn sm lvopenbtn" data-lview="${esc(e.id)}" aria-label="View ${esc(e.name)}">View</button>` : ''}<a class="btn sm" href="${esc(e.url||'#')}" rel="noopener" data-dopen="${esc(e.id)}">Download</a><button class="btn ghost sm qedit" data-ddel="${esc(e.id)}" title="Delete the saved copy" aria-label="Delete ${esc(e.name)}">✕</button>`)}); });
   (j.recaps||[]).forEach(r=>{ const full = r.path || (r.folder + '\\' + r.file);
     L.push({k:'recap', at:'', html:row('recap', r.file, [r.label||'Recap', r.date||'', r.total!=null?money(r.total,2)+' w/ bond':'', 'Documents\\'+r.folder], null, null, null, null,
@@ -6772,7 +6802,7 @@ const LetterView = {
   /* a saved letter (j.docFiles entry); finds the PDF or Word copy saved beside it */
   openFile(j, e){
     const b = this.base(e.name).toLowerCase(), x = JobDocs.ext(e.name);
-    const sib = (j.docFiles||[]).filter(f=>f!==e && this.base(f.name).toLowerCase()===b);
+    const sib = docsOf(j).filter(f=>f!==e && this.base(f.name).toLowerCase()===b);
     const pdfE = x==='pdf' ? e : sib.find(f=>JobDocs.ext(f.name)==='pdf');
     const wordE = /^docx?$/.test(x) ? e : sib.find(f=>/^docx?$/.test(JobDocs.ext(f.name)));
     const who = e.from==='generated' ? 'Made in the app' : 'Uploaded';
@@ -6952,7 +6982,7 @@ window.LetterView = LetterView;
 // View on a letter in a job's Files card
 document.addEventListener('click', e=>{
   const b = e.target.closest && e.target.closest('[data-lview]'); if(!b) return;
-  const j = Store.get(openId), f = j && (j.docFiles||[]).find(x=>x.id===b.dataset.lview); if(!f) return;
+  const j = Store.get(openId), f = j && docsOf(j).find(x=>x.id===b.dataset.lview); if(!f) return;
   e.preventDefault(); LetterView.openFile(j, f);
 });
 </script>
