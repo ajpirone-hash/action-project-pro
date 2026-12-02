@@ -525,6 +525,30 @@ html.dark #tfBox .f.need label .src{color:var(--gold,#e8a317)}
 .ltclrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .ltclchk{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink2,var(--ink));cursor:pointer}
 .ltclchk input{width:16px;height:16px;accent-color:var(--accent)}
+.lttb .tbstart{display:grid;grid-template-columns:1fr auto;gap:8px}
+.lttb .tbpastebtn{width:auto;color:var(--ink2,var(--ink))}
+.tbbar{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin-bottom:8px}
+.tbwhere{display:flex;align-items:center;gap:8px;flex:1;min-width:0;margin:0;font-size:13px;color:var(--muted);text-transform:none;letter-spacing:0;font-weight:500}
+.tbwhere select{flex:1;min-width:0;max-width:100%}
+.tbwrap{overflow-x:auto;overscroll-behavior-x:contain;border:1px solid var(--line);border-radius:var(--rs,8px);background:var(--panel,#fff)}
+.tbed,.modal .tbed,#drawer .tbed{display:table!important;overflow:visible;width:100%;border-collapse:collapse;table-layout:fixed;font-size:13.5px}
+.tbed .tbactc{width:118px}
+.tbed th,.tbed td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:0;vertical-align:top}
+.tbed tr:last-child td{border-bottom:0}
+.tbed th{background:var(--fill);text-align:left}
+.tbed .tbact{border-right:0;padding:2px 4px}
+.tbth{display:flex;align-items:center;position:relative}
+@media (hover:hover){.tbth .ltclb{position:absolute;right:2px;top:50%;transform:translateY(-50%);opacity:0;background:var(--fill)}.tbth:hover .ltclb,.tbth:focus-within .ltclb{opacity:1}}
+.tbed th{font-family:var(--font,inherit);text-transform:none;letter-spacing:0;font-size:13.5px;padding:0;white-space:normal}
+.tbth input{flex:1;min-width:0;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink);font:inherit;font-family:var(--font,inherit);font-weight:650;padding:8px 6px;margin:2px}
+.tbth .ltclb{width:28px;height:28px;font-size:12px;flex:none;margin-right:2px}
+.tbed textarea{display:block;width:100%;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink);font:inherit;line-height:1.4;padding:7px 8px;resize:none;overflow:hidden;min-height:34px}
+.tbth input:hover,.tbed textarea:hover{border-color:var(--line)}
+.tbth input:focus,.tbed textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus);background:var(--field,var(--panel))}
+.tbed .ltclact{justify-content:flex-end}
+.tbtools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+.tbcount{margin-left:auto;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}.tbcount b{color:var(--ink)}
+.tbpaste{border:1px solid var(--line);border-radius:var(--rs,8px);margin-top:8px;padding:10px}
 .cllib{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
 .cllib .ltcli{align-items:center}
 .clstar{flex:none;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;cursor:pointer;font-size:17px;line-height:1;color:var(--line2,#c5cbd3)}
@@ -542,6 +566,12 @@ html.dark #tfBox .f.need label .src{color:var(--gold,#e8a317)}
   .cllib .ltclact{width:auto;border:0;padding:0;margin:0}
   .cllib .clstar{width:34px}
   .ltclmenu input[type=search],.ltclnew textarea{font-size:16px}
+  .tbed textarea,.tbth input,.tbwhere select{font-size:16px}
+  .lttb .tbstart{grid-template-columns:1fr}
+  .tbcount{width:100%;margin-left:0}
+  .tbed .ltclb{width:34px;height:36px}
+  .tbed .tbactc{width:124px}
+  .tbed th{white-space:normal}
   .ltclopt{padding:11px 8px}
 }
 /* v0.42 Documents card */
@@ -1226,7 +1256,7 @@ html .modal,html .pa,html .njscrim{background:var(--scrim)!important;backdrop-fi
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.69 (Navy Smoke look)</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.70 (Navy Smoke look)</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -3744,6 +3774,40 @@ async function openRecap(j){
    logo, header, footer, fonts, spacing, clarifications and signature are the
    blank's own. The blank itself is never changed.
    ========================================================================== */
+/* ---------------- Quote letter table (v0.70) ----------------
+   j.letter.table = {cols:[heading,...], rows:[[cell,...],...], head:true, after:N}
+   after = how many scope lines come before it (0 = above the scope bullets, -1 = below "Test to ensure").
+   Column widths follow the text: a column of short numbers stays narrow.                                */
+const LetterTable = {
+  TW: 9360, IND: 720, ML: 86, MT: 29,     // table width and indent (lines up with the bullet text), cell margins, in twips
+  clean(t){
+    if(!t || !Array.isArray(t.cols) || !t.cols.length) return null;
+    const n = t.cols.length, fix = v => smartQ(String(v==null?'':v).replace(/\s+$/,''));
+    const rows = (t.rows||[]).map(r=>Array.from({length:n}, (_,i)=>fix(r && r[i]))).filter(r=>r.some(c=>c.trim()));
+    const head = t.head!==false && t.cols.some(c=>String(c||'').trim());
+    if(!rows.length && !head) return null;
+    return {cols: t.cols.map(fix), rows, head, after: Number.isInteger(t.after) ? t.after : -1};
+  },
+  widths(T, total){
+    const n = T.cols.length, all = (T.head ? [T.cols] : []).concat(T.rows);
+    const wt = Array.from({length:n}, (_,i)=>{
+      const cells = all.map(r=>String(r[i]||'')), word = Math.max(1, ...cells.flatMap(c=>c.split(/\s+/).map(w=>w.length)));
+      const avg = cells.reduce((s,c)=>s+c.length,0) / Math.max(1, cells.length);
+      return Math.max(word + 2, Math.min(avg, 45), 4); });
+    const sum = wt.reduce((a,b)=>a+b,0); const out = wt.map(w=>Math.round(w/sum*total));
+    out[n-1] += total - out.reduce((a,b)=>a+b,0); return out;
+  },
+  /* pasted from Excel or Word: tab-separated rows (Excel quotes cells that hold line breaks) */
+  parse(text){
+    const rows = []; let row = [], cell = '', q = false, s = String(text||'').replace(/\r\n?/g,'\n');
+    for(let i=0;i<s.length;i++){ const ch = s[i];
+      if(q){ if(ch==='"'){ if(s[i+1]==='"'){ cell += '"'; i++; } else q = false; } else cell += ch; continue; }
+      if(ch==='"' && !cell){ q = true; continue; }
+      if(ch==='\t'){ row.push(cell); cell = ''; } else if(ch==='\n'){ row.push(cell); rows.push(row); row = []; cell = ''; } else cell += ch; }
+    if(cell || row.length){ row.push(cell); rows.push(row); }
+    return rows.map(r=>r.map(c=>c.trim())).filter(r=>r.some(Boolean));
+  }
+};
 const LetterTpl = {
   W: 'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
   cloud(){ return RecapTpl.cloud(); },
@@ -3806,8 +3870,17 @@ const LetterTpl = {
     this.setText(P.addr, lines[0]); let prev = P.addr;
     lines.slice(1).forEach(ln=>{ const n = this.setText(P.addr.cloneNode(true), ln); prev.after(n); prev = n; });
     this.setText(P.sv, L.svLine);
-    L.scope.forEach(s=>P.test.before(this.setText(P.test.cloneNode(true), s)));
+    const sc = L.scope.map(s=>{ const n = this.setText(P.test.cloneNode(true), s); P.test.before(n); return n; });
     if(P.empty) P.empty.remove();
+    // v0.70: a table in the scope (e.g. one row per station), placed after scope line N (0 = above them, -1 = below "Test to ensure")
+    const T = LetterTable.clean(L.table);
+    if(T){
+      const k = T.after, frag = [this.tableSpacer(P), this.tableXml(P, T), this.tableSpacer(P)];
+      const put = (ref, before) => before ? ref.before(...frag) : ref.after(...frag);
+      if(k===0) put(sc[0] || P.test, true);
+      else if(k>0 && k<=sc.length) put(sc[k-1], false);
+      else put(P.test, false);
+    }
     // v0.64: the letter's own clarifications, in order (each a copy of one of the blank's bullets)
     if(Array.isArray(L.clar) && P.clarHead && P.clar.length){
       const items = L.clar.map(c=>String(c||'').trim()).filter(Boolean), first = P.clar[0], last = P.clar[P.clar.length-1];
@@ -3830,6 +3903,32 @@ const LetterTpl = {
     if(!xml.startsWith('<?xml')) xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + xml;
     await Zip.setText(P.ent, xml);
     return {blob: new Blob([await Zip.write(P.ents).arrayBuffer()], {type:DOC_TYPES.docx}), doc: P.doc, ents: P.ents};
+  },
+  /* v0.70 table pieces: a small empty paragraph around the table, and the table itself (Arial 10, thin black grid,
+     grey heading row that repeats on each page, rows never split across pages), lined up with the bullet text */
+  tableSpacer(P){
+    const W = this.W, d = P.doc, p = d.createElementNS(W,'w:p'), pPr = d.createElementNS(W,'w:pPr'), st = d.createElementNS(W,'w:pStyle');
+    st.setAttributeNS(W,'w:val','Default'); pPr.appendChild(st);
+    const rPr = d.createElementNS(W,'w:rPr'); ['w:sz','w:szCs'].forEach(n=>{ const e = d.createElementNS(W,n); e.setAttributeNS(W,'w:val','12'); rPr.appendChild(e); });
+    pPr.appendChild(rPr); p.appendChild(pPr); return p;
+  },
+  tableXml(P, T){
+    const W = this.W, d = P.doc, el = (n, attrs, kids) => { const e = d.createElementNS(W,'w:'+n);
+      Object.entries(attrs||{}).forEach(([k,v])=>e.setAttributeNS(W,'w:'+k, String(v))); (kids||[]).forEach(c=>c && e.appendChild(c)); return e; };
+    const widths = LetterTable.widths(T, LetterTable.TW), b = n => el(n, {val:'single', sz:4, space:0, color:'000000'});
+    const cell = (text, w, head) => el('tc', {}, [
+      el('tcPr', {}, [el('tcW', {w, type:'dxa'}), head ? el('shd', {val:'clear', color:'auto', fill:'F2F2F2'}) : null]),
+      ...String(text||'').split(/\r?\n/).map(ln=>{ const rPr = () => el('rPr', {}, [el('rFonts', {ascii:'Arial', hAnsi:'Arial', cs:'Arial'}), head ? el('b') : null, head ? el('bCs') : null, el('sz', {val:20}), el('szCs', {val:20})]);
+        const t = el('t'); t.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve'); t.textContent = ln;
+        return el('p', {}, [el('pPr', {}, [el('pStyle', {val:'Default'}), el('keepLines'), rPr()]), el('r', {}, [rPr(), t])]); })]);
+    const row = (cells, head) => el('tr', {}, [el('trPr', {}, [el('cantSplit'), head ? el('tblHeader') : null]), ...cells.map((c,i)=>cell(c, widths[i], head))]);
+    return el('tbl', {}, [
+      el('tblPr', {}, [el('tblW', {w: LetterTable.TW, type:'dxa'}), el('tblInd', {w: LetterTable.IND, type:'dxa'}),
+        el('tblBorders', {}, ['top','left','bottom','right','insideH','insideV'].map(b)), el('tblLayout', {type:'fixed'}),
+        el('tblCellMar', {}, [el('top', {w:LetterTable.MT, type:'dxa'}), el('left', {w:LetterTable.ML, type:'dxa'}), el('bottom', {w:LetterTable.MT, type:'dxa'}), el('right', {w:LetterTable.ML, type:'dxa'})]),
+        el('tblLook', {val:'04A0', firstRow:1, lastRow:0, firstColumn:0, lastColumn:0, noHBand:0, noVBand:1})]),
+      el('tblGrid', {}, widths.map(w=>el('gridCol', {w}))),
+      ...(T.head ? [row(T.cols, true)] : []), ...T.rows.map(r=>row(r, false))]);
   },
   async box(){
     const el = $('#ltBox'); if(!el) return;
@@ -3891,7 +3990,7 @@ const LetterPdf = {
         numInd[n.getAttributeNS(W,'numId')] = {left:+(ind && ind.getAttributeNS(W,'left'))||720, hang:+(ind && ind.getAttributeNS(W,'hanging'))||360, sz: sz ? +sz.getAttributeNS(W,'val')/2 : null}; }); }
     // the body's paragraphs, as runs of text with their font, size, bold and underline
     const body = doc.getElementsByTagNameNS(W,'body')[0];
-    const paras = kids(body,'p').map(p=>{
+    const paraOf = p=>{
       const pPr = kid(p,'pPr'), st = val(pPr,'pStyle') || 'Normal', baseFam = styleFam(st);
       const rp = el => { const f = kid(el,'rFonts'), sz = kid(el,'sz');
         return {fam: f && f.getAttributeNS(W,'ascii') ? fam(f.getAttributeNS(W,'ascii')) : baseFam, sz: sz ? +sz.getAttributeNS(W,'val')/2 : 12, b: !!kid(el,'b') && kid(el,'b').getAttributeNS(W,'val')!=='0', u: !!kid(el,'u') && kid(el,'u').getAttributeNS(W,'val')!=='none'}; };
@@ -3903,11 +4002,11 @@ const LetterPdf = {
       const sp = kid(pPr,'spacing'), after = sp && sp.getAttributeNS(W,'after') ? +sp.getAttributeNS(W,'after')/20 : 0;
       return {runs, mark, bullet: ni ? {sz: ni.sz || (runs[0]||mark).sz} : null, left, first, after,
         keepNext: !!kid(pPr,'keepNext'), keepLines: !!kid(pPr,'keepLines')};
-    });
+    };
     // break each paragraph into lines the way Word does: at spaces and after hyphens, trailing spaces hang past the margin
     const P = this.PAGE;
-    const lay = para => {
-      const lines = []; const x0 = P.left + para.left, avail1 = para.bullet ? P.right - x0 : P.right - (x0 + Math.max(0, para.first)), availN = P.right - x0;
+    const lay = (para, L0 = P.left, R0 = P.right) => {
+      const lines = []; const x0 = L0 + para.left, avail1 = para.bullet ? R0 - x0 : R0 - (x0 + Math.max(0, para.first)), availN = R0 - x0;
       const segs = []; para.runs.forEach(r=>{ if(r.fam==='sig'){ segs.push({r, s:r.t}); return; } (r.t.match(/[^\s-]*-+(?=\S)|\S+\s*|\s+/g)||[]).forEach(s=>segs.push({r, s})); });
       let cur = [], w = 0;
       const push = () => { lines.push(cur); cur = []; w = 0; };
@@ -3924,8 +4023,26 @@ const LetterPdf = {
         return {segs, a, d, x: x0 + (i===0 && !para.bullet ? para.first : 0), bullet: i===0 ? para.bullet : null, bx: x0 + para.first};
       });
     };
-    const laid = paras.map(p=>({p, lines: lay(p)}));
     const hOf = (L, from=0, to=L.lines.length) => L.lines.slice(from, to).reduce((s,l)=>s+l.a+l.d,0) + (to===L.lines.length ? L.p.after : 0);
+    // v0.70 tables: each cell's paragraphs laid out inside the cell's margins; a row is as tall as its tallest cell
+    const tblOf = t => {
+      const tp = kid(t,'tblPr'), tw = (e, d) => e && e.getAttributeNS(W,'w') ? +e.getAttributeNS(W,'w')/20 : d;
+      const x0 = P.left + tw(kid(tp,'tblInd'), 0), cm = kid(tp,'tblCellMar');
+      const m = {l: tw(kid(cm,'left'), 5.4), r: tw(kid(cm,'right'), 5.4), t: tw(kid(cm,'top'), 0), b: tw(kid(cm,'bottom'), 0)};
+      const grid = kids(kid(t,'tblGrid'),'gridCol').map(g=>tw(g, 0));
+      const rows = kids(t,'tr').map(tr=>{
+        let x = x0, gi = 0;
+        const cells = kids(tr,'tc').map(tc=>{
+          const tcPr = kid(tc,'tcPr'), span = +(val(tcPr,'gridSpan')||1), w = grid.slice(gi, gi+span).reduce((a,b)=>a+b,0) || tw(kid(tcPr,'tcW'), 72), fill = val(tcPr,'shd','fill');
+          const c = {x, w, fill: fill && /^[0-9a-f]{6}$/i.test(fill) ? fill : null, paras: kids(tc,'p').map(p=>{ const pa = paraOf(p); return {p: pa, lines: lay(pa, x + m.l, x + w - m.r)}; })};
+          x += w; gi += span; return c; });
+        const ch = Math.max(0, ...cells.map(c=>c.paras.reduce((s,L)=>s+hOf(L),0)));
+        return {head: !!kid(kid(tr,'trPr'),'tblHeader'), cells, mt: m.t, h: ch + m.t + m.b + 0.5}; });
+      return {rows};
+    };
+    const laid = Array.from(body.children).filter(e=>e.localName==='p' || e.localName==='tbl').map(e=>{
+      if(e.localName==='tbl') return {tbl: tblOf(e), p: {keepNext:false, keepLines:false, after:0}, lines: []};
+      const p = paraOf(e); return {p, lines: lay(p)}; });
     // pages: Word's top of text on page 1 and on later pages (under the bigger header with "Page X of Y")
     const hdr = await this.headers(ents, pdf);
     const pages = [[]]; let y = hdr.firstTop;
@@ -3935,8 +4052,16 @@ const LetterPdf = {
       // keep-with-next chains (the closing paragraph and signature) move to the next page together
       if(L.p.keepNext && !(i>0 && laid[i-1].p.keepNext)){
         let j = i, h = 0; while(j<laid.length && laid[j].p.keepNext){ h += hOf(laid[j]); j++; }
-        if(j<laid.length) h += laid[j].lines[0].a + laid[j].lines[0].d;
+        if(j<laid.length) h += laid[j].lines.length ? laid[j].lines[0].a + laid[j].lines[0].d : laid[j].tbl && laid[j].tbl.rows.length ? laid[j].tbl.rows[0].h : 0;
         if(y + h > P.bottom && pages[pages.length-1].length && hdr.otherTop + h <= P.bottom) newPage();
+      }
+      if(L.tbl){
+        // a row that doesn't fit starts the next page, under a copy of the heading row
+        const heads = L.tbl.rows.filter(r=>r.head);
+        L.tbl.rows.forEach(r=>{
+          if(y + r.h > P.bottom + 0.01 && pages[pages.length-1].length){ newPage(); if(!r.head) heads.forEach(hr=>{ pages[pages.length-1].push({row:hr, top:y}); y += hr.h; }); }
+          pages[pages.length-1].push({row:r, top:y}); y += r.h; });
+        continue;
       }
       if(L.p.keepLines && y + hOf(L) > P.bottom && pages[pages.length-1].length) newPage();
       L.lines.forEach((ln, k)=>{
@@ -3951,7 +4076,7 @@ const LetterPdf = {
       const pg = pdf.addPage([P.w, P.h]), Y = v => P.h - v;
       hdr.draw(pg, pi, N, F, black);
       this.footer(pg, hdr.footText, F, black);
-      for(const {ln, base} of items){
+      const drawLn = (ln, base) => {
         if(ln.bullet){ const s = ln.bullet.sz; pg.drawCircle({x: ln.bx + (471.5/2048)*s, y: Y(base - (576.5/2048)*s), size: (365.5/2048)*s, color: black}); }
         let x = ln.x;
         ln.segs.forEach((g, k)=>{
@@ -3963,6 +4088,16 @@ const LetterPdf = {
           const wf = width(r, g.s), last = k===ln.segs.length-1 || ln.segs.slice(k+1).every(h=>!h.s.trim());
           if(r.u){ const uw = last ? width(r, g.s.replace(/\s+$/,'')) : wf; if(uw>0) pg.drawRectangle({x, y: Y(base + 1.2 + 1.2), width: uw, height: 1.2, color: black}); }
           x += wf;
+        });
+      };
+      for(const it of items){
+        if(!it.row){ drawLn(it.ln, it.base); continue; }
+        const {row, top} = it;
+        row.cells.forEach(c=>{
+          if(c.fill){ const n = parseInt(c.fill, 16); pg.drawRectangle({x: c.x, y: Y(top + row.h), width: c.w, height: row.h, color: RGB((n>>16&255)/255, (n>>8&255)/255, (n&255)/255)}); }
+          let yy = top + row.mt;
+          c.paras.forEach(L=>{ L.lines.forEach(ln=>{ const base = yy + ln.a; drawLn(ln, base); yy = base + ln.d; }); yy += L.p.after; });
+          pg.drawRectangle({x: c.x, y: Y(top + row.h), width: c.w, height: row.h, borderColor: black, borderWidth: 0.5});
         });
       }
     });
@@ -4065,14 +4200,14 @@ async function openLetter(j){
   if(!L.label) L.label = LETTER_LABELS[0];
   // v0.64: a letter starts with the clarifications starred in the shared list
   if(!Array.isArray(L.clar)) L.clar = ClarLib.std();
-  let mode = 'letter', clOpen = false, clQ = '', clNew = false, clUndo = null;
+  let mode = 'letter', clOpen = false, clQ = '', clNew = false, clUndo = null, tbPaste = false, tbUndo = null;
   const today = new Date(), iso = new Date(today - today.getTimezoneOffset()*6e4).toISOString().slice(0,10);
   let date = iso;
   const amount = () => L.total!=null && L.total!=='' ? +L.total : (+j.bidTotal||0);
   const lines = s => String(s||'').split(/\r?\n/).map(x=>x.trim().replace(/^[-•*]\s*/,'')).filter(Boolean);
   const fit = t => { if(!t.offsetWidth) return; t.style.height = 'auto'; t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px'; };
   // the dialog may still be hidden on the first draw, and a phone can turn: size the boxes again then
-  const refit = () => requestAnimationFrame(()=>document.querySelectorAll('#pickBox textarea[data-cle],#pickBox textarea[data-cll]').forEach(fit));
+  const refit = () => requestAnimationFrame(()=>document.querySelectorAll('#pickBox textarea[data-cle],#pickBox textarea[data-cll],#pickBox .tbed textarea').forEach(fit));
   if(!window._clRefit){ window._clRefit = true; window.addEventListener('resize', ()=>{ const r = window._clRefitFn; if(r) r(); }); }
   window._clRefitFn = refit;
   const clarHtml = () => {
@@ -4103,6 +4238,76 @@ async function openLetter(j){
       ${n ? `<ol class="ltcllist">${L.clar.map((c,i)=>`<li class="ltcli"><span class="ltclnum">${i+1}</span><textarea rows="1" data-cle="${i}" aria-label="Clarification ${i+1}">${esc(c)}</textarea><div class="ltclact"><button type="button" class="ltclb" data-clu="${i}" ${i?'':'disabled'} aria-label="Move up" title="Move up">↑</button><button type="button" class="ltclb" data-cld="${i}" ${i<n-1?'':'disabled'} aria-label="Move down" title="Move down">↓</button><button type="button" class="ltclb x" data-clx="${i}" aria-label="Remove from this letter" title="Remove from this letter">✕</button></div></li>`).join('')}</ol>`
         : `<div class="ltclempty">None checked. The Clarifications heading is left off the letter.</div>`}
     </div>`;
+  };
+  // v0.70 a table in the scope of work (e.g. one row per station)
+  const tableHtml = () => {
+    const T = L.table, sc = lines(L.scope);
+    const head = `<div class="ltclhd f"><label>Table <span class="lthint">optional, e.g. one row per station</span></label>${T ? '<button class="btn ghost sm" id="tbDel" type="button">Remove table</button>' : ''}</div>`;
+    if(!T) return `<div class="ltcl lttb">${head}
+      ${tbUndo ? `<div class="clundo" style="margin:0 0 8px"><span>Table removed (${tbUndo.rows.length} row${tbUndo.rows.length===1?'':'s'})</span><button type="button" class="btn ghost sm" id="tbUndo">Undo</button></div>` : ''}
+      <div class="tbstart"><button type="button" class="ltcladdbtn" id="tbAdd"><span>+ Add a table</span><span class="ltclcount">Word and PDF</span></button>
+      <button type="button" class="ltcladdbtn tbpastebtn" id="tbPaste0"><span>Paste one from Excel</span></button></div>
+      ${tbPaste ? pasteBox() : ''}</div>`;
+    const n = T.cols.length, at = Number.isInteger(T.after) && T.after>=0 && T.after<=sc.length ? T.after : -1;
+    const pct = (w => { w = w.map(x=>Math.max(x, 170)); const t = w.reduce((a,b)=>a+b,0); return w.map(x=>x/t*100); })(LetterTable.widths({cols:T.cols, rows:T.rows, head:T.head!==false}, 1000));
+    const filled = T.rows.filter(r=>r.some(c=>String(c||'').trim())).length;
+    const short = t => t.length > 46 ? t.slice(0, 44) + '…' : t;
+    return `<div class="ltcl lttb">${head}
+      <div class="tbbar">
+        <label class="tbwhere" for="tbAt"><span>Goes</span><select id="tbAt">
+          <option value="0" ${at===0?'selected':''}>Above the scope bullets</option>
+          ${sc.map((t,i)=>`<option value="${i+1}" ${at===i+1?'selected':''}>After scope line ${i+1}: ${esc(short(t))}</option>`).join('')}
+          <option value="-1" ${at===-1?'selected':''}>Below “Test to ensure Leak Free”</option></select></label>
+        <label class="ltclchk"><input type="checkbox" id="tbHead" ${T.head!==false?'checked':''}> Grey heading row</label>
+      </div>
+      <div class="tbwrap"><table class="tbed" style="min-width:${n*120 + 118}px">
+        <colgroup>${pct.map(w=>`<col style="width:${w}%">`).join('')}<col class="tbactc"></colgroup>
+        ${T.head!==false ? `<thead><tr>${T.cols.map((c,i)=>`<th><div class="tbth"><input data-tbc="${i}" value="${esc(c)}" placeholder="Heading ${i+1}" aria-label="Column ${i+1} heading"><button type="button" class="ltclb x" data-tbcx="${i}" ${n>1?'':'disabled'} aria-label="Remove column ${i+1}" title="Remove this column">✕</button></div></th>`).join('')}<th class="tbact"></th></tr></thead>` : ''}
+        <tbody>${T.rows.map((r,ri)=>`<tr>${T.cols.map((_,ci)=>`<td><textarea rows="1" data-tbr="${ri}" data-tbi="${ci}" aria-label="Row ${ri+1}, ${esc(T.cols[ci]||'column '+(ci+1))}">${esc(r[ci]||'')}</textarea></td>`).join('')}
+          <td class="tbact"><div class="ltclact"><button type="button" class="ltclb" data-tbu="${ri}" ${ri?'':'disabled'} aria-label="Move row up" title="Move up">↑</button><button type="button" class="ltclb" data-tbd="${ri}" ${ri<T.rows.length-1?'':'disabled'} aria-label="Move row down" title="Move down">↓</button><button type="button" class="ltclb x" data-tbx="${ri}" aria-label="Remove row" title="Remove row">✕</button></div></td></tr>`).join('')}</tbody>
+      </table></div>
+      <div class="tbtools"><button type="button" class="btn sm" id="tbRow">+ Row</button><button type="button" class="btn ghost sm" id="tbCol" ${n>=6?'disabled':''}>+ Column</button><button type="button" class="btn ghost sm" id="tbPaste">Paste from Excel</button>
+        <span class="tbcount"><b>${filled}</b> row${filled===1?'':'s'} · ${n} column${n===1?'':'s'}</span></div>
+      ${tbPaste ? pasteBox() : ''}
+    </div>`;
+  };
+  const pasteBox = () => `<div class="ltclnew tbpaste"><textarea id="tbPasteT" rows="4" placeholder="Copy the cells in Excel or Word, then paste them here"></textarea>
+    <div class="ltclrow"><label class="ltclchk"><input type="checkbox" id="tbPasteHead" checked> First row is the headings</label>
+    <span style="display:flex;gap:6px"><button type="button" class="btn ghost sm" id="tbPasteNo">Cancel</button><button type="button" class="btn sm" id="tbPasteGo">${L.table ? 'Replace the table' : 'Make the table'}</button></span></div></div>`;
+  const wireTable = box => {
+    const T = L.table;
+    const pasteWire = ()=>{ if(!$('#tbPasteT')) return;
+      $('#tbPasteNo').onclick = ()=>{ tbPaste = false; draw(); };
+      $('#tbPasteGo').onclick = ()=>{ const rows = LetterTable.parse($('#tbPasteT').value); if(!rows.length) return $('#tbPasteT').focus();
+        const n = Math.min(6, Math.max(...rows.map(r=>r.length))), pad = r => Array.from({length:n}, (_,i)=>r[i]||'');
+        const hd = $('#tbPasteHead').checked;
+        L.table = {cols: hd ? pad(rows[0]) : Array(n).fill(''), rows: (hd ? rows.slice(1) : rows).map(pad), head: hd, after: T ? T.after : -1};
+        tbPaste = false; tbUndo = null; Store.save(); draw(); }; };
+    if(!T){
+      $('#tbAdd').onclick = ()=>{ L.table = {cols:['','',''], rows:[['','',''],['','','']], head:true, after:-1}; tbUndo = null; tbPaste = false; Store.save(); draw(); const f = box.querySelector('[data-tbc="0"]'); if(f) f.focus(); };
+      $('#tbPaste0').onclick = ()=>{ tbPaste = !tbPaste; draw(); if(tbPaste) $('#tbPasteT').focus(); };
+      if($('#tbUndo')) $('#tbUndo').onclick = ()=>{ L.table = tbUndo; tbUndo = null; Store.save(); draw(); };
+      pasteWire(); return;
+    }
+    box.querySelectorAll('.tbed textarea').forEach(t=>{ fit(t);
+      t.oninput = ()=>{ fit(t); T.rows[+t.dataset.tbr][+t.dataset.tbi] = t.value; };
+      t.onchange = ()=>{ Store.save(); };
+      t.onkeydown = e=>{ if(e.key==='Enter' && !e.shiftKey && !e.altKey){ e.preventDefault(); // Enter goes to the cell below; a new row on the last one
+        const r = +t.dataset.tbr, c = t.dataset.tbi; if(r===T.rows.length-1){ T.rows.push(T.cols.map(()=>'')); Store.save(); draw(); }
+        const nx = box.querySelector(`[data-tbr="${r+1}"][data-tbi="${c}"]`); if(nx) nx.focus(); } }; });
+    box.querySelectorAll('[data-tbc]').forEach(t=>{ t.oninput = ()=>{ T.cols[+t.dataset.tbc] = t.value; }; t.onchange = ()=>{ Store.save(); draw(); }; });
+    box.querySelectorAll('[data-tbcx]').forEach(b=>b.onclick = ()=>{ const i = +b.dataset.tbcx; T.cols.splice(i,1); T.rows.forEach(r=>r.splice(i,1)); Store.save(); draw(); });
+    const mv = (i, d)=>{ const a = T.rows; [a[i], a[i+d]] = [a[i+d], a[i]]; Store.save(); draw(); const b = box.querySelector(`[data-tb${d<0?'u':'d'}="${i+d}"]`); if(b && !b.disabled) b.focus(); };
+    box.querySelectorAll('[data-tbu]').forEach(b=>b.onclick = ()=>mv(+b.dataset.tbu, -1));
+    box.querySelectorAll('[data-tbd]').forEach(b=>b.onclick = ()=>mv(+b.dataset.tbd, 1));
+    box.querySelectorAll('[data-tbx]').forEach(b=>b.onclick = ()=>{ T.rows.splice(+b.dataset.tbx, 1); if(!T.rows.length) T.rows.push(T.cols.map(()=>'')); Store.save(); draw(); });
+    $('#tbRow').onclick = ()=>{ T.rows.push(T.cols.map(()=>'')); Store.save(); draw(); const f = box.querySelector(`[data-tbr="${T.rows.length-1}"][data-tbi="0"]`); if(f) f.focus(); };
+    $('#tbCol').onclick = ()=>{ if(T.cols.length>=6) return; T.cols.push(''); T.rows.forEach(r=>r.push('')); Store.save(); draw(); const f = box.querySelector(`[data-tbc="${T.cols.length-1}"]`); if(f) f.focus(); };
+    $('#tbPaste').onclick = ()=>{ tbPaste = !tbPaste; draw(); if(tbPaste) $('#tbPasteT').focus(); };
+    $('#tbDel').onclick = ()=>{ tbUndo = L.table; L.table = null; tbPaste = false; Store.save(); draw(); };
+    $('#tbAt').onchange = e=>{ T.after = +e.target.value; Store.save(); };
+    $('#tbHead').onchange = e=>{ T.head = e.target.checked; Store.save(); draw(); };
+    pasteWire();
   };
   const drawLib = ()=>{
     const lib = ClarLib.all(), box = $('#pickBox');
@@ -4153,13 +4358,15 @@ async function openLetter(j){
         <div class="f"><label for="ltTotal">Amount</label><input id="ltTotal" type="number" step="0.01" min="0" value="${tot ? tot.toFixed(2) : ''}" placeholder="0.00"></div>
         <div class="f ltamt"><label>Prints as</label><div class="ltprint">${esc(L.label)}: $${tot.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>${L.total!=null && L.total!=='' && +L.total!==+j.bidTotal ? `<button class="btn ghost sm" id="ltReset" type="button">Use bid total ${money(j.bidTotal||0)}</button>`:''}</div>
       </div>
+      ${tableHtml()}
       ${clarHtml()}
-      <div class="rccheck ${ok?'ok':'bad'}">${ok ? `✓ Ready: ${scope.length} scope line${scope.length>1?'s':''} plus “Test to ensure Leak Free”, ${L.clar.length} clarification${L.clar.length===1?'':'s'}, ${addr.length}-line address.` : `<b>Before it can be made:</b><ul>${issues.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`}
+      <div class="rccheck ${ok?'ok':'bad'}">${ok ? `✓ Ready: ${scope.length} scope line${scope.length>1?'s':''} plus “Test to ensure Leak Free”, ${(()=>{ const T = LetterTable.clean(L.table); return T ? `a ${T.rows.length}-row table, ` : ''; })()}${L.clar.length} clarification${L.clar.length===1?'':'s'}, ${addr.length}-line address.` : `<b>Before it can be made:</b><ul>${issues.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`}
         ${!tpl ? `<div style="margin-top:8px"><button class="btn sm" id="ltUp2" type="button">Upload blank quote letter (.docx)</button><input type="file" id="ltFile2" accept=".docx" hidden></div>`:''}</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" id="ltClose" style="margin-right:auto">Close</button><button class="btn" id="ltPrev" ${ok?'':'disabled'}>Preview</button><button class="btn" id="ltWord" ${ok?'':'disabled'}>Word only</button><button class="btn primary" id="ltGo" ${ok?'':'disabled'}>Make Word + PDF</button></div>`;
     $('#pickBox').style.width = 'min(680px,96%)'; $('#pickBox').scrollTop = keepTop;
     // v0.64 clarifications on this letter
     const box = $('#pickBox');
+    wireTable(box);
     box.querySelectorAll('textarea[data-cle]').forEach(t=>{ fit(t);
       t.oninput = ()=>{ fit(t); L.clar[+t.dataset.cle] = t.value; };
       t.onchange = ()=>{ const i = +t.dataset.cle; L.clar[i] = t.value.trim().replace(/\s+/g,' '); if(!L.clar[i]) L.clar.splice(i,1); Store.save(); if(!t.value.trim()) draw(); }; });
@@ -4200,7 +4407,7 @@ async function openLetter(j){
         try{ tpl = await LetterTpl.upload(f); toast('Quote letter form saved'); draw(); }catch(err){ toast(err.message||String(err)); } }; }
     $('#ltClose').onclick = ()=>{ $('#pick').classList.remove('open'); $('#pickBox').style.width = 'min(520px,94%)'; };
     const make = () => LetterTpl.build(tpl, {date: letterDate(date), address: lines(L.address).map(smartQ), svLine: (j.sv + ' ' + smartQ((L.title||'').trim())).trim(),
-          scope: lines(L.scope).map(smartQ), clar: L.clar.map(c=>smartQ(String(c||'').trim())).filter(Boolean), label: L.label, total: amount()});
+          scope: lines(L.scope).map(smartQ), clar: L.clar.map(c=>smartQ(String(c||'').trim())).filter(Boolean), table: L.table, label: L.label, total: amount()});
     const baseName = () => { const rv = j.revisions.length; return safeName(`${j.sv} ${j.name} Quote Letter${rv?' '+revName(rv):''}`); };
     const subLine = extra => [String(j.sv||'').toUpperCase(), j.name, extra].filter(Boolean).join(' · ');
     // v0.62: Preview shows the letter as its PDF pages before anything is saved
