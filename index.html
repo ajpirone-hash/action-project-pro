@@ -1008,6 +1008,31 @@ th{font-size:10.5px;font-weight:500;letter-spacing:.06em}
 .ncopicked b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ncoempty{padding:18px 12px;text-align:center;color:var(--muted);border:1px dashed var(--line2);border-radius:var(--rs)}
 [data-log=co] [data-del]{display:none}
+/* v0.67 check boxes to delete many lines at once */
+.selbar{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin:0 0 6px;padding:6px 8px 6px 12px;border:1px solid var(--line);border-radius:var(--rs);background:var(--panel);font-size:13px;color:var(--muted);transition:border-color .15s,background-color .15s}
+.selbar .selmsg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.selbar .selmsg b{color:var(--ink);font-variant-numeric:tabular-nums}
+.selbar .selacts{display:flex;gap:6px;flex:none;visibility:hidden}
+.selbar.on{position:sticky;top:-20px;border-color:var(--accent);background:linear-gradient(var(--accent-soft),var(--accent-soft)),var(--panel);color:var(--ink);box-shadow:0 6px 16px -8px rgba(0,0,0,.25)}
+.selbar.on .selacts{visibility:visible}
+html .selbar .btn.seldel{background:#c0392b;border-color:#c0392b;color:#fff;font-weight:600}
+html .selbar .btn.seldel:hover{background:#a93226;border-color:#a93226}
+.selbar .seldel:active{transform:translateY(1px)}
+th.selcol,td.selcol{width:36px;padding:0!important;text-align:center}
+td.selcol{vertical-align:top}
+th.selcol{vertical-align:middle}
+.selhit{display:flex;align-items:center;justify-content:center;width:36px;min-height:32px;cursor:pointer}
+.selbox{width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:pointer}
+tr.sel>td{background:var(--accent-soft)}
+@media (pointer:coarse){ .selhit{width:44px;min-height:44px} th.selcol,td.selcol{width:44px} .selbox{width:20px;height:20px} }
+@media (max-width:640px){ .selbar{font-size:12.5px;padding-left:10px} .selbar.on{top:-12px} .selbar .btn{min-height:36px} }
+.viewonly .selcol,.viewonly .selbar{display:none!important}
+.undotoast{position:fixed;left:50%;bottom:max(20px, calc(12px + env(safe-area-inset-bottom)));transform:translate(-50%,12px);z-index:31;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 24px);padding:8px 8px 8px 16px;border-radius:var(--rs);background:var(--ink);color:var(--bg);font-size:13.5px;box-shadow:0 8px 24px rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.undotoast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.undotoast .utbtn{border:0;background:rgba(127,127,127,.22);color:inherit;font-family:inherit;font-weight:650;font-size:13.5px;line-height:1;padding:10px 14px;border-radius:calc(var(--rs) - 2px);cursor:pointer;min-height:36px}
+.undotoast .utbtn:hover{background:rgba(127,127,127,.34)}
+@media (max-width:640px){ .undotoast{bottom:calc(78px + env(safe-area-inset-bottom))} }
+html.lvopen .undotoast{z-index:70}
 .svrow{display:flex;gap:8px;align-items:stretch}
 .svrow input{flex:1;min-width:0}
 .svrow .svask{flex:none;white-space:nowrap;border-color:var(--accent);color:var(--accent);background:var(--accent-soft);font-weight:600}
@@ -1075,7 +1100,7 @@ th{font-size:10.5px;font-weight:500;letter-spacing:.06em}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.65 (clarification check boxes)</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.67 (check boxes to delete lines)</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -1161,6 +1186,7 @@ th{font-size:10.5px;font-weight:500;letter-spacing:.06em}
 </div>
 <nav class="iostab" id="iostab"><button data-t="jobs" class="on"><i>📋</i>Jobs</button><button data-t="pm"><i>📐</i>PM</button><button data-t="new"><i>➕</i>New bid</button><button data-t="newco"><i>🧾</i>New CO</button><button data-t="intake"><i>📥</i>Intake</button><button data-t="settings"><i>⚙️</i>Settings</button></nav>
 <div class="toast" id="toast"></div>
+<div class="undotoast" id="undoToast" role="status" aria-live="polite"></div>
 
 <script>
 /* ==========================================================================
@@ -1240,6 +1266,21 @@ const Store = {
   TRASH_DAYS: 30,
   trashJob(j){ this.jobs.forEach(x=>{ if(x.parentId===j.id) x.parentId=null; }); this.jobs = this.jobs.filter(x=>x.id!==j.id); this.trash.unshift({tid:'t'+Date.now()+Math.random().toString(36).slice(2,6), kind:'job', deletedAt:Date.now(), job:j}); this.save(); },
   trashLine(j, L, idx){ const row = j[L.key].splice(idx,1)[0]; this.trash.unshift({tid:'t'+Date.now()+Math.random().toString(36).slice(2,6), kind:'line', deletedAt:Date.now(), jobId:j.id, jobName:j.name, sv:j.sv, key:L.key, label:L.label, row}); this.save(); },
+  /* v0.67: several lines at once, one save. Returns what Undo needs. */
+  trashLines(j, L, rows){
+    const list = j[L.key], now = Date.now();
+    const out = rows.map(r=>({row:r, idx:list.indexOf(r)})).filter(x=>x.idx>=0).sort((a,b)=>a.idx-b.idx);
+    out.forEach((x,n)=>{ x.tid = 't'+now+n+Math.random().toString(36).slice(2,6);
+      this.trash.unshift({tid:x.tid, kind:'line', deletedAt:now, jobId:j.id, jobName:j.name, sv:j.sv, key:L.key, label:L.label, row:x.row}); });
+    const gone = new Set(out.map(x=>x.row)); j[L.key] = list.filter(r=>!gone.has(r));
+    this.save(); return out;
+  },
+  undoTrashLines(j, L, out){
+    const live = out.filter(x=>this.trash.some(t=>t.tid===x.tid));
+    const tids = new Set(live.map(x=>x.tid)); this.trash = this.trash.filter(t=>!tids.has(t.tid));
+    live.forEach(x=>j[L.key].splice(Math.min(x.idx, j[L.key].length), 0, x.row));
+    this.save(); return live.length;
+  },
   daysLeft(it){ return Math.max(0, Math.ceil(this.TRASH_DAYS - (Date.now()-it.deletedAt)/864e5)); },
   purgeTrash(){ const cut = Date.now() - this.TRASH_DAYS*864e5; this.trash = this.trash.filter(it=>it.deletedAt > cut); },
   restore(tid){
@@ -1393,6 +1434,14 @@ function askSure(title, msg, yesLabel='Delete'){
     $('#askYes').onclick = ()=>done(true); $('#askNo').onclick = ()=>done(false);
     m.onclick = e=>{ if(e.target===m) done(false); };
   });
+}
+function undoToast(msg, onUndo){
+  const t = $('#undoToast'); clearTimeout(t._h);
+  t.innerHTML = `<span>${esc(msg)}</span><button type="button" class="utbtn">Undo</button>`;
+  t.classList.add('show');
+  const hide = ()=>{ t.classList.remove('show'); clearTimeout(t._h); };
+  t.querySelector('.utbtn').onclick = ()=>{ hide(); onUndo(); };
+  t._h = setTimeout(hide, 10000);
 }
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
 
@@ -1656,14 +1705,19 @@ function logTable(j, tabKey){
     const cr = j.changeOrders.find(x=>coKey(x)===r.co);
     return td.replace(/<\/td>$/, ` <span class="pill co">${cr ? 'CO '+esc(cr.no||cr.desc) : 'CO '+esc(r.co)+' (removed)'}</span></td>`); };
   const moveCell = (r,ri) => isMat ? `<td class="mvcol">${moveSelect(T, j, r, ri)}</td>` : '';
-  const body = (rows.length||linked.length) ? linkedRows + rows.map((r,ri)=>`<tr>${L.cols.map(c=>tagCell(r,ri,c)).join('')}${L.extra?L.extra(r,j).map(v=>`<td class="num">${v}</td>`).join(''):''}${moveCell(r,ri)}<td><button class="btn ghost sm" data-del="${ri}" title="Remove">✕</button></td></tr>`).join('')
+  // v0.67: check boxes to delete many lines at once
+  const canSel = tabKey!=='co' && rows.length>0, S = canSel ? logSel(j, tabKey) : null;
+  const selTd = (r,ri) => canSel ? `<td class="selcol"><label class="selhit"><input type="checkbox" class="selbox" data-sel="${ri}" ${S.has(r)?'checked':''} aria-label="Select line ${ri+1}"></label></td>` : '';
+  const selTh = canSel ? `<th class="selcol"><label class="selhit"><input type="checkbox" class="selbox" data-selall aria-label="Select all lines"></label></th>` : '';
+  const selBar = canSel ? `<div class="selbar" data-selbar><span class="selmsg"></span><span class="selacts"><button type="button" class="btn ghost sm" data-selclear>Clear</button><button type="button" class="btn sm seldel" data-seldel>Delete</button></span></div>` : '';
+  const body = (rows.length||linked.length) ? linkedRows + rows.map((r,ri)=>`<tr class="${canSel&&S.has(r)?'sel':''}">${selTd(r,ri)}${L.cols.map(c=>tagCell(r,ri,c)).join('')}${L.extra?L.extra(r,j).map(v=>`<td class="num">${v}</td>`).join(''):''}${moveCell(r,ri)}<td><button class="btn ghost sm" data-del="${ri}" title="Remove">✕</button></td></tr>`).join('')
     : `<tr><td colspan="${heads.length+1+(isMat?1:0)}" class="note">Nothing entered yet.</td></tr>`;
   const add = L.cols.map(([label,k,t,o])=>`<div class="f"><label>${label}</label>${t==='select'
       ? `<select data-add="${k}">${opts(colOpts(o),'')}</select>`
       : `<input data-add="${k}" type="${NUMT.has(t)?'number':(t||'text')}" ${NUMT.has(t)?'step="any"':''} ${t==='date'?`value="${today()}"`:''}>`}</div>`).join('');
-  return `<div data-log="${tabKey}"><div class="tscroll"><table><thead><tr>${heads.map(([h,n])=>`<th class="${n?'num':''}">${h}</th>`).join('')}${isMat?'<th class="mvcol">Job / change order</th>':''}<th></th></tr></thead>
+  return `<div data-log="${tabKey}">${selBar}<div class="tscroll"><table><thead><tr>${selTh}${heads.map(([h,n])=>`<th class="${n?'num':''}">${h}</th>`).join('')}${isMat?'<th class="mvcol">Job / change order</th>':''}<th></th></tr></thead>
     <tbody>${body}</tbody>
-    <tfoot><tr><td colspan="${heads.length-1}" style="text-align:right">${L.totalLabel}</td><td class="num">${money(L.total(j),2)}</td>${isMat?'<td class="mvcol"></td>':''}<td></td></tr></tfoot></table></div>
+    <tfoot><tr><td colspan="${heads.length-1+(canSel?1:0)}" style="text-align:right">${L.totalLabel}</td><td class="num">${money(L.total(j),2)}</td>${isMat?'<td class="mvcol"></td>':''}<td></td></tr></tfoot></table></div>
     ${isMat && totals(j).coMat ? `<div class="note" style="margin-top:6px">Job financials also count ${money(totals(j).coMat,2)} of material logged on this job's change-order jobs.</div>` : ''}
     ${tabKey==='co' ? `<div class="note" style="margin-top:8px">These were typed in before change orders got their own builder. They still count in the CO total. New change orders: use <b>+ New change order</b> in the menu.</div>` : `<div class="addform"><div class="addhead">Add ${L.label.replace(/s$/,'').toLowerCase()}</div><div class="addgrid">${add}<div class="f addbtn"><button class="btn primary" data-addrow>+ Add</button></div></div></div>`}</div>`;
 }
@@ -1753,8 +1807,53 @@ async function moveMaterial(src, idx, t){
   toast(`Moved to ${dst.name}${coName}` + (moved ? ` · ${moved} PDF${moved>1?'s':''} moved too` : ''));
 }
 
+/* v0.67 selection: remembered per job + list as the row objects themselves,
+   so it survives re-renders (inline edits, sync) and drops rows that are gone. */
+const LogSelMap = new Map();
+function logSel(j, k){
+  const key = j.id + '|' + k; let S = LogSelMap.get(key);
+  if(!S){ S = new Set(); S.last = -1; LogSelMap.set(key, S); }
+  const rows = j[LOGS[k].key] || []; for(const r of S) if(!rows.includes(r)) S.delete(r);
+  return S;
+}
+function bindSel(j, wrap, L, k){
+  const bar = wrap.querySelector('[data-selbar]'); if(!bar) return;
+  const S = logSel(j, k), rows = j[L.key], all = wrap.querySelector('[data-selall]');
+  const boxes = [...wrap.querySelectorAll('[data-sel]')];
+  const noun = n => n===1 ? 'line' : 'lines';
+  const sync = ()=>{
+    const n = S.size;
+    boxes.forEach(b=>{ const on = S.has(rows[+b.dataset.sel]); b.checked = on; b.closest('tr').classList.toggle('sel', on); });
+    all.checked = n>0 && n===rows.length; all.indeterminate = n>0 && n<rows.length;
+    bar.classList.toggle('on', n>0);
+    bar.querySelector('.selmsg').innerHTML = n ? `<b>${n}</b> of ${rows.length} selected` : `Select lines to delete`;
+    bar.querySelector('[data-seldel]').textContent = n ? `Delete ${n} ${noun(n)}` : 'Delete';
+  };
+  boxes.forEach(b=>b.onclick = e=>{
+    const i = +b.dataset.sel, on = b.checked;
+    if(e.shiftKey && S.last>=0 && S.last!==i){ const [a,z] = [Math.min(S.last,i), Math.max(S.last,i)]; for(let x=a; x<=z; x++) on ? S.add(rows[x]) : S.delete(rows[x]); }
+    else on ? S.add(rows[i]) : S.delete(rows[i]);
+    S.last = i; sync();
+  });
+  all.onclick = ()=>{ if(S.size===rows.length) S.clear(); else rows.forEach(r=>S.add(r)); S.last = -1; sync(); };
+  bar.querySelector('[data-selclear]').onclick = ()=>{ S.clear(); S.last = -1; sync(); };
+  bar.querySelector('[data-seldel]').onclick = async ()=>{
+    const pick = rows.filter(r=>S.has(r)), n = pick.length; if(!n) return;
+    const what = L.label.toLowerCase();
+    if(!await askSure(`Delete ${n} ${noun(n)}?`, `${n===1?'This line':`These ${n} lines`} from ${what} will move to Recently deleted. You can restore them there for ${Store.TRASH_DAYS} days, or tap Undo right after.`, `Delete ${n}`)) return;
+    const out = Store.trashLines(j, L, pick); S.clear(); S.last = -1;
+    const touchMat = L.key==='materialItems';
+    changed(); if(touchMat) writeMaterialList(j).catch(()=>{});
+    undoToast(`${out.length} ${noun(out.length)} deleted`, ()=>{
+      const back = Store.undoTrashLines(j, L, out); changed(); if(touchMat) writeMaterialList(j).catch(()=>{});
+      toast(back ? `${back} ${noun(back)} put back` : 'Already restored');
+    });
+  };
+  sync();
+}
 function bindLog(j, wrap){
   const L = LOGS[wrap.dataset.log];
+  bindSel(j, wrap, L, wrap.dataset.log);
   wrap.querySelectorAll('[data-del]').forEach(b=>b.onclick=async ()=>{
     if(!await askSure('Remove this line?', `This ${L.label.replace(/s$/,'').toLowerCase()} entry will move to Recently deleted. You can restore it for ${Store.TRASH_DAYS} days.`, 'Remove')) return;
     Store.trashLine(j, L, +b.dataset.del); changed(); toast('Moved to Recently deleted');
