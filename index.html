@@ -499,7 +499,11 @@ html.dark #tfBox .f.need label .src{color:var(--gold,#e8a317)}
 .ltclb:disabled{opacity:.3;cursor:default}
 .ltclb.x:hover{color:#c0392b}
 .ltclempty{font-size:13px;color:var(--muted);padding:8px 2px}
-.ltcladd{margin-top:8px}
+.ltcladd{margin-top:0}
+.ltclcount{display:flex;align-items:center;gap:6px;font-weight:500;color:var(--muted);font-size:13px}.ltclcount b{color:var(--ink);font-variant-numeric:tabular-nums}
+.ltclsub{margin:14px 0 6px;font-size:11.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.ltcladdbtn{border-style:solid!important;color:var(--ink)!important}
+.ltcladdbtn[aria-expanded=true]{border-color:var(--accent)!important}
 .ltcladdbtn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:8px 12px;border:1px dashed var(--line2,var(--line));border-radius:var(--rs,8px);background:transparent;color:var(--accent);font:inherit;font-weight:600;font-size:13.5px;cursor:pointer}
 .ltcladdbtn:hover{background:var(--accent-soft,var(--fill))}
 .ltcladdbtn .car{transition:transform .15s;color:var(--muted)}
@@ -1071,7 +1075,7 @@ th{font-size:10.5px;font-weight:500;letter-spacing:.06em}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.64 (clarifications list)</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.65 (clarification check boxes)</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -3848,17 +3852,21 @@ async function openLetter(j){
   window._clRefitFn = refit;
   const clarHtml = () => {
     const on = new Set(L.clar.map(c=>ClarLib.key(c))), q = ClarLib.key(clQ);
-    const lib = ClarLib.all(), opts = lib.filter(x=>!q || q.split(' ').every(w=>ClarLib.key(x.t).includes(w)));
+    const lib = ClarLib.all(), match = t => !q || q.split(' ').every(w=>ClarLib.key(t).includes(w));
+    const opts = lib.filter(x=>match(x.t));
+    // v0.65: ones typed only for this letter (not on the list) are in the drop-down too, checked
+    const extra = L.clar.map((c,i)=>({c,i})).filter(o=>!ClarLib.find(o.c) && match(o.c));
+    const n = L.clar.length;
     return `<div class="ltcl">
-      <div class="ltclhd f"><label>Clarifications <span class="lthint">printed in this order</span></label><button class="btn ghost sm" id="clLib" type="button">Manage list</button></div>
-      ${L.clar.length ? `<ol class="ltcllist">${L.clar.map((c,i)=>`<li class="ltcli"><span class="ltclnum">${i+1}</span><textarea rows="1" data-cle="${i}" aria-label="Clarification ${i+1}">${esc(c)}</textarea><div class="ltclact"><button type="button" class="ltclb" data-clu="${i}" ${i?'':'disabled'} aria-label="Move up" title="Move up">↑</button><button type="button" class="ltclb" data-cld="${i}" ${i<L.clar.length-1?'':'disabled'} aria-label="Move down" title="Move down">↓</button><button type="button" class="ltclb x" data-clx="${i}" aria-label="Remove from this letter" title="Remove from this letter">✕</button></div></li>`).join('')}</ol>`
-        : `<div class="ltclempty">No clarifications on this letter. The Clarifications heading is left off.</div>`}
+      <div class="ltclhd f"><label>Clarifications</label><button class="btn ghost sm" id="clLib" type="button">Manage list</button></div>
       <div class="ltcladd">
-        <button type="button" class="ltcladdbtn" id="clAdd" aria-expanded="${clOpen}" aria-controls="clMenu"><span>+ Add a clarification</span><span class="car" aria-hidden="true">▾</span></button>
+        <button type="button" class="ltcladdbtn" id="clAdd" aria-expanded="${clOpen}" aria-controls="clMenu"><span>Choose clarifications</span><span class="ltclcount"><b>${n}</b> checked <span class="car" aria-hidden="true">▾</span></span></button>
         ${clOpen ? `<div class="ltclmenu" id="clMenu">
-          ${lib.length > 6 ? `<input type="search" id="clQ" placeholder="Search your list" value="${esc(clQ)}" autocomplete="off">` : ''}
-          <div class="ltclopts" role="listbox" aria-multiselectable="true" aria-label="Common clarifications">
-            ${opts.map(x=>`<button type="button" class="ltclopt" role="option" aria-checked="${on.has(ClarLib.key(x.t))}" data-clo="${lib.indexOf(x)}"><span class="ck" aria-hidden="true">✓</span><span class="tx">${esc(x.t)}${x.std?'<span class="tag">Standard</span>':''}</span></button>`).join('') || `<div class="ltclnone">${lib.length ? 'Nothing in your list matches.' : 'Your list is empty. Write one below.'}</div>`}
+          ${lib.length > 6 ? `<input type="search" id="clQ" placeholder="Search" value="${esc(clQ)}" autocomplete="off">` : ''}
+          <div class="ltclopts" role="listbox" aria-multiselectable="true" aria-label="Clarifications">
+            ${extra.map(o=>`<button type="button" class="ltclopt" role="option" aria-checked="true" data-clxo="${o.i}"><span class="ck" aria-hidden="true">✓</span><span class="tx">${esc(o.c)}<span class="tag">This letter only</span></span></button>`).join('')}
+            ${opts.map(x=>`<button type="button" class="ltclopt" role="option" aria-checked="${on.has(ClarLib.key(x.t))}" data-clo="${lib.indexOf(x)}"><span class="ck" aria-hidden="true">✓</span><span class="tx">${esc(x.t)}${x.std?'<span class="tag">Standard</span>':''}</span></button>`).join('')}
+            ${!opts.length && !extra.length ? `<div class="ltclnone">${lib.length ? 'Nothing matches.' : 'Your list is empty. Write one below.'}</div>` : ''}
           </div>
           ${clNew ? `<div class="ltclnew"><textarea id="clNewT" rows="2" placeholder="Type the clarification">${esc(clQ)}</textarea>
             <div class="ltclrow"><label class="ltclchk"><input type="checkbox" id="clNewSave" checked> Save to my list for next time</label>
@@ -3866,6 +3874,9 @@ async function openLetter(j){
           : `<div class="ltclnew" style="flex-direction:row;justify-content:space-between;align-items:center"><button type="button" class="btn ghost sm" id="clNewOpen">✎ Write a new one</button><button type="button" class="btn sm" id="clDone">Done</button></div>`}
         </div>` : ''}
       </div>
+      <div class="ltclsub">On this letter <span class="lthint">printed in this order</span></div>
+      ${n ? `<ol class="ltcllist">${L.clar.map((c,i)=>`<li class="ltcli"><span class="ltclnum">${i+1}</span><textarea rows="1" data-cle="${i}" aria-label="Clarification ${i+1}">${esc(c)}</textarea><div class="ltclact"><button type="button" class="ltclb" data-clu="${i}" ${i?'':'disabled'} aria-label="Move up" title="Move up">↑</button><button type="button" class="ltclb" data-cld="${i}" ${i<n-1?'':'disabled'} aria-label="Move down" title="Move down">↓</button><button type="button" class="ltclb x" data-clx="${i}" aria-label="Remove from this letter" title="Remove from this letter">✕</button></div></li>`).join('')}</ol>`
+        : `<div class="ltclempty">None checked. The Clarifications heading is left off the letter.</div>`}
     </div>`;
   };
   const drawLib = ()=>{
@@ -3941,6 +3952,7 @@ async function openLetter(j){
         const x = ClarLib.all()[+b.dataset.clo], k = ClarLib.key(x.t), at = L.clar.findIndex(c=>ClarLib.key(c)===k);
         if(at>=0) L.clar.splice(at,1); else L.clar.push(x.t);
         Store.save(); draw(); const nb = box.querySelector(`[data-clo="${b.dataset.clo}"]`); if(nb) nb.focus(); });
+      box.querySelectorAll('[data-clxo]').forEach(b=>b.onclick = ()=>{ L.clar.splice(+b.dataset.clxo, 1); Store.save(); draw(); });
       if($('#clDone')) $('#clDone').onclick = ()=>{ clOpen = false; clQ = ''; draw(); };
       if($('#clNewOpen')) $('#clNewOpen').onclick = ()=>{ clNew = true; draw(); $('#clNewT').focus(); };
       if($('#clNewNo')) $('#clNewNo').onclick = ()=>{ clNew = false; draw(); };
