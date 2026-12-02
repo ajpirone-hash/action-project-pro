@@ -1092,6 +1092,123 @@ html.lvopen .undotoast{z-index:70}
   .ctform .f input{font-size:16px}
 }
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style id="navySmoke">
+/* ==== v0.68 Navy Smoke: Liquid Glass look, brand-navy tinted. Paint only: no layout, size or feature changes. Loads last so it wins. ==== */
+/* v0.68 NAVY SMOKE (Liquid Glass, base layer) — glass only where something scrolls beneath it (rail, sheet header, tab bar); porcelain panels elsewhere */
+:root{--font:"Inter",system-ui,sans-serif;--num:"Inter",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;
+ --bg:#e9edf3;--panel:rgba(255,255,255,.66);--fill:rgba(240,243,248,.8);--field:rgba(255,255,255,.9);--ink:#0b1220;--ink2:#3a4456;--muted:#6b7588;--line:rgba(15,30,60,.09);--line2:rgba(15,30,60,.14);
+ --accent:#1d4fc2;--accent-ink:#fff;--accent-soft:rgba(29,79,194,.09);--focus:rgba(29,79,194,.22);--r:14px;--rs:10px;
+ --spec:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(255,255,255,.55);--lift:0 1px 1px rgba(15,30,60,.04),0 6px 18px -6px rgba(15,30,60,.12);
+ --spring:cubic-bezier(.34,1.56,.64,1);--est:#6d4ae0;--sent:#c46d06;--won:#0f8f55;--hi:#d42a2a}
+html.dark{--bg:#06080c;--panel:rgba(24,28,36,.62);--fill:rgba(34,39,50,.6);--field:rgba(14,17,23,.7);--ink:#f2f5fa;--ink2:#c4ccd8;--muted:#8a94a6;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
+ --accent:#78a2ff;--accent-ink:#06122e;--accent-soft:rgba(120,162,255,.12);--focus:rgba(120,162,255,.28);
+ --spec:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.04);--lift:0 10px 30px -10px rgba(0,0,0,.6);--est:#a78bfa;--sent:#f2a93b;--won:#35d08a;--hi:#ff6b6b}
+html body{font-family:var(--font);font-feature-settings:"cv11","ss01";background:var(--bg);
+ background-image:radial-gradient(900px 600px at 18% -10%,rgba(29,79,194,.20),transparent 60%),radial-gradient(700px 500px at 100% 0%,rgba(232,163,23,.16),transparent 60%),radial-gradient(800px 600px at 60% 110%,rgba(15,143,85,.06),transparent 60%);background-attachment:fixed}
+html.dark body{background-image:radial-gradient(900px 600px at 18% -10%,rgba(60,110,255,.20),transparent 60%),radial-gradient(700px 500px at 100% 0%,rgba(232,163,23,.10),transparent 60%),radial-gradient(800px 600px at 60% 110%,rgba(53,208,138,.06),transparent 60%)}
+/* rail: smoked glass over the brand navy */
+@media (min-width:1181px){
+ html header{background:linear-gradient(170deg,rgba(13,27,46,.92),rgba(27,58,102,.86))!important;backdrop-filter:blur(30px) saturate(1.4);border-right:1px solid rgba(255,255,255,.14)!important;box-shadow:inset -1px 0 0 rgba(255,255,255,.06),12px 0 40px -20px rgba(13,27,46,.5)}
+ html header::before{background:linear-gradient(180deg,rgba(255,255,255,.10),transparent 18%)!important}
+ html header::after{display:none!important}
+ html header .brand{border-bottom:1px solid rgba(255,255,255,.10)!important}
+ html header .brand .div{background:linear-gradient(90deg,rgba(232,163,23,.9),rgba(232,163,23,0))}
+ html header .btn{border-radius:10px!important;transition:background .2s,transform .35s var(--spring)}
+ html header .btn:hover{background:rgba(255,255,255,.10)!important}
+ html header .btn:active{transform:scale(.97)}
+ html header .btn#btnNew{background:linear-gradient(180deg,#f6bb3c,#e39d10)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 6px 16px -6px rgba(232,163,23,.7)!important;border-radius:11px!important}
+ html header .appear{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:11px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+}
+@media (max-width:1180px){html header{background:rgba(13,27,46,.82)!important;backdrop-filter:blur(24px) saturate(1.5);box-shadow:inset 0 -1px 0 rgba(255,255,255,.1)}}
+main::before{font-weight:650!important;letter-spacing:-.035em!important;font-size:30px!important}
+/* panels: porcelain with a specular top edge */
+html .kpi,html .tile,html .card,html .bf,html .bt3 div{background:var(--panel)!important;backdrop-filter:blur(18px) saturate(1.3);border:1px solid var(--line)!important;box-shadow:var(--spec),var(--lift)!important}
+html .tile{border-top:1px solid var(--line)!important;border-radius:var(--r);transition:transform .45s var(--spring),box-shadow .3s}
+html .tile:hover{transform:translateY(-2px);box-shadow:var(--spec),0 14px 34px -12px rgba(15,30,60,.22)!important}
+html .tile:active{transform:scale(.99)}
+html .tile::before{top:16px;bottom:16px;width:3px;background:var(--c);box-shadow:0 0 12px var(--c);opacity:.9}
+html .tile h3{font-weight:600;letter-spacing:-.015em}
+html .money{font-weight:650;letter-spacing:-.04em;font-size:24px}
+html .kpi .v{font-weight:650;letter-spacing:-.045em}
+html .awardrow{background:linear-gradient(180deg,rgba(15,143,85,.10),rgba(15,143,85,.04))!important;border:1px solid rgba(15,143,85,.18)!important;border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+html.dark .awardrow{box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+html .awardrow b{font-weight:650;letter-spacing:-.02em}
+html .status-sel{background:var(--field)!important;border:1px solid color-mix(in srgb,var(--c) 30%,transparent)!important;border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 1px 2px rgba(15,30,60,.06);font-weight:600}
+html.dark .status-sel{box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+html .pri{border-radius:6px;font-weight:650}
+/* controls */
+html .search,html .sort,html .f input,html .f select,html .f textarea,html select.inl,html .bset .pct{background:var(--field)!important;border:1px solid var(--line2)!important;border-radius:10px!important;box-shadow:inset 0 1px 2px rgba(15,30,60,.06)}
+html .search:focus,html .f input:focus{outline:none;border-color:var(--accent)!important;box-shadow:0 0 0 4px var(--focus)!important}
+html main .chip.on{border-bottom-color:var(--accent)!important}
+html :is(main,.drawer,.modal) .btn{border-radius:10px;background:var(--field);border:1px solid var(--line2);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 1px 2px rgba(15,30,60,.06);transition:transform .35s var(--spring),box-shadow .2s}
+html.dark :is(main,.drawer,.modal) .btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
+html :is(main,.drawer,.modal) .btn:hover{transform:translateY(-1px)}
+html :is(main,.drawer,.modal) .btn:active{transform:scale(.97)}
+html :is(main,.drawer,.modal) .btn.primary,#drawer .njact .btn.lvopenbtn{background:linear-gradient(180deg,#2a62e0,#1a46b0)!important;color:#fff!important;border-color:#1a46b0!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 14px -6px rgba(29,79,194,.6)!important}
+/* the job sheet: header is glass, content scrolls under it */
+html .drawer{background:var(--bg)!important;box-shadow:-30px 0 80px -20px rgba(13,27,46,.35)!important}
+html .drawer .db{background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 300px),var(--bg)}
+html.dark .drawer .db{background:radial-gradient(800px 400px at 30% -10%,rgba(60,110,255,.14),transparent 60%),var(--bg)}
+html .dh{background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.7))!important;backdrop-filter:blur(28px) saturate(1.6);border-bottom:1px solid var(--line)!important;box-shadow:inset 0 -1px 0 rgba(255,255,255,.6)}
+html.dark .dh{background:linear-gradient(180deg,rgba(30,35,46,.9),rgba(18,21,28,.8))!important;box-shadow:inset 0 -1px 0 rgba(255,255,255,.04)}
+html .dh h2{font-weight:650;letter-spacing:-.03em}
+html #dClose{background:rgba(255,255,255,.7)!important;box-shadow:inset 0 1px 0 #fff,0 1px 3px rgba(15,30,60,.12)!important;backdrop-filter:blur(10px)}
+html.dark #dClose{background:rgba(255,255,255,.08)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)!important}
+html .fin{border:1px solid var(--line)!important;border-radius:12px!important;background:transparent}
+html .fin div{background:transparent!important;box-shadow:inset -1px -1px 0 var(--line)!important}
+html .fin b{font-weight:650;letter-spacing:-.035em;font-size:19px}
+html .fin .rem{background:linear-gradient(90deg,rgba(15,143,85,.12),rgba(15,143,85,.02))!important}
+html .fin .rem b{font-size:26px;color:var(--won)}
+html .card h4{color:var(--muted);letter-spacing:.08em}
+html .njchip{border-radius:10px!important;background:var(--field)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.8);transition:transform .35s var(--spring)}
+html .njchip.on{background:var(--ink)!important;color:var(--bg)!important;border-color:var(--ink)!important;box-shadow:0 6px 14px -6px rgba(11,18,32,.5)}
+html .njchip:active{transform:scale(.96)}
+html .njrow{border-radius:10px;border-top-color:var(--line)!important}
+html .njic{border-radius:8px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+html .tab.on{border-bottom-color:var(--accent)!important;color:var(--ink)}
+html .tabs .tab .n{background:var(--accent-soft);color:var(--accent);border-radius:6px}
+html .bt3 b{font-weight:650;letter-spacing:-.03em;font-size:18px}
+html .btot .r.big b{font-weight:700;letter-spacing:-.05em}
+html .addform{background:var(--fill)!important;border:1px solid var(--line)!important;border-radius:12px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+html .revbar{background:var(--fill)!important;border:1px solid var(--line)!important;border-radius:12px!important}
+/* phone bottom bar: glass */
+html #iostab{background:rgba(255,255,255,.66)!important;backdrop-filter:blur(26px) saturate(1.7)!important;border-top:1px solid rgba(255,255,255,.7)!important;box-shadow:0 -10px 30px -12px rgba(15,30,60,.18),inset 0 1px 0 rgba(255,255,255,.9)}
+html.dark #iostab{background:rgba(14,17,23,.6)!important;border-top:1px solid rgba(255,255,255,.08)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+/* v0.68 Navy Smoke tint — brand-tinted smoked glass: every glass surface carries Action navy, edges catch a thin gold light */
+:root{--bg:#dfe5ee;--panel:rgba(232,238,247,.62);--field:rgba(255,255,255,.75);--line:rgba(27,58,102,.16);--line2:rgba(27,58,102,.22);--accent:#1b3a66;--ink:#0d1b2e;--ink2:#2c3f5c;--muted:#5f7090;
+ --spec:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px rgba(232,163,23,.10);--lift:0 14px 30px -16px rgba(13,27,46,.35)}
+html.dark{--bg:#050b16;--panel:rgba(23,45,82,.38);--field:rgba(8,16,30,.6);--line:rgba(140,170,220,.14);--line2:rgba(140,170,220,.2);--accent:#f0b23a;--accent-ink:#1a1100;--ink:#eef3fb;--ink2:#c2cfe2;--muted:#8295b3;
+ --spec:inset 0 1px 0 rgba(255,214,140,.16),inset 0 0 0 1px rgba(140,170,220,.06);--lift:0 18px 40px -18px rgba(0,0,0,.8)}
+html body{background-image:radial-gradient(1000px 700px at 0% 0%,rgba(27,58,102,.35),transparent 60%),radial-gradient(800px 600px at 100% 0%,rgba(232,163,23,.18),transparent 60%),linear-gradient(180deg,#e3e9f2,#d6deea)!important}
+html.dark body{background-image:radial-gradient(1000px 700px at 0% 0%,rgba(40,90,170,.35),transparent 60%),radial-gradient(800px 600px at 100% 0%,rgba(232,163,23,.12),transparent 60%)!important}
+html .tile::before{background:linear-gradient(180deg,#f3bf4f,#d8920c)!important;box-shadow:0 0 10px rgba(232,163,23,.5)!important}
+html .tile{border-top:1px solid rgba(232,163,23,.35)!important}
+@media (min-width:1181px){html header{background:linear-gradient(170deg,rgba(9,20,38,.9),rgba(27,58,102,.82))!important;border-right:1px solid rgba(232,163,23,.45)!important}}
+html .dh{background:linear-gradient(180deg,rgba(27,58,102,.92),rgba(17,38,70,.88))!important;border-bottom:1px solid rgba(232,163,23,.45)!important;color:#fff}
+html .dh h2,html .dh .svsec{color:#fff!important}
+html .dh .jno{color:#f3bf4f!important}
+html .dh .btn{background:rgba(255,255,255,.1)!important;color:#fff!important;border-color:rgba(255,255,255,.22)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)!important}
+html #dClose{background:rgba(255,255,255,.12)!important;color:#fff!important}
+html .fin{background:linear-gradient(160deg,rgba(13,27,46,.92),rgba(27,58,102,.88))!important;border:1px solid rgba(232,163,23,.35)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+html .fin span{color:#9fb3cf!important} html .fin b{color:#fff!important}
+html .fin .rem{background:linear-gradient(90deg,rgba(232,163,23,.18),transparent)!important}
+html .fin .rem b{color:#f3bf4f!important}
+html .btot{background:linear-gradient(160deg,rgba(13,27,46,.94),rgba(27,58,102,.9))!important;border:1px solid rgba(232,163,23,.35)!important;border-radius:14px!important;color:#c9d6e8;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 18px 40px -18px rgba(13,27,46,.6)}
+html .bt3 div{background:rgba(255,255,255,.07)!important;border-color:rgba(255,255,255,.12)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.1)!important}
+html .bt3 span,html .btot .note{color:#9fb3cf!important} html .bt3 b{color:#fff!important}
+html .btot .r.big{color:#c9d6e8;border-top-color:rgba(232,163,23,.4)!important} html .btot .r.big b{color:#f3bf4f!important}
+html #iostab{background:rgba(13,27,46,.82)!important;border-top:1px solid rgba(232,163,23,.4)!important}
+html #iostab *{color:#c9d6e8}
+/* floating surfaces (pop-ups, menus, viewer bar, sticky selection bar) stay readable: frosted but nearly opaque */
+:root{--panel-solid:rgba(238,242,248,.97)}
+html.dark{--panel-solid:rgba(13,24,42,.97)}
+html .modal .box,html .njmenu,html .lvbar,html .selbar.on{background:var(--panel-solid)!important;backdrop-filter:blur(30px) saturate(1.4);-webkit-backdrop-filter:blur(30px) saturate(1.4)}
+html .modal .box,html .njmenu{border:1px solid var(--line2)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 30px 70px -20px rgba(13,27,46,.45)!important}
+html.dark .modal .box,html.dark .njmenu{box-shadow:inset 0 1px 0 rgba(255,214,140,.12),0 30px 70px -20px rgba(0,0,0,.85)!important}
+html .selbar.on{background:linear-gradient(var(--accent-soft),var(--accent-soft)),var(--panel-solid)!important}
+
+</style>
 </head>
 <body>
 <header>
@@ -1100,7 +1217,7 @@ html.lvopen .undotoast{z-index:70}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.67 (check boxes to delete lines)</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.68 (Navy Smoke look)</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
