@@ -1207,6 +1207,15 @@ html .modal .box,html .njmenu,html .lvbar,html .selbar.on{background:var(--panel
 html .modal .box,html .njmenu{border:1px solid var(--line2)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 30px 70px -20px rgba(13,27,46,.45)!important}
 html.dark .modal .box,html.dark .njmenu{box-shadow:inset 0 1px 0 rgba(255,214,140,.12),0 30px 70px -20px rgba(0,0,0,.85)!important}
 html .selbar.on{background:linear-gradient(var(--accent-soft),var(--accent-soft)),var(--panel-solid)!important}
+/* v0.69 every pop-up window is solid: Print all files, the file viewer and the account menu join the boxes above,
+   and the page behind any window is dimmed and softened so it can never show through the text */
+:root{--panel-solid:rgb(238,242,248);--scrim:rgba(13,27,46,.38)}
+html.dark{--panel-solid:rgb(13,24,42);--scrim:rgba(2,6,14,.62)}
+html .pabox,html .idmenu{background:var(--panel-solid)!important;backdrop-filter:none;-webkit-backdrop-filter:none;border:1px solid var(--line2)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 30px 70px -20px rgba(13,27,46,.45)!important}
+html.dark .pabox,html.dark .idmenu{box-shadow:inset 0 1px 0 rgba(255,214,140,.12),0 30px 70px -20px rgba(0,0,0,.85)!important}
+html .pahd,html .paopts,html .paft{background:var(--panel-solid)}
+html .lv{background:var(--bg)!important}
+html .modal,html .pa,html .njscrim{background:var(--scrim)!important;backdrop-filter:blur(6px) saturate(.85);-webkit-backdrop-filter:blur(6px) saturate(.85)}
 
 </style>
 </head>
@@ -1217,7 +1226,7 @@ html .selbar.on{background:linear-gradient(var(--accent-soft),var(--accent-soft)
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.68 (Navy Smoke look)</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.69 (Navy Smoke look)</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
