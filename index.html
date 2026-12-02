@@ -483,6 +483,63 @@ html.dark #tfBox .f.need label .src{color:var(--gold,#e8a317)}
 .ltamt .btn{align-self:flex-start}
 .ltclar{margin-top:12px;font-size:13px;color:var(--muted)}.ltclar summary{cursor:pointer;font-weight:600}.ltclar ul{margin:6px 0 0;padding-left:18px}
 .viewonly #letterBtn{display:none!important}
+/* v0.64 quote letter clarifications: chosen list + drop-down of common ones + Manage list */
+.ltcl{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.ltclhd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.ltclhd label{margin:0}
+.ltcllist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ltcli{display:flex;align-items:flex-start;gap:8px;border:1px solid var(--line);border-radius:var(--rs,8px);padding:6px 6px 6px 10px;background:var(--panel,#fff)}
+.ltclnum{flex:none;width:18px;padding-top:7px;font-size:12px;font-weight:650;color:var(--muted);font-variant-numeric:tabular-nums}
+.ltcli textarea{flex:1;min-width:0;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;line-height:1.45;padding:5px 6px;resize:none;overflow:hidden;min-height:32px}
+.ltcli textarea:hover{border-color:var(--line)}
+.ltcli textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus);background:var(--field,var(--panel))}
+.ltclact{flex:none;display:flex;gap:2px}
+.ltclb{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:var(--muted);cursor:pointer;font-size:15px;line-height:1}
+.ltclb:hover:not(:disabled){background:var(--fill);color:var(--ink)}
+.ltclb:disabled{opacity:.3;cursor:default}
+.ltclb.x:hover{color:#c0392b}
+.ltclempty{font-size:13px;color:var(--muted);padding:8px 2px}
+.ltcladd{margin-top:8px}
+.ltcladdbtn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:8px 12px;border:1px dashed var(--line2,var(--line));border-radius:var(--rs,8px);background:transparent;color:var(--accent);font:inherit;font-weight:600;font-size:13.5px;cursor:pointer}
+.ltcladdbtn:hover{background:var(--accent-soft,var(--fill))}
+.ltcladdbtn .car{transition:transform .15s;color:var(--muted)}
+.ltcladdbtn[aria-expanded=true]{border-style:solid;border-color:var(--accent);border-bottom-left-radius:0;border-bottom-right-radius:0}
+.ltcladdbtn[aria-expanded=true] .car{transform:rotate(180deg)}
+.ltclmenu{border:1px solid var(--accent);border-top:0;border-radius:0 0 var(--rs,8px) var(--rs,8px);background:var(--panel,#fff);padding:6px}
+.ltclmenu input[type=search]{width:100%;margin:2px 0 6px;border:1px solid var(--line2,var(--line));border-radius:7px;padding:7px 9px;background:var(--field,var(--panel));color:var(--ink);font:inherit;font-size:13.5px}
+.ltclopts{max-height:min(320px,42vh);overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
+.ltclopt{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;line-height:1.45;padding:9px 8px;border-radius:7px;cursor:pointer}
+.ltclopt:hover,.ltclopt:focus-visible{background:var(--fill);outline:none}
+.ltclopt .ck{flex:none;width:18px;height:18px;margin-top:1px;border:1.5px solid var(--line2,var(--line));border-radius:5px;display:grid;place-items:center;font-size:12px;color:transparent}
+.ltclopt[aria-checked=true] .ck{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
+.ltclopt .tx{flex:1;min-width:0}
+.ltclopt .tag{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:650;letter-spacing:.2px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 6px;vertical-align:1px}
+.ltclnone{font-size:13px;color:var(--muted);padding:8px}
+.ltclnew{border-top:1px solid var(--line);margin-top:6px;padding:8px 4px 4px;display:flex;flex-direction:column;gap:8px}
+.ltclnew textarea{width:100%;border:1px solid var(--line2,var(--line));border-radius:7px;padding:7px 9px;background:var(--field,var(--panel));color:var(--ink);font:inherit;font-size:13.5px;line-height:1.45;resize:vertical}
+.ltclnew textarea:focus,.ltclmenu input[type=search]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
+.ltclrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ltclchk{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink2,var(--ink));cursor:pointer}
+.ltclchk input{width:16px;height:16px;accent-color:var(--accent)}
+.cllib{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.cllib .ltcli{align-items:center}
+.clstar{flex:none;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;cursor:pointer;font-size:17px;line-height:1;color:var(--line2,#c5cbd3)}
+.clstar[aria-pressed=true]{color:var(--gold,#e8a317)}
+.clstar:hover{background:var(--fill)}
+.clundo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding:8px 10px;border-radius:var(--rs,8px);background:var(--fill);font-size:13px}
+.clundo span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:640px){
+  .ltcli{flex-wrap:wrap;padding:6px 6px 4px 8px}
+  .ltcli textarea{flex-basis:calc(100% - 26px);font-size:16px}
+  .ltclact{width:100%;justify-content:flex-end;margin-top:-2px}
+  .ltclb,.clstar{width:44px;height:34px}
+  .cllib .ltcli{flex-wrap:nowrap}
+  .cllib .ltcli textarea{flex-basis:auto}
+  .cllib .ltclact{width:auto;border:0;padding:0;margin:0}
+  .cllib .clstar{width:34px}
+  .ltclmenu input[type=search],.ltclnew textarea{font-size:16px}
+  .ltclopt{padding:11px 8px}
+}
 /* v0.42 Documents card */
 .dlist{display:flex;flex-direction:column;gap:6px}
 .drow{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:var(--rs,8px);padding:9px 10px;background:var(--panel,#fff)}
@@ -1014,7 +1071,7 @@ th{font-size:10.5px;font-weight:500;letter-spacing:.06em}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.63 (Claude can add files)</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.64 (clarifications list)</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -3499,6 +3556,10 @@ const LetterTpl = {
       test: find(t=>t.startsWith('Test to ensure'),'Test to ensure “Leak Free”'), total: find(t=>/Lump Sum/.test(t),'Total Project Lump Sum'),
       close: find(t=>t.startsWith('This estimate'),'This estimate is an approximation')};
     const i = ps.indexOf(P.test); P.empty = i>0 && !T(ps[i-1]).trim() && ps[i-1].getElementsByTagNameNS(this.W,'numPr').length ? ps[i-1] : null;
+    // v0.64: the "Clarifications:" heading and the bullets under it
+    const hi = ps.findIndex(x=>/^Clarifications\s*:?$/i.test(T(x).trim()));
+    P.clarHead = hi>=0 ? ps[hi] : null; P.clar = [];
+    if(hi>=0) for(let k=hi+1;k<ps.length;k++){ if(!ps[k].getElementsByTagNameNS(this.W,'numPr').length || !T(ps[k]).trim()) break; P.clar.push(ps[k]); }
     P.ps = ps; return P;
   },
   setText(p, text){
@@ -3518,6 +3579,13 @@ const LetterTpl = {
     this.setText(P.sv, L.svLine);
     L.scope.forEach(s=>P.test.before(this.setText(P.test.cloneNode(true), s)));
     if(P.empty) P.empty.remove();
+    // v0.64: the letter's own clarifications, in order (each a copy of one of the blank's bullets)
+    if(Array.isArray(L.clar) && P.clarHead && P.clar.length){
+      const items = L.clar.map(c=>String(c||'').trim()).filter(Boolean), first = P.clar[0], last = P.clar[P.clar.length-1];
+      items.forEach((c,i)=>first.before(this.setText((i===items.length-1 ? last : first).cloneNode(true), c)));
+      P.clar.forEach(p=>p.remove());
+      if(!items.length){ const nx = P.clarHead.nextElementSibling; if(nx && nx.localName==='p' && !P.T(nx).trim()) nx.remove(); P.clarHead.remove(); }
+    }
     this.setText(P.total, `${L.label}: $${L.total.toLocaleString('en-US',{minimumFractionDigits:2, maximumFractionDigits:2})}`);
     // keep the closing paragraph and the signature together on one page
     const all = Array.from(P.body.children).filter(e=>e.localName==='p'), c = all.indexOf(P.close);
@@ -3725,7 +3793,35 @@ const LetterPdf = {
 };
 
 const LETTER_LABELS = ['Total Project Lump Sum','Budgetary Lump Sum','Credit Lump Sum'];
-const LETTER_CLAR = ['No permit or engineered drawings included.','AEMC is not responsible for hazardous material abatement if any are discovered.','No additional work is to be performed under this proposal.','No overtime or holiday rates are included in this proposal.','AEMC is not responsible for the condition of existing pipes and fittings.'];
+/* v0.64 clarifications. The shared list of common ones is Store.settings.letterClar = [{t, std}]
+   (std = starts on every new quote letter). Until someone edits it, the starter list below is used:
+   your blank's 5 plus ones from your own letters (Centennial Farms, MLK water heater). Each letter keeps
+   its own picks, in order, in j.letter.clar. */
+const LETTER_CLAR_STARTERS = [
+  {t:'No permit or engineered drawings included.', std:true},
+  {t:'AEMC is not responsible for hazardous material abatement if any are discovered.', std:true},
+  {t:'No additional work is to be performed under this proposal.', std:true},
+  {t:'No overtime or holiday rates are included in this proposal.', std:true},
+  {t:'AEMC is not responsible for the condition of existing pipes and fittings.', std:true},
+  {t:'Tiling will be provided in a separate quote by Action Civil.'},
+  {t:'This is a combined quote of the electrical, civil, and plumbing departments.'},
+  {t:'All electrical demands and connections to be provided by others.'},
+  {t:'The quote does not include any permits, testing, engineered drawings, any work on alarm system, sprinklers, painting or floor coatings not described above.'},
+  {t:'All work is based on unhindered access to the work area.'},
+  {t:'All work is based on being performed during overtime hours.'},
+  {t:'AEMC is not responsible for the removal or replacement of conveyor belts during this project.'},
+  {t:'Patching and painting of walls and ceilings to be provided by others.'},
+  {t:'Concrete cutting, removal and patching to be provided by others.'}
+];
+const ClarLib = {
+  all(){ const s = Store.settings || {}; return Array.isArray(s.letterClar) ? s.letterClar : LETTER_CLAR_STARTERS; },
+  own(){ const s = Store.settings; if(!Array.isArray(s.letterClar)) s.letterClar = LETTER_CLAR_STARTERS.map(x=>({t:x.t, std:!!x.std})); return s.letterClar; },
+  std(){ return this.all().filter(x=>x.std).map(x=>x.t); },
+  key: t => String(t||'').trim().replace(/\s+/g,' ').replace(/[’‘]/g,"'").replace(/[“”]/g,'"').toLowerCase(),
+  find(t){ const k = this.key(t); return this.all().find(x=>this.key(x.t)===k) || null; },
+  add(t, std){ t = String(t||'').trim().replace(/\s+/g,' '); if(!t || this.find(t)) return false; this.own().push({t, std:!!std}); Store.save(); return true; },
+  reset(){ Store.settings.letterClar = LETTER_CLAR_STARTERS.map(x=>({t:x.t, std:!!x.std})); Store.save(); }
+};
 /* typed ' and " become the curly marks Word puts in your letters (4’ of 2” pipe) */
 const smartQ = s => String(s||'').replace(/'/g,'’').replace(/(^|[\s(\[{])"/g,'$1“').replace(/"/g,'”');
 const letterDate = iso => { const [y,m,d] = String(iso).split('-'); return `${m}/${d}/${y}`; };
@@ -3738,11 +3834,70 @@ async function openLetter(j){
   // a change order starts from its original bid's address
   if(!(L.address||'').trim() && par && par.letter && (par.letter.address||'').trim()) L.address = par.letter.address;
   if(!L.label) L.label = LETTER_LABELS[0];
+  // v0.64: a letter starts with the clarifications starred in the shared list
+  if(!Array.isArray(L.clar)) L.clar = ClarLib.std();
+  let mode = 'letter', clOpen = false, clQ = '', clNew = false, clUndo = null;
   const today = new Date(), iso = new Date(today - today.getTimezoneOffset()*6e4).toISOString().slice(0,10);
   let date = iso;
   const amount = () => L.total!=null && L.total!=='' ? +L.total : (+j.bidTotal||0);
   const lines = s => String(s||'').split(/\r?\n/).map(x=>x.trim().replace(/^[-•*]\s*/,'')).filter(Boolean);
+  const fit = t => { if(!t.offsetWidth) return; t.style.height = 'auto'; t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px'; };
+  // the dialog may still be hidden on the first draw, and a phone can turn: size the boxes again then
+  const refit = () => requestAnimationFrame(()=>document.querySelectorAll('#pickBox textarea[data-cle],#pickBox textarea[data-cll]').forEach(fit));
+  if(!window._clRefit){ window._clRefit = true; window.addEventListener('resize', ()=>{ const r = window._clRefitFn; if(r) r(); }); }
+  window._clRefitFn = refit;
+  const clarHtml = () => {
+    const on = new Set(L.clar.map(c=>ClarLib.key(c))), q = ClarLib.key(clQ);
+    const lib = ClarLib.all(), opts = lib.filter(x=>!q || q.split(' ').every(w=>ClarLib.key(x.t).includes(w)));
+    return `<div class="ltcl">
+      <div class="ltclhd f"><label>Clarifications <span class="lthint">printed in this order</span></label><button class="btn ghost sm" id="clLib" type="button">Manage list</button></div>
+      ${L.clar.length ? `<ol class="ltcllist">${L.clar.map((c,i)=>`<li class="ltcli"><span class="ltclnum">${i+1}</span><textarea rows="1" data-cle="${i}" aria-label="Clarification ${i+1}">${esc(c)}</textarea><div class="ltclact"><button type="button" class="ltclb" data-clu="${i}" ${i?'':'disabled'} aria-label="Move up" title="Move up">↑</button><button type="button" class="ltclb" data-cld="${i}" ${i<L.clar.length-1?'':'disabled'} aria-label="Move down" title="Move down">↓</button><button type="button" class="ltclb x" data-clx="${i}" aria-label="Remove from this letter" title="Remove from this letter">✕</button></div></li>`).join('')}</ol>`
+        : `<div class="ltclempty">No clarifications on this letter. The Clarifications heading is left off.</div>`}
+      <div class="ltcladd">
+        <button type="button" class="ltcladdbtn" id="clAdd" aria-expanded="${clOpen}" aria-controls="clMenu"><span>+ Add a clarification</span><span class="car" aria-hidden="true">▾</span></button>
+        ${clOpen ? `<div class="ltclmenu" id="clMenu">
+          ${lib.length > 6 ? `<input type="search" id="clQ" placeholder="Search your list" value="${esc(clQ)}" autocomplete="off">` : ''}
+          <div class="ltclopts" role="listbox" aria-multiselectable="true" aria-label="Common clarifications">
+            ${opts.map(x=>`<button type="button" class="ltclopt" role="option" aria-checked="${on.has(ClarLib.key(x.t))}" data-clo="${lib.indexOf(x)}"><span class="ck" aria-hidden="true">✓</span><span class="tx">${esc(x.t)}${x.std?'<span class="tag">Standard</span>':''}</span></button>`).join('') || `<div class="ltclnone">${lib.length ? 'Nothing in your list matches.' : 'Your list is empty. Write one below.'}</div>`}
+          </div>
+          ${clNew ? `<div class="ltclnew"><textarea id="clNewT" rows="2" placeholder="Type the clarification">${esc(clQ)}</textarea>
+            <div class="ltclrow"><label class="ltclchk"><input type="checkbox" id="clNewSave" checked> Save to my list for next time</label>
+            <span style="display:flex;gap:6px"><button type="button" class="btn ghost sm" id="clNewNo">Cancel</button><button type="button" class="btn sm" id="clNewGo">Add to letter</button></span></div></div>`
+          : `<div class="ltclnew" style="flex-direction:row;justify-content:space-between;align-items:center"><button type="button" class="btn ghost sm" id="clNewOpen">✎ Write a new one</button><button type="button" class="btn sm" id="clDone">Done</button></div>`}
+        </div>` : ''}
+      </div>
+    </div>`;
+  };
+  const drawLib = ()=>{
+    const lib = ClarLib.all(), box = $('#pickBox');
+    box.innerHTML = `<h3>Common clarifications</h3>
+      <div class="note">This list is shared with everyone who signs in. Tap ★ to make one start on every new quote letter. Changes here don't touch letters already made.</div>
+      ${clUndo ? `<div class="clundo"><span>Removed “${esc(clUndo.x.t)}”</span><button type="button" class="btn ghost sm" id="clUndo">Undo</button></div>` : ''}
+      ${lib.length ? `<ul class="cllib">${lib.map((x,i)=>`<li class="ltcli"><button type="button" class="clstar" data-cls="${i}" aria-pressed="${!!x.std}" title="${x.std?'Starts on every new letter':'Not on new letters unless picked'}" aria-label="Start every new letter with this">★</button><textarea rows="1" data-cll="${i}" aria-label="Clarification">${esc(x.t)}</textarea><div class="ltclact"><button type="button" class="ltclb x" data-clr="${i}" aria-label="Remove from the list" title="Remove from the list">✕</button></div></li>`).join('')}</ul>`
+        : `<div class="ltclempty">The list is empty.</div>`}
+      <div class="ltclnew" style="border:0;padding:10px 0 0"><textarea id="clLibNew" rows="2" placeholder="Add a clarification to the list"></textarea>
+        <div class="ltclrow"><label class="ltclchk"><input type="checkbox" id="clLibStd"> Start every new letter with it</label><button type="button" class="btn sm" id="clLibAdd">Add to list</button></div></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-top:14px"><button type="button" class="btn ghost sm" id="clReset">Restore starter list</button><button type="button" class="btn primary" id="clBack">Back to the letter</button></div>`;
+    box.querySelectorAll('textarea[data-cll]').forEach(t=>{ fit(t);
+      t.oninput = ()=>fit(t);
+      t.onchange = ()=>{ const v = t.value.trim().replace(/\s+/g,' '), i = +t.dataset.cll, l = ClarLib.own();
+        if(!v){ t.value = l[i].t; fit(t); return; }
+        const dup = ClarLib.find(v); if(dup && dup!==l[i]){ toast('That one is already on the list'); t.value = l[i].t; fit(t); return; }
+        l[i].t = v; Store.save(); }; });
+    refit();
+    box.querySelectorAll('[data-cls]').forEach(b=>b.onclick = ()=>{ const x = ClarLib.own()[+b.dataset.cls]; x.std = !x.std; Store.save(); drawLib(); });
+    box.querySelectorAll('[data-clr]').forEach(b=>b.onclick = ()=>{ const l = ClarLib.own(), i = +b.dataset.clr; clUndo = {x:l[i], i}; l.splice(i,1); Store.save(); drawLib(); });
+    if($('#clUndo')) $('#clUndo').onclick = ()=>{ const l = ClarLib.own(); if(!ClarLib.find(clUndo.x.t)) l.splice(Math.min(clUndo.i, l.length), 0, clUndo.x); clUndo = null; Store.save(); drawLib(); };
+    const addLib = ()=>{ const t = $('#clLibNew').value; if(!t.trim()) return $('#clLibNew').focus();
+      if(!ClarLib.add(t, $('#clLibStd').checked)){ toast('That one is already on the list'); return; } clUndo = null; drawLib(); $('#clLibNew').focus(); };
+    $('#clLibAdd').onclick = addLib;
+    $('#clLibNew').onkeydown = e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); addLib(); } };
+    $('#clReset').onclick = async ()=>{ if(!await askSure('Restore the starter list?', 'Your list goes back to the 5 standard clarifications plus the common ones from your letters. Ones you added are removed. Letters already made don\'t change.', 'Restore')) return; ClarLib.reset(); clUndo = null; drawLib(); };
+    $('#clBack').onclick = ()=>{ mode = 'letter'; clUndo = null; draw(); };
+  };
   const draw = ()=>{
+    if(mode==='lib') return drawLib();
+    const keepTop = $('#pickBox').scrollTop;
     const scope = lines(L.scope), addr = lines(L.address), tot = amount();
     const issues = [];
     if(!tpl) issues.push('Upload your blank quote letter (one time). It is saved for everyone who signs in.');
@@ -3762,11 +3917,42 @@ async function openLetter(j){
         <div class="f"><label for="ltTotal">Amount</label><input id="ltTotal" type="number" step="0.01" min="0" value="${tot ? tot.toFixed(2) : ''}" placeholder="0.00"></div>
         <div class="f ltamt"><label>Prints as</label><div class="ltprint">${esc(L.label)}: $${tot.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</div>${L.total!=null && L.total!=='' && +L.total!==+j.bidTotal ? `<button class="btn ghost sm" id="ltReset" type="button">Use bid total ${money(j.bidTotal||0)}</button>`:''}</div>
       </div>
-      <details class="ltclar"><summary>Clarifications (standard, from your blank)</summary><ul>${LETTER_CLAR.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></details>
-      <div class="rccheck ${ok?'ok':'bad'}">${ok ? `✓ Ready: ${scope.length} scope line${scope.length>1?'s':''} plus “Test to ensure Leak Free”, ${addr.length}-line address.` : `<b>Before it can be made:</b><ul>${issues.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`}
+      ${clarHtml()}
+      <div class="rccheck ${ok?'ok':'bad'}">${ok ? `✓ Ready: ${scope.length} scope line${scope.length>1?'s':''} plus “Test to ensure Leak Free”, ${L.clar.length} clarification${L.clar.length===1?'':'s'}, ${addr.length}-line address.` : `<b>Before it can be made:</b><ul>${issues.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`}
         ${!tpl ? `<div style="margin-top:8px"><button class="btn sm" id="ltUp2" type="button">Upload blank quote letter (.docx)</button><input type="file" id="ltFile2" accept=".docx" hidden></div>`:''}</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" id="ltClose" style="margin-right:auto">Close</button><button class="btn" id="ltPrev" ${ok?'':'disabled'}>Preview</button><button class="btn" id="ltWord" ${ok?'':'disabled'}>Word only</button><button class="btn primary" id="ltGo" ${ok?'':'disabled'}>Make Word + PDF</button></div>`;
-    $('#pickBox').style.width = 'min(680px,96%)';
+    $('#pickBox').style.width = 'min(680px,96%)'; $('#pickBox').scrollTop = keepTop;
+    // v0.64 clarifications on this letter
+    const box = $('#pickBox');
+    box.querySelectorAll('textarea[data-cle]').forEach(t=>{ fit(t);
+      t.oninput = ()=>{ fit(t); L.clar[+t.dataset.cle] = t.value; };
+      t.onchange = ()=>{ const i = +t.dataset.cle; L.clar[i] = t.value.trim().replace(/\s+/g,' '); if(!L.clar[i]) L.clar.splice(i,1); Store.save(); if(!t.value.trim()) draw(); }; });
+    refit();
+    const move = (i, d)=>{ const a = L.clar; [a[i], a[i+d]] = [a[i+d], a[i]]; Store.save(); draw(); const b = box.querySelector(`[data-cl${d<0?'u':'d'}="${i+d}"]`); if(b && !b.disabled) b.focus(); };
+    box.querySelectorAll('[data-clu]').forEach(b=>b.onclick = ()=>move(+b.dataset.clu, -1));
+    box.querySelectorAll('[data-cld]').forEach(b=>b.onclick = ()=>move(+b.dataset.cld, 1));
+    box.querySelectorAll('[data-clx]').forEach(b=>b.onclick = ()=>{ L.clar.splice(+b.dataset.clx, 1); Store.save(); draw(); });
+    $('#clLib').onclick = ()=>{ mode = 'lib'; clOpen = false; clNew = false; drawLib(); $('#pickBox').scrollTop = 0; };
+    $('#clAdd').onclick = ()=>{ clOpen = !clOpen; clNew = false; clQ = ''; draw(); if(clOpen){ const q = $('#clQ'); if(q && matchMedia('(hover:hover)').matches) q.focus(); } };
+    if(clOpen){
+      const q = $('#clQ');
+      if(q) q.oninput = ()=>{ clQ = q.value; const pos = q.selectionStart; draw(); const n = $('#clQ'); n.focus(); n.setSelectionRange(pos, pos); };
+      box.querySelectorAll('[data-clo]').forEach(b=>b.onclick = ()=>{
+        const x = ClarLib.all()[+b.dataset.clo], k = ClarLib.key(x.t), at = L.clar.findIndex(c=>ClarLib.key(c)===k);
+        if(at>=0) L.clar.splice(at,1); else L.clar.push(x.t);
+        Store.save(); draw(); const nb = box.querySelector(`[data-clo="${b.dataset.clo}"]`); if(nb) nb.focus(); });
+      if($('#clDone')) $('#clDone').onclick = ()=>{ clOpen = false; clQ = ''; draw(); };
+      if($('#clNewOpen')) $('#clNewOpen').onclick = ()=>{ clNew = true; draw(); $('#clNewT').focus(); };
+      if($('#clNewNo')) $('#clNewNo').onclick = ()=>{ clNew = false; draw(); };
+      if($('#clNewGo')){
+        const addNew = ()=>{ const t = $('#clNewT').value.trim().replace(/\s+/g,' '); if(!t) return $('#clNewT').focus();
+          if(!L.clar.some(c=>ClarLib.key(c)===ClarLib.key(t))) L.clar.push(t);
+          if($('#clNewSave').checked) ClarLib.add(t, false);
+          clNew = false; clQ = ''; Store.save(); draw(); };
+        $('#clNewGo').onclick = addNew;
+        $('#clNewT').onkeydown = e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); addNew(); } };
+      }
+    }
     const keep = (id, k, fn = v=>v) => $('#'+id).onchange = e=>{ L[k] = fn(e.target.value); Store.save(); draw(); };
     keep('ltAddr','address', v=>v.replace(/\s+$/,'')); keep('ltTitle','title', v=>v.trim()); keep('ltScope','scope', v=>v.replace(/\s+$/,'')); keep('ltLabel','label');
     $('#ltTotal').onchange = e=>{ const v = e.target.value; L.total = v==='' || +v===+j.bidTotal ? null : Math.round(+v*100)/100; Store.save(); draw(); };
@@ -3777,7 +3963,7 @@ async function openLetter(j){
         try{ tpl = await LetterTpl.upload(f); toast('Quote letter form saved'); draw(); }catch(err){ toast(err.message||String(err)); } }; }
     $('#ltClose').onclick = ()=>{ $('#pick').classList.remove('open'); $('#pickBox').style.width = 'min(520px,94%)'; };
     const make = () => LetterTpl.build(tpl, {date: letterDate(date), address: lines(L.address).map(smartQ), svLine: (j.sv + ' ' + smartQ((L.title||'').trim())).trim(),
-          scope: lines(L.scope).map(smartQ), label: L.label, total: amount()});
+          scope: lines(L.scope).map(smartQ), clar: L.clar.map(c=>smartQ(String(c||'').trim())).filter(Boolean), label: L.label, total: amount()});
     const baseName = () => { const rv = j.revisions.length; return safeName(`${j.sv} ${j.name} Quote Letter${rv?' '+revName(rv):''}`); };
     const subLine = extra => [String(j.sv||'').toUpperCase(), j.name, extra].filter(Boolean).join(' · ');
     // v0.62: Preview shows the letter as its PDF pages before anything is saved
