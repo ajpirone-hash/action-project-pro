@@ -1256,7 +1256,7 @@ html .modal,html .pa,html .njscrim{background:var(--scrim)!important;backdrop-fi
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.70 (Navy Smoke look)</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.71 (Navy Smoke look)</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -3889,6 +3889,13 @@ const LetterTpl = {
       if(!items.length){ const nx = P.clarHead.nextElementSibling; if(nx && nx.localName==='p' && !P.T(nx).trim()) nx.remove(); P.clarHead.remove(); }
     }
     this.setText(P.total, `${L.label}: $${L.total.toLocaleString('en-US',{minimumFractionDigits:2, maximumFractionDigits:2})}`);
+    // v0.71: a bullet (scope line or clarification) is never split across two pages, it moves whole (Nick's ask)
+    Array.from(P.body.children).filter(e=>e.localName==='p').forEach(p=>{
+      const pPr = Array.from(p.children).find(e=>e.localName==='pPr');
+      if(!pPr || !Array.from(pPr.children).some(e=>e.localName==='numPr') || Array.from(pPr.children).some(e=>e.localName==='keepLines')) return;
+      const at = Array.from(pPr.children).find(e=>!['pStyle','keepNext'].includes(e.localName)) || null;
+      pPr.insertBefore(P.doc.createElementNS(W,'w:keepLines'), at);
+    });
     // keep the closing paragraph and the signature together on one page
     const all = Array.from(P.body.children).filter(e=>e.localName==='p'), c = all.indexOf(P.close);
     all.slice(c, -1).forEach(p=>{
