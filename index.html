@@ -9218,19 +9218,20 @@ const AA = window.AA = {
     try{ const lib = await this.loadLib(); return await lib.hasModelInCache(this.modelId(key), this.appConfig(lib)); }catch(_){ return false; }
   },
 
-  async start(key){
-    this.modelKey = key; this.state = 'loading'; this.prog = {pct:0, text:'Starting…'}; this.err = null; this.draw();
+  async start(key, quiet){
+    this.modelKey = key; this.state = 'loading'; this.prog = {pct:0, text:'Starting…'}; this.err = null; if(!quiet) this.draw();
     try{
       const lib = await this.loadLib();
       const id = this.modelId(key), cfg = this.appConfig(lib);
       if(this.engine){ try{ await this.engine.unload(); }catch(_){} }
-      const worker = new Worker(this.u('sdk/webllm/worker.js'), {type:'module'});
+      if(this.worker){ try{ this.worker.terminate(); }catch(_){} }
+      const worker = this.worker = new Worker(this.u('sdk/webllm/worker.js'), {type:'module'});
       this.engine = await lib.CreateWebWorkerMLCEngine(worker, id, {appConfig: cfg, initProgressCallback: r => this.progress(r)});
       localStorage.setItem('aa.model', key);
-      this.state = 'ready'; this.draw();
+      this.state = 'ready'; if(!quiet) this.draw();
     }catch(e){
       console.warn('Action Assistant:', e);
-      this.state = 'error'; this.err = this.why(e); this.draw();
+      this.state = 'error'; this.err = this.why(e); if(!quiet) this.draw();
     }
   },
   why(e){
@@ -9582,6 +9583,7 @@ Rules:
 - Answer only from the CONTEXT in the message (app guide, job facts, file text). If the answer isn't there, say you don't know and say where in the app to look. Never make up prices, quantities, dates, names or steps.
 - Copy numbers exactly as they appear in the context. Don't add or multiply numbers unless asked; if you do, show the math.
 - Be short: a few sentences, or numbered steps for how-to questions. Put button and menu names in **bold** exactly as the guide spells them.
+- When the question is about a file (quote letter, recap, quote, PDF), answer from that file's own text. Job facts come from the app and can differ from a file; say which one a number comes from.
 - When you use a file, name it (and the page).
 - You can't click, change, send or save anything in the app; you only explain.
 - The person asking is signed in as: ${r.label}.${r.view ? ' This account is view only: it can look at everything but cannot change anything. If they ask how to change something, give the steps and say someone with edit access has to do it.' : r.pm ? ' This account can edit the Project Manager page only.' : ''}`;
@@ -9608,7 +9610,14 @@ Rules:
       const hist = [];
       for(const m of this.msgs.slice(0, -2).slice(-4)) hist.push({role: m.role==='user' ? 'user' : 'assistant', content: String(m.text).slice(0, 600)});
       const msgs = [{role:'system', content:this.system()}, ...hist, {role:'user', content:`CONTEXT\n${context || '(nothing found)'}\n\nQUESTION\n${q}`}];
-      await this.generate(msgs, i, say);
+      try{ await this.generate(msgs, i, say); }
+      catch(e){
+        if(!/disposed|ModelNotLoaded|not loaded|device (was )?lost|GPUDevice|Instance dropped/i.test(e.message||'')) throw e;
+        say('Restarting the assistant…');
+        const key = this.modelKey; this.engine = null; await this.start(key, true);
+        if(this.state!=='ready') throw new Error(this.err || 'The assistant could not restart.');
+        say('Thinking…'); await this.generate(msgs, i, say);
+      }
     }catch(e){
       console.warn('Action Assistant:', e);
       this.msgs[i].status = ''; this.msgs[i].done = true;
@@ -9653,7 +9662,9 @@ Rules:
       for(const x of guide) add('App guide: ' + x.d.g.t, x.d.g.x, {t:'Guide: ' + x.d.g.t});
     }
     if(this.wantsList(q)) add('Jobs in the app', this.jobsOverview(), {t:'Job list'});
-    if(j) add('Job facts: ' + this.jobLabel(j), this.jobFacts(j));
+    const facts = j ? this.jobFacts(j) : '', factsFirst = !this.wantsFiles(q);
+    if(j && factsFirst) add('Job facts from the app: ' + this.jobLabel(j), facts);
+    if(j && !factsFirst) budget -= facts.length + 60;   // keep room: added after the file text
     // files
     if(this.fileSel!=='none' && (fileQ || allQ || this.fileSel!=='all' || !guide.length)){
       let F = this.files(j).concat(this.local);
@@ -9680,6 +9691,7 @@ Rules:
           const nm = c.f.name.replace(/\.[^.]+$/,''), s = `${nm.length > 34 ? nm.slice(0, 16) + '…' + nm.slice(-16) : nm} · ${c.p}`; if(!src.some(x=>x.t===s)) src.push({t: s, full: c.f.name}); }
       }
     }
+    if(j && !factsFirst){ budget += facts.length + 60; add('Job facts from the app (not from the files): ' + this.jobLabel(j), facts); }
     return {context: parts.join('\n\n'), src: src.slice(0, 4)};
   }
 };
