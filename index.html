@@ -1307,7 +1307,7 @@ html .modal,html .pa,html .njscrim{background:var(--scrim)!important;backdrop-fi
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.74 (Navy Smoke look)</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.75 (Navy Smoke look)</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -4993,7 +4993,7 @@ const QuotePdfs = {
   MAX: 25*1024*1024,
   avail(){ return typeof Cloud!=='undefined' && Cloud.on && Cloud.ready && !!Cloud.storage; },
   key: id => String(id).replace(/[^A-Za-z0-9_-]/g,'_'),
-  has(j, name, size){ return (j.quotePdfs||[]).some(e=>e.name===name && (!size || !e.size || +e.size===+size)); },
+  has(j, name, size){ return (j.quotePdfs||[]).some(e=>(e.name===name || e.origName===name) && (!size || !e.size || +e.size===+size)); },
   async upload(j, file, info={}){
     const name = info.name || file.name || 'quote.pdf';
     if(file.size > this.MAX) throw new Error(`${name} is over 25 MB`);
@@ -5353,7 +5353,7 @@ const JobDocs = {
   avail(){ return QuotePdfs.avail(); },
   ext: n => ((String(n).match(/\.([a-z0-9]+)$/i)||[])[1]||'').toLowerCase(),
   kindOf(n){ const x = this.ext(n); return x==='xlsx'||x==='xlsm' ? 'recap' : x==='docx'||x==='doc' ? 'letter' : 'file'; },
-  has(j, name, size){ return docsOf(j).some(e=>e.name===name && (!size || !e.size || +e.size===+size)); },
+  has(j, name, size){ return docsOf(j).some(e=>(e.name===name || e.origName===name) && (!size || !e.size || +e.size===+size)); },
   async upload(j, file, kind, from){
     const name = file.name || 'document', x = this.ext(name);
     if(!DOC_TYPES[x]) throw new Error(`${name} is not a Word, Excel or PDF file`);
@@ -6255,8 +6255,33 @@ html.dark .njk-quote{--k:#f0b04a}
 html.dark .njk-recap{--k:#6fd69a}
 html.dark .njk-letter{--k:#8fb4ff}
 html.dark .njk-form{--k:#c79bf0}
+/* v0.75 rename */
+.njm .nm{display:flex;align-items:flex-start;gap:4px}
+.njm .nmt{min-width:0}
+.njrn{all:unset;box-sizing:border-box;flex:none;display:inline-grid;place-items:center;width:26px;height:26px;margin:-4px 0 -4px 2px;border-radius:7px;color:var(--muted);cursor:pointer;opacity:.55;transition:opacity .15s,background .15s,color .15s}
+.njrn svg{width:15px;height:15px}
+.njrow:hover .njrn,.njrn:focus-visible{opacity:1}
+.njrn:hover{background:var(--fill);color:var(--ink)}
+.njrn:active{transform:scale(.94)}
+.njrn:focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:1px}
+@media (hover:none){.njrn{opacity:.8;width:32px;height:32px;margin:-7px -4px -7px 0}}
+.njrow.njediting{grid-template-columns:auto 1fr;background:var(--fill)}
+.njrow.njediting .njact,.njrow.njediting .sub{display:none}
+.njrnf{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%}
+.njrnfield{flex:1 1 240px;min-width:0;display:flex;align-items:center;border:1px solid var(--line2,var(--line));border-radius:var(--rs,8px);background:var(--field,var(--panel));padding:0 10px;transition:border-color .15s,box-shadow .15s}
+.njrnfield:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft,color-mix(in srgb,var(--accent) 20%,transparent))}
+.njrni{all:unset;flex:1;min-width:0;padding:8px 0;font:600 14px/1.3 inherit;color:var(--ink)}
+.njext{flex:none;font:500 12px/1 "Geist Mono",ui-monospace,monospace;color:var(--muted);padding-left:4px}
+.njrnb{display:flex;gap:6px;margin-left:auto}
+#drawer .njrnf .btn.njrnsave{font-weight:600;background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:640px){
   .njrow{padding:10px;gap:10px}
+  .njrow{grid-template-columns:auto 1fr;row-gap:8px}
+  .njrow .njact{grid-column:2;flex-wrap:wrap}
+  .njrni{font-size:16px}
+  .njrnb{width:100%}
+  .njrnb .btn{flex:1;justify-content:center;min-height:38px}
   .njact{gap:2px}
   .njact .btn.ghost{padding-left:6px;padding-right:6px}
   .njfiles .njfh .btns{width:100%}
@@ -6389,19 +6414,20 @@ function filesOf(j){
   const L = [];
   (j.quotePdfs||[]).forEach(e=>L.push({k:'quote', at:String(e.at||''), html:row('quote', e.name,
     [e.supplier, e.docNo?'#'+e.docNo:'', e.docType], e.total, e.at, e.by, e.size,
-    `<a class="btn sm" href="${esc(e.url||'#')}" target="_blank" rel="noopener" data-qopen="${esc(e.id)}">Open</a><button class="btn ghost sm qedit" data-qdel="${esc(e.id)}" title="Delete the online copy" aria-label="Delete ${esc(e.name)}">✕</button>`)}));
+    `<a class="btn sm" href="${esc(e.url||'#')}" target="_blank" rel="noopener" data-qopen="${esc(e.id)}">Open</a><button class="btn ghost sm qedit" data-qdel="${esc(e.id)}" title="Delete the online copy" aria-label="Delete ${esc(e.name)}">✕</button>`, false, 'q:'+e.id)}));
   docsOf(j).forEach(e=>{ const k = e.kind==='letter'?'letter':e.kind==='recap'?'recap':e.kind==='rfi'?'rfi':'form';
+    const own = (j.docFiles||[]).includes(e);   // files the Claude login added stay as named until an editor's app files them
     L.push({k, at:String(e.at||''), html:row(k, e.name, [DOC_LBL[e.kind]||'File', e.from==='generated'?'made in the app':e.from==='tool forms'?'Warehouse forms':e.from==='claude'?'added by Claude':''], null, e.at, e.by, e.size,
-    `${(k==='letter'||k==='rfi') && /^(pdf|docx)$/.test(JobDocs.ext(e.name)) ? `<button type="button" class="btn sm lvopenbtn" data-lview="${esc(e.id)}" aria-label="View ${esc(e.name)}">View</button>` : ''}<a class="btn sm" href="${esc(e.url||'#')}" rel="noopener" data-dopen="${esc(e.id)}">Download</a><button class="btn ghost sm qedit" data-ddel="${esc(e.id)}" title="Delete the saved copy" aria-label="Delete ${esc(e.name)}">✕</button>`)}); });
+    `${(k==='letter'||k==='rfi') && /^(pdf|docx)$/.test(JobDocs.ext(e.name)) ? `<button type="button" class="btn sm lvopenbtn" data-lview="${esc(e.id)}" aria-label="View ${esc(e.name)}">View</button>` : ''}<a class="btn sm" href="${esc(e.url||'#')}" rel="noopener" data-dopen="${esc(e.id)}">Download</a><button class="btn ghost sm qedit" data-ddel="${esc(e.id)}" title="Delete the saved copy" aria-label="Delete ${esc(e.name)}">✕</button>`, false, own ? 'd:'+e.id : '')}); });
   (j.recaps||[]).forEach(r=>{ const full = r.path || (r.folder + '\\' + r.file);
     L.push({k:'recap', at:'', html:row('recap', r.file, [r.label||'Recap', r.date||'', r.total!=null?money(r.total,2)+' w/ bond':'', 'Documents\\'+r.folder], null, null, null, null,
     `<button class="btn sm" data-copypath="${esc(full)}" title="${esc(full)}">Copy path</button>`, true)}); });
   return L.sort((a,b)=>b.at.localeCompare(a.at));
 }
-function row(k, name, sub, total, at, by, size, act, pc){
+function row(k, name, sub, total, at, by, size, act, pc, rn){
   const d = at ? fdate(String(at).slice(0,10)) : '';
-  return `<div class="njrow njk-${k}"><div class="njic">${extTag(name)}</div>
-    <div class="njm"><div class="nm">${esc(name)}</div><div class="sub"><span class="njkind">${KL[k]}</span>${sub.filter(Boolean).map(s=>`<span>${esc(s)}</span>`).join('')}${total?`<span class="njmoney">${money(total,2)}</span>`:''}${d?`<span>${d}${by?' · '+esc(Cloud.nameOf(by)):''}</span>`:''}${size?`<span>${kb(size)}</span>`:''}${pc?'<span class="njpc">On your PC · read only</span>':''}</div></div>
+  return `<div class="njrow njk-${k}"${rn?` data-rnrow="${esc(rn)}"`:''}><div class="njic">${extTag(name)}</div>
+    <div class="njm"><div class="nm"><span class="nmt">${esc(name)}</span>${rn?`<button type="button" class="njrn qedit" data-rn="${esc(rn)}" title="Rename" aria-label="Rename ${esc(name)}">${PEN_IC}</button>`:''}</div><div class="sub"><span class="njkind">${KL[k]}</span>${sub.filter(Boolean).map(s=>`<span>${esc(s)}</span>`).join('')}${total?`<span class="njmoney">${money(total,2)}</span>`:''}${d?`<span>${d}${by?' · '+esc(Cloud.nameOf(by)):''}</span>`:''}${size?`<span>${kb(size)}</span>`:''}${pc?'<span class="njpc">On your PC · read only</span>':''}</div></div>
     <div class="njact">${act}</div></div>`;
 }
 const PRINT_IC = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 7.5V3h9v4.5"/><rect x="2.5" y="7.5" width="15" height="7" rx="1.6"/><path d="M5.5 12h9v5h-9z"/></svg>';
@@ -6428,6 +6454,61 @@ function filesCard(j){
     <div class="njlist">${rows || `<div class="njempty">${empty}</div>`}</div>
     <div class="njfoot"><span>Quotes come from email intake and uploads. Recaps, letters and warehouse forms are saved when you make or import them.</span>${nq && !isChild(j) && !done ? `<span>The ${nq} quote PDF${nq>1?'s are':' is'} removed online when the job is marked completed.</span>` : ''}</div>
     <div class="note qmsg" id="qMsg"></div><div class="note qmsg" id="dMsg"></div></div></div>`;
+}
+
+/* ---------- 1b. Rename a file (v0.75) ----------
+   Only the name people see changes (and the name a download saves as). The stored file, its id and
+   path stay the same. The extension is kept. A letter or RFI's Word + PDF pair is renamed together
+   so View still finds both. The first name is kept in origName so duplicate checks still match it. */
+const PEN_IC = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 3.8l3 3L7 16H4v-3z"/><path d="M11.4 5.6l3 3"/></svg>';
+const rnBase = n => String(n||'').replace(/\.[^.\\/]+$/,'');
+function rnFind(j, key){
+  const id = String(key).slice(2), L = key[0]==='q' ? (j.quotePdfs||[]) : (j.docFiles||[]);
+  const e = L.find(x=>x.id===id); return e ? {e, L} : null;
+}
+function rnClean(raw, x){
+  let b = String(raw||'').replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim();
+  if(x && b.toLowerCase().endsWith('.'+x)) b = b.slice(0, -(x.length+1)).trim();
+  return b.replace(/[. ]+$/,'').slice(0,150);
+}
+function rnStart(j, key, val){
+  const r = rnFind(j, key), row = document.querySelector(`#docCard [data-rnrow="${CSS.escape(key)}"]`);
+  if(!r || !row || !canEdit()) return;
+  const x = JobDocs.ext(r.e.name), nm = row.querySelector('.nm');
+  NJ.rn = {job:j.id, key, val: val!=null ? val : rnBase(r.e.name)};
+  row.classList.add('njediting');
+  nm.innerHTML = `<form class="njrnf" novalidate><label class="njrnfield"><span class="sr">File name</span>
+      <input class="njrni" type="text" maxlength="150" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" value="${esc(NJ.rn.val)}">${x?`<span class="njext">.${esc(x)}</span>`:''}</label>
+    <span class="njrnb"><button type="button" class="btn ghost sm" data-rnx>Cancel</button><button type="submit" class="btn sm njrnsave">Save</button></span></form>`;
+  const f = nm.querySelector('form'), i = f.querySelector('input');
+  i.focus(); i.setSelectionRange(i.value.length, i.value.length);
+  i.oninput = ()=>{ if(NJ.rn) NJ.rn.val = i.value; };
+  i.onkeydown = ev=>{ if(ev.key==='Escape'){ ev.preventDefault(); ev.stopPropagation(); rnStop(); } };
+  f.querySelector('[data-rnx]').onclick = rnStop;
+  f.onsubmit = ev=>{ ev.preventDefault(); rnSave(j, key, i.value); };
+}
+function rnStop(){ NJ.rn = null; renderDrawer(); }
+function rnSave(j, key, raw){
+  const r = rnFind(j, key); if(!r) return rnStop();
+  const e = r.e, x = JobDocs.ext(e.name), b = rnClean(raw, x);
+  if(!b){ toast('Type a name for the file'); return; }
+  const nn = x ? b+'.'+x : b;
+  if(nn===e.name) return rnStop();
+  // a letter / RFI saved as Word + PDF: rename its twin too
+  const ob = rnBase(e.name).toLowerCase();
+  const twins = key[0]==='d' && ['letter','rfi'].includes(e.kind) ? r.L.filter(f=>f!==e && rnBase(f.name).toLowerCase()===ob && JobDocs.ext(f.name)!==x) : [];
+  const todo = [[e, nn]].concat(twins.map(t=>[t, b + (JobDocs.ext(t.name) ? '.'+JobDocs.ext(t.name) : '')]));
+  const clash = todo.find(([t, n])=>r.L.some(f=>!todo.some(d=>d[0]===f) && f.name.toLowerCase()===n.toLowerCase()));
+  if(clash){ toast(`Another file here is already named ${clash[1]}`); return; }
+  for(const [t, n] of todo){ if(!t.origName) t.origName = t.name; t.name = n; }
+  NJ.rn = null; changed();
+  toast(twins.length ? `Renamed the Word and PDF copies to ${b}` : `Renamed to ${nn}`);
+  // saved documents download with their name, so the stored copy's download name follows (needs the v0.75 Storage rules; quiet if not published)
+  if(key[0]==='d') for(const [t, n] of todo) if(t.path){
+    const ascii = n.replace(/[^\x20-\x7e]|"/g,'_');
+    Cloud.storage.ref(t.path).updateMetadata({contentDisposition:`attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(n)}`, customMetadata:{file:n.slice(0,200)}})
+      .catch(()=>{});
+  }
 }
 
 /* ---------- 3b. Bid steps strip ---------- */
@@ -6472,6 +6553,8 @@ renderDrawer = function(){
   QuoteTab.wire(j); DocTab.wire(j);
   D.querySelectorAll('#docCard [data-copypath]').forEach(b=>b.onclick = async ()=>{ const t = b.dataset.copypath; try{ await navigator.clipboard.writeText(t); toast('Path copied. Paste it into File Explorer.'); }catch(_){ toast(t); } });
   D.querySelectorAll('[data-njf]').forEach(b=>b.onclick = ()=>{ NJ.filter[j.id] = b.dataset.njf; renderDrawer(); });
+  D.querySelectorAll('#docCard [data-rn]').forEach(b=>b.onclick = ev=>{ ev.stopPropagation(); rnStart(j, b.dataset.rn); });
+  if(NJ.rn){ if(NJ.rn.job===j.id) rnStart(j, NJ.rn.key, NJ.rn.val); else NJ.rn = null; }   // a save from someone else re-draws the card: keep typing
   Guided.check(j);
 };
 
