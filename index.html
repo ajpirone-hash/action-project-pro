@@ -9598,6 +9598,7 @@ Rules:
     this.ask(q);
   },
   async ask(q){
+    if(this.state!=='ready' || !this.engine) return;
     this.busy = true; this.setSend();
     this.msgs.push({role:'user', text:q});
     const i = this.msgs.push({role:'ai', text:'', status:'Looking it up…', done:false, src:[]}) - 1;
