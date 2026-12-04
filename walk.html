@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d1b2e">
+<title>Site walkthrough · Action Project PRO</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Crew page for a job's site walkthrough (v0.80). Opened from the link in the job's Site walkthrough card. No sign-in:
+   the random code in the link is the key. Same colors as the app (Navy Smoke tokens), light and dark follow the phone. */
+:root{--font:"Inter",system-ui,-apple-system,sans-serif;--bg:#e9edf3;--panel:#fff;--fill:#f0f3f8;--field:#fff;--ink:#0b1220;--ink2:#3a4456;--muted:#6b7588;
+  --line:rgba(15,30,60,.10);--line2:rgba(15,30,60,.16);--accent:#1d4fc2;--accent-ink:#fff;--accent-soft:rgba(29,79,194,.09);--focus:rgba(29,79,194,.22);
+  --hi:#c8302b;--won:#0f8f55;--navy:#0d1b2e;--gold:#e8a317;--r:14px;--rs:10px;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#06080c;--panel:#141820;--fill:#1c212b;--field:#0e1117;--ink:#f2f5fa;--ink2:#c4ccd8;--muted:#8a94a6;
+  --line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--accent:#78a2ff;--accent-ink:#06122e;--accent-soft:rgba(120,162,255,.12);--focus:rgba(120,162,255,.28);--hi:#ff6b6b;--won:#35d08a}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.4;-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+.top{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 14px;position:relative}
+.top::after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,var(--gold),rgba(232,163,23,0) 70%)}
+.top .brand{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;opacity:.7}
+.top h1{margin:6px 0 2px;font-size:21px;font-weight:650;letter-spacing:-.02em;line-height:1.2}
+.top .sub{font-size:13.5px;opacity:.82;display:flex;gap:6px 12px;flex-wrap:wrap}
+.top .sub a{color:#fff}
+.wrap{max-width:760px;margin:0 auto;padding:14px 14px calc(110px + env(safe-area-inset-bottom))}
+.prog{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:10px 14px;border-bottom:1px solid var(--line)}
+.prog .pin{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.prog .bar{flex:1;height:6px;border-radius:99px;background:var(--fill);overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+.prog .bar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .3s}
+.prog b{color:var(--ink);font-weight:600}
+.prog .fl{color:var(--hi);font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin:0 0 12px;overflow:hidden}
+.card>h2{margin:0;padding:13px 14px 4px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.card .pad{padding:8px 14px 14px;display:flex;flex-direction:column;gap:10px}
+.field{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted)}
+.in{width:100%;padding:11px 12px;border:1px solid var(--line2);border-radius:var(--rs);background:var(--field);font-size:16px}
+.in:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
+textarea.in{resize:vertical;min-height:44px}
+textarea.in[data-a]{resize:none;overflow:hidden}
+.btn{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 16px;border-radius:var(--rs);border:1px solid var(--line2);background:var(--field);font-weight:600;font-size:14.5px;text-decoration:none;color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:active{transform:scale(.98)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.file{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--line);border-radius:var(--rs);text-decoration:none;color:var(--ink);background:var(--field)}
+.file .tg{flex:none;font-size:10.5px;font-weight:700;letter-spacing:.04em;color:#fff;background:#c8302b;border-radius:5px;padding:3px 6px}
+.file .nm{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file .go{color:var(--muted);font-size:13px}
+.muted{color:var(--muted);font-size:13px}
+details.sec{border-top:1px solid var(--line)}
+details.sec:first-of-type{border-top:0}
+details.sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:14px;font-weight:600;font-size:15px;min-height:52px}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::before{content:'';width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .2s;flex:none;margin:0 3px}
+details.sec[open]>summary::before{transform:rotate(45deg)}
+details.sec>summary .c{margin-left:auto;font-size:13px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+details.sec>summary .c.full{color:var(--won)}
+.it{padding:12px 14px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:9px}
+.it.f{box-shadow:inset 3px 0 0 var(--hi)}
+.it .q{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.it .q span{font-size:15px;font-weight:500;line-height:1.35}
+.it .q small{display:block;font-size:12.5px;color:var(--muted);font-weight:400;margin-top:2px}
+.it .tag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:2px 6px;margin-right:6px;vertical-align:2px}
+.opts{display:flex;gap:7px;flex-wrap:wrap}
+.opts button{appearance:none;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);background:var(--field);font-size:14px;cursor:pointer}
+.opts button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.flag{appearance:none;flex:none;display:inline-flex;align-items:center;gap:5px;min-height:36px;padding:0 10px;border-radius:9px;border:1px solid var(--line2);background:var(--field);color:var(--muted);font-size:13px;cursor:pointer}
+.flag svg{width:15px;height:15px}
+.flag.on{color:var(--hi);border-color:var(--hi);background:color-mix(in srgb,var(--hi) 9%,var(--field));font-weight:600}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:10;background:color-mix(in srgb,var(--panel) 90%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.dock .in2{max-width:760px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.dock .msg{flex:1;font-size:12.5px;color:var(--muted);line-height:1.3}
+.dock .btn{min-width:140px}
+.done{text-align:center;padding:36px 20px}
+.done .ok{width:56px;height:56px;border-radius:50%;background:color-mix(in srgb,var(--won) 14%,transparent);color:var(--won);display:grid;place-items:center;margin:0 auto 12px;font-size:28px}
+.done h2{margin:0 0 6px;font-size:20px}
+.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;transition:.25s;z-index:20;pointer-events:none;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media (min-width:700px){.wrap{padding-top:20px}.top{padding-left:max(16px,calc(50% - 366px));padding-right:max(16px,calc(50% - 366px))}}
+</style>
+</head>
+<body>
+<div class="top"><div class="brand">Action Project PRO · Site walkthrough</div><h1 id="jobName">Loading…</h1><div class="sub" id="jobSub"></div></div>
+<div class="prog" id="prog" hidden><div class="pin"><div class="bar" aria-hidden="true"><i id="progBar" style="width:0"></i></div><span id="progTxt"></span></div></div>
+<main class="wrap" id="app"><div class="empty">Loading the walkthrough…</div></main>
+<div class="dock" id="dock" hidden><div class="in2"><div class="msg" id="dockMsg">Your answers are kept on this phone until you send them.</div><button type="button" class="btn primary" id="send">Send</button></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="sdk/firebase-app-compat.js"></script>
+<script src="sdk/firebase-firestore-compat.js"></script>
+<script>
+(function(){
+const CFG = {"apiKey":"AIzaSyCGvTCBJVSUc-V6655Ukbqjomnv6d_a9t0","authDomain":"action-project-pro-d38d9.firebaseapp.com","projectId":"action-project-pro-d38d9","storageBucket":"action-project-pro-d38d9.firebasestorage.app","messagingSenderId":"328180623566","appId":"1:328180623566:web:7a9595d6477f33fbf4489f"};
+const $ = s => document.querySelector(s);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FLAG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 14V2.5M3.5 3h8l-1.6 3 1.6 3h-8"/></svg>';
+const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(e._h); e._h = setTimeout(()=>e.classList.remove('show'), 2400); };
+const t = (new URLSearchParams(location.search).get('t')||'').replace(/[^a-f0-9]/gi,'').slice(0,64);
+const KEY = 'walk.v1:' + t;
+let L = null, D = {by:'', photos:'', note:'', ans:{}}, open = new Set();
+try{ D = Object.assign(D, JSON.parse(localStorage.getItem(KEY)) || {}); }catch(_){}
+try{ if(!D.by) D.by = localStorage.getItem('walk.by') || ''; }catch(_){}
+const keep = () => { try{ localStorage.setItem(KEY, JSON.stringify(D)); if(D.by) localStorage.setItem('walk.by', D.by); }catch(_){} };
+
+function fail(msg){ $('#jobName').textContent = 'Site walkthrough'; $('#app').innerHTML = `<div class="card"><div class="empty">${msg}</div></div>`; }
+if(window.TEST_LINK){ L = window.TEST_LINK; start(); }
+else if(!t){ fail('This link is missing its code. Ask the office to send the walkthrough link again.'); }
+else {
+  let db;
+  try{ firebase.initializeApp(CFG); db = firebase.firestore(); window._walkDb = db; }catch(e){ fail('Could not start: ' + esc(e.message)); }
+  if(db) db.collection('walklinks').doc(t).get().then(s=>{
+    if(!s.exists){ fail('This walkthrough link is closed or not valid. Ask the office for a new one.'); return; }
+    L = s.data(); start();
+  }).catch(e=>fail(e && e.code==='permission-denied' ? 'This walkthrough link is closed or not valid. Ask the office for a new one.' : 'Could not load the walkthrough. Check your signal and reload the page.'));
+}
+
+function items(){ return (L.sections||[]).flatMap(s=>s.items||[]); }
+function stats(){ const I = items(); let a = 0, f = 0; I.forEach(it=>{ const v = D.ans[it.id]||{}; if(v.a) a++; if(v.f) f++; }); return {n:I.length, a, f}; }
+function prog(){
+  const s = stats(); $('#prog').hidden = false;
+  $('#progBar').style.width = (s.n ? Math.round(100*s.a/s.n) : 0) + '%';
+  $('#progTxt').innerHTML = `<b>${s.a}</b> of ${s.n} answered${s.f?` · <span class="fl">${s.f} flagged</span>`:''}`;
+  document.querySelectorAll('details.sec').forEach(d=>{ const sec = (L.sections||[]).find(x=>x.id===d.dataset.sec); if(!sec) return;
+    const n = sec.items.filter(it=>(D.ans[it.id]||{}).a).length, c = d.querySelector('summary .c'); c.textContent = n + '/' + sec.items.length; c.classList.toggle('full', n===sec.items.length); });
+}
+function itemHtml(it){
+  const v = D.ans[it.id]||{};
+  return `<div class="it ${v.f?'f':''}" data-it="${esc(it.id)}">
+    <div class="q"><span>${it.tag?`<i class="tag">${esc(it.tag)}</i>`:''}${esc(it.q)}${it.h?`<small>${esc(it.h)}</small>`:''}</span>
+      <button type="button" class="flag ${v.f?'on':''}" data-flag aria-pressed="${!!v.f}">${FLAG}${v.f?'Follow up':'Flag'}</button></div>
+    ${it.o ? `<div class="opts" role="group" aria-label="${esc(it.q)}">${it.o.map(o=>`<button type="button" data-o="${esc(o)}" class="${v.a===o?'on':''}" aria-pressed="${v.a===o}">${esc(o)}</button>`).join('')}</div>
+      <input class="in" data-n value="${esc(v.n||'')}" placeholder="Note (optional)" enterkeyhint="done">`
+    : `<textarea class="in" data-a rows="1" placeholder="${it.tag?'What you found':'Answer'}">${esc(v.a||'')}</textarea>`}
+  </div>`;
+}
+function start(){
+  document.title = 'Walkthrough: ' + (L.name||'Job') + ' · Action Project PRO';
+  $('#jobName').textContent = L.name || 'Job';
+  const maps = L.addr ? `<a href="https://maps.google.com/?q=${encodeURIComponent(L.addr)}" target="_blank" rel="noopener">${esc(L.addr)}</a>` : '';
+  $('#jobSub').innerHTML = [L.sv ? esc(L.sv) : '', maps].filter(Boolean).map(x=>`<span>${x}</span>`).join('');
+  if(L.open===false){ $('#app').innerHTML = `<div class="card"><div class="empty">The office turned this walkthrough link off. Ask them if you still need it.</div></div>`; return; }
+  const P = L.prints||[];
+  const firstOpen = (L.sections||[])[0]; if(firstOpen && !open.size) open.add(firstOpen.id);
+  $('#app').innerHTML = `
+    <div class="card"><h2>You</h2><div class="pad"><label class="field">Your name<input class="in" id="by" value="${esc(D.by)}" placeholder="First and last name" autocomplete="name" enterkeyhint="done"></label></div></div>
+    <div class="card"><h2>Prints${P.length?' ('+P.length+')':''}</h2><div class="pad">
+      ${P.length ? P.map(p=>`<a class="file" href="${esc(p.url)}" target="_blank" rel="noopener"><span class="tg">PDF</span><span class="nm">${esc(p.name)}</span><span class="go">Open ↗</span></a>`).join('') : '<div class="muted">No prints were added for this walk.</div>'}
+    </div></div>
+    <div class="card"><h2>Photos</h2><div class="pad">
+      ${L.photos ? `<a class="btn primary" href="${esc(L.photos)}" target="_blank" rel="noopener">Open the photo folder ↗</a><div class="muted">Opens the job's OneDrive folder. Add your pictures there.</div>`
+        : `<div class="muted">No photo folder was set up. If you put your pictures in a shared folder, paste its link here.</div>`}
+      <label class="field">${L.photos ? 'Used a different folder? Paste its link' : 'Photo folder link'}<input class="in" id="photos" type="url" inputmode="url" value="${esc(D.photos)}" placeholder="https://…"></label>
+    </div></div>
+    <div class="card" id="ck"><h2>Checklist</h2>${(L.sections||[]).map(sec=>`<details class="sec" data-sec="${esc(sec.id)}" ${open.has(sec.id)?'open':''}><summary>${esc(sec.t)}<span class="c"></span></summary>${(sec.items||[]).map(itemHtml).join('')}</details>`).join('')}</div>
+    <div class="card"><h2>Anything else</h2><div class="pad"><textarea class="in" id="note" rows="3" placeholder="Notes for the office">${esc(D.note)}</textarea></div></div>`;
+  $('#dock').hidden = false; prog(); wire();
+}
+function grow(el){ el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, 240) + 'px'; }
+function set(id, patch){ const v = Object.assign({}, D.ans[id]||{}, patch); if(!v.a && !v.n && !v.f) delete D.ans[id]; else D.ans[id] = v; keep(); prog(); }
+function wire(){
+  $('#by').oninput = e=>{ D.by = e.target.value.slice(0,80); keep(); };
+  $('#photos').onchange = e=>{ let v = e.target.value.trim().slice(0,600); if(v && !/^https?:\/\//i.test(v)) v = 'https://' + v; e.target.value = D.photos = v; keep(); };
+  $('#note').oninput = e=>{ D.note = e.target.value.slice(0,4000); keep(); };
+  document.querySelectorAll('details.sec').forEach(d=>d.ontoggle = ()=>{ d.open ? open.add(d.dataset.sec) : open.delete(d.dataset.sec); });
+  const ck = $('#ck');
+  ck.addEventListener('click', e=>{
+    const b = e.target.closest('button'); if(!b) return; const row = b.closest('[data-it]'); if(!row) return; const id = row.dataset.it, v = D.ans[id]||{};
+    if(b.dataset.o!=null){ const a = v.a===b.dataset.o ? '' : b.dataset.o; set(id, {a});
+      row.querySelectorAll('[data-o]').forEach(x=>{ const on = x.dataset.o===a; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); }
+    else if(b.hasAttribute('data-flag')){ const f = !v.f; set(id, {f}); b.classList.toggle('on', f); b.setAttribute('aria-pressed', f); b.innerHTML = FLAG + (f ? 'Follow up' : 'Flag'); row.classList.toggle('f', f); }
+  });
+  ck.addEventListener('input', e=>{ const el = e.target, row = el.closest('[data-it]'); if(!row) return;
+    if(el.hasAttribute('data-a')){ set(row.dataset.it, {a: el.value.trim().slice(0,500)}); grow(el); }
+    if(el.hasAttribute('data-n')) set(row.dataset.it, {n: el.value.trim().slice(0,1000)}); });
+  ck.querySelectorAll('textarea[data-a]').forEach(grow);
+  if(D.sentAt) $('#dockMsg').textContent = 'Sent ' + new Date(D.sentAt).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + '. Change anything and send again.';
+  $('#send').onclick = send;
+}
+async function send(){
+  if(!D.by.trim()){ toast('Type your name first'); const b = $('#by'); b.focus(); b.scrollIntoView({block:'center'}); return; }
+  const s = stats(); if(!s.a && !s.f && !D.note.trim() && !D.photos){ toast('Answer at least one question first'); return; }
+  const btn = $('#send'); btn.disabled = true; btn.textContent = 'Sending…';
+  const ans = {}; items().forEach(it=>{ const v = D.ans[it.id]; if(v && (v.a || v.n || v.f)){ const o = {}; if(v.a) o.a = v.a; if(v.n) o.n = v.n; if(v.f) o.f = true; ans[it.id] = o; } });
+  const doc = {by: D.by.trim().slice(0,80), photos: (D.photos||'').slice(0,600), note: (D.note||'').trim().slice(0,4000), ans, n: s.a, flags: s.f};
+  try{
+    if(window.TEST_LINK){ window.TEST_SENT = doc; }
+    else { doc.at = firebase.firestore.FieldValue.serverTimestamp(); await window._walkDb.collection('walklinks').doc(t).collection('subs').add(doc); }
+    D.sentAt = Date.now(); keep();
+    $('#app').innerHTML = `<div class="card done"><div class="ok">✓</div><h2>Sent to the office</h2><p class="muted">${s.a} answered${s.f?`, ${s.f} flagged to follow up`:''}. Thanks, ${esc(D.by.split(/\s+/)[0])}.</p><p class="muted">Your answers stay on this phone. You can change them and send again.</p><button type="button" class="btn" id="again">Back to the checklist</button></div>`;
+    $('#dock').hidden = true; $('#again').onclick = ()=>{ start(); window.scrollTo(0,0); };
+  }catch(e){ toast(e && e.code==='permission-denied' ? 'This link was turned off. Ask the office.' : 'Could not send. Check your signal and try again.'); }
+  btn.disabled = false; btn.textContent = 'Send';
+}
+})();
+</script>
+</body>
+</html>
