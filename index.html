@@ -1425,6 +1425,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
   <input type="file" id="fileImport" accept="application/json" hidden>
   <button class="btn primary" id="btnNew">+ New bid</button>
   <button class="btn" id="btnNewCO" title="Price a change order on an awarded job">+ New change order</button>
+  <button class="btn" id="btnWalk" title="Walk a job site: checklist, prints, photo folder, crew link">✓ Site walkthrough</button>
 </header>
 
 <main>
@@ -1492,7 +1493,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="lg-secure"><span>🔒</span><span>Private to Action E&amp;M. Only people the owner has invited can sign in.</span></div>
   </div></section>
 </div>
-<nav class="iostab" id="iostab"><button data-t="jobs" class="on"><i>📋</i>Jobs</button><button data-t="pm"><i>📐</i>PM</button><button data-t="new"><i>➕</i>New bid</button><button data-t="newco"><i>🧾</i>New CO</button><button data-t="intake"><i>📥</i>Intake</button><button data-t="settings"><i>⚙️</i>Settings</button></nav>
+<nav class="iostab" id="iostab"><button data-t="jobs" class="on"><i>📋</i>Jobs</button><button data-t="pm"><i>📐</i>PM</button><button data-t="new"><i>➕</i>New bid</button><button data-t="newco"><i>🧾</i>New CO</button><button data-t="walk"><i>📝</i>Walk</button><button data-t="intake"><i>📥</i>Intake</button><button data-t="settings"><i>⚙️</i>Settings</button></nav>
 <div class="toast" id="toast"></div>
 <div class="undotoast" id="undoToast" role="status" aria-live="polite"></div>
 
@@ -6677,6 +6678,7 @@ function openActions(j, btn){
   if(ed){
     h += `<div class="sep"></div><div class="grp">Make</div>`;
     if(F.bidStatus==='Awarded') h += it('newco','＋','New change order', isChild(j) ? 'On '+esc(F.name) : 'Priced as its own linked bid');
+    if(window.Walk) h += it('walk','✓','Site walkthrough', esc(Walk.sum(j)));
     h += it('letter','✉','Quote letter','Word + PDF, saved to Files');
     h += it('rfi','?','RFI (request for information)', (j.rfis||[]).length ? (j.rfis.length+' on this job · new one or the log') : 'Company RFI form, Word + PDF, saved to Files');
     h += it('recap','⬇','Import a recap (.xlsx)','Fills the bid builder, copy saved to Files');
@@ -6687,6 +6689,7 @@ function openActions(j, btn){
     else if(!childrenOf(j.id).length) h += it('makeco','↪','Add as change order to another job');
     h += it('delete','🗑','Delete this job','Goes to Recently deleted','danger');
   }
+  if(!ed && window.Walk) h += `<div class="sep"></div><div class="grp">Field</div>` + it('walk','✓','Site walkthrough', esc(Walk.sum(j)));
   if(window.PrintAll && QuotePdfs.avail() && ((j.quotePdfs||[]).length || docsOf(j).length)) h += `<div class="sep"></div><div class="grp">Files</div>` + it('printall','⎙','Print all files','One PDF with a cover list, or a zip of the originals');
   if(F.bidStatus==='Awarded' && window.PM) h += `<div class="sep"></div><div class="grp">Project Manager</div>` + it('pm','$','Billing schedule & pay apps','Schedule of values, retainage, billing plan');
   const m = document.createElement('div'); m.className = 'njmenu'; m.setAttribute('role','menu'); m.innerHTML = h;
@@ -6709,6 +6712,7 @@ function openActions(j, btn){
       j.jobNo = ''; j.jobNoAt = ''; Store.save(); render(); renderDrawer(); return toast(`Back to ${j.sv||'SV #'}`);
     }
     if(a==='newco') return newChangeOrder(F.id);
+    if(a==='walk') return Walk.open(j.id);
     if(a==='letter') return openLetter(j);
     if(a==='rfi') return openRfi(j);
     if(a==='recap') return importRecap(j);
@@ -11035,8 +11039,64 @@ window.WALK_CHECKLIST = [
   #wkCard .wki .opts button{min-height:34px}
   #wkCard .wkflag .lb{display:none}
 }
+
+/* v0.81 the walkthrough window (menu item) */
+#walkM .wkbox{width:min(880px,96%);max-height:92vh;overflow:auto;padding:0;overscroll-behavior:contain}
+#walkM .wkbox>div{padding:0 18px 20px}
+#walkM .wkhd{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;margin:0 -18px 12px;padding:14px 18px 12px;background:var(--panel-solid,var(--panel));border-bottom:1px solid var(--line)}
+#walkM .wkttl{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+#walkM .wkttl small{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#walkM .wkttl b{font-size:17px;font-weight:650;letter-spacing:-.01em;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#walkM .wkttl span{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#walkM .wkback{appearance:none;border:1px solid var(--line);background:var(--field,var(--panel));color:var(--ink2,var(--ink));border-radius:9px;height:34px;padding:0 10px;font:inherit;font-size:13px;cursor:pointer;flex:none}
+#walkM .wkx{appearance:none;border:0;background:none;color:var(--muted);width:34px;height:34px;border-radius:8px;cursor:pointer;font-size:14px;flex:none}
+#walkM .wkx:hover{background:var(--fill);color:var(--ink)}
+#walkM .wkq{font-size:15px;padding:10px 12px;margin-bottom:10px}
+#walkM .wklist{display:flex;flex-direction:column;gap:6px;max-height:min(420px,50vh);overflow:auto;padding:2px}
+#walkM .wkgrp{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:6px 2px 0}
+#walkM .wkjob{appearance:none;display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--rs);background:var(--field,var(--panel));color:var(--ink);font:inherit;cursor:pointer}
+#walkM .wkjob:hover{border-color:var(--accent)}
+#walkM .wkjob .dot{width:9px;height:9px;border-radius:50%;flex:none}
+#walkM .wkjob .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#walkM .wkjob .m b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#walkM .wkjob .m small{font-size:12px;color:var(--muted)}
+#walkM .wkjob .r{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#walkM .wkjob .r b{color:var(--ink)}
+#walkM .hot{color:var(--hi,#c0392b);font-weight:600}
+#walkM .wkempty{padding:16px;border:1px dashed var(--line2,var(--line));border-radius:var(--rs);color:var(--muted);font-size:13px;text-align:center}
+#walkM .wkin{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field,var(--panel));color:var(--ink)}
+#walkM .wkin:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus,var(--accent-soft))}
+#walkM .wknew{margin-top:12px;border:1px solid var(--line);border-radius:var(--rs);padding:0 12px}
+#walkM .wknew summary{cursor:pointer;padding:12px 0;font-size:14px;font-weight:600;color:var(--accent);list-style:none}
+#walkM .wknew summary::-webkit-details-marker{display:none}
+#walkM .wknew[open]{padding-bottom:12px}
+#walkM .wkform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+#walkM .wkform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0}
+#walkM .wkform .w{grid-column:1/-1}
+#walkM .wkfed{border:0;margin:0;padding:0;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--ink)}
+#walkM .wkfed legend{font-size:12px;color:var(--muted);padding:0;margin-bottom:4px;width:100%}
+#walkM .wkfed label{flex-direction:row;align-items:center;gap:6px;font-size:13.5px;color:var(--ink)}
+#walkM .wkrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media (max-width:640px){
+  #walkM .wkbox{width:100%;max-width:100%;max-height:none;height:100%;border-radius:0}
+  #walkM .wkbox>div{padding:0 12px calc(24px + env(safe-area-inset-bottom))}
+  #walkM .wkhd{margin:0 -12px 10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+  #walkM .wkback span{display:none}
+  #walkM .wkform{grid-template-columns:minmax(0,1fr)}
+  #walkM .wklist{max-height:none}
+  header #btnWalk{display:none}
+  .iostab button{min-width:0!important;flex:1 1 0;padding:0 2px!important;white-space:nowrap}
+}
+@media (min-width:1181px){
+  header .btn#btnNewCO{margin-bottom:6px}
+  header .btn#btnWalk{order:1;justify-content:center;margin-bottom:10px;border:1px solid rgba(255,255,255,.18);color:#dfe6f2;font-weight:600}
+  header .btn#btnWalk:hover{background:rgba(255,255,255,.08);color:#fff}
+}
 </style>
-<script id="wkJs">/* v0.80 Site walkthrough: one folded card per job (bid or awarded).
+<script id="wkJs">/* v0.80 Site walkthrough, v0.81 moved out of the job page into its own menu item (like + New bid / + New change order).
+   "Site walkthrough" in the menu (phone: Walk in the bottom bar) opens a window: pick a job (bid or awarded) or start a new job
+   that isn't in the app yet, then the walkthrough has three tabs. "Open job" goes to the job; the job's Actions menu has
+   "Site walkthrough" to come back.
    - Checklist: Action's standard walk questions (WALK_CHECKLIST) plus this job's own: the open "Field check" items from
      Buyout & field > Open items, and questions added here. Answer with quick picks or typing; flag anything to follow up,
      then send the follow-ups to Open items.
@@ -11092,11 +11152,17 @@ function stats(j){
 
 /* ----- the card ----- */
 const TABS = [['ck','Checklist'],['pp','Prints & photos'],['ln','Crew link']];
+const keyOf = j => JSON.stringify([j.name, j.sv, j.recapLocation, j.walk||null, (j.openItems||[]).filter(x=>x.kind==='field'), (j.docFiles||[]).length]);
 function card(j){
   if(WK.jobId!==j.id){ WK.jobId = j.id; WK.ui = {open:new Set(['job'])}; }
+  WK.key = keyOf(j);
   const s = stats(j), back = WK.t && WK.t===(j.walk && j.walk.t) ? WK.subs.filter(x=>!x.used).length : 0;
   const n = {ck: s.a ? s.a + '/' + s.n : '', pp: s.p || '', ln: back || ''};
-  return `<div class="card wkcard" data-cz="walk" id="wkCard"><h4>Site walkthrough</h4>
+  const idl = [typeof jid==='function' ? jid(j) : j.sv, addrOf(j)].filter(Boolean).map(esc).join(' · ');
+  return `<div class="wkview" id="wkCard">
+    <div class="wkhd"><button type="button" class="wkback" id="wkBack" aria-label="All walkthroughs">‹ <span>All</span></button>
+      <div class="wkttl"><small>Site walkthrough</small><b>${esc(j.name||'Job')}</b>${idl?`<span>${idl}</span>`:''}</div>
+      <button type="button" class="btn sm" id="wkOpenJob">Open job</button><button type="button" class="wkx wkclose" data-wkclose aria-label="Close">✕</button></div>
     <div class="seg wkseg" role="tablist" aria-label="Site walkthrough">${TABS.map(([k,l])=>`<button type="button" role="tab" aria-selected="${WK.tab===k}" class="${WK.tab===k?'on':''}" data-wkt="${k}">${l}<span class="n">${n[k]}</span></button>`).join('')}</div>
     <div id="wkBody">${body(j)}</div></div>`;
 }
@@ -11107,9 +11173,10 @@ function body(j){
 function redraw(j){
   const c = $1('#wkCard'); if(!c) return;
   const keep = document.activeElement && c.contains(document.activeElement) && document.activeElement.id;
+  const B = $1('#walkBox'), sc = B ? B.scrollTop : 0;
   c.outerHTML = card(j); wire(j);
-  if(window.JobSections) JobSections.apply();
-  if(keep){ const e = document.getElementById(keep); if(e) e.focus(); }
+  if(B) B.scrollTop = sc;
+  if(keep){ const e = document.getElementById(keep); if(e) e.focus({preventScroll:true}); }
 }
 function save(j){ Store.save(); if(typeof render==='function') render(); sync(j); }
 
@@ -11259,8 +11326,8 @@ function watch(j){
     WK.loading = false; WK.err = '';
     WK.subs = snap.docs.map(d=>Object.assign({id:d.id}, d.data({serverTimestamps:'estimate'})));
     WK.counts[t] = WK.subs.filter(s=>!s.used).length;
-    const J = Store.get(openId); if(J && J.walk && J.walk.t===t) redraw(J);
-  }, e=>{ WK.loading = false; WK.err = e.code==='permission-denied' ? 'Walkthroughs sent back are waiting on a one-time update to the Firestore rules.' : 'Walkthroughs unavailable: ' + e.message; const J = Store.get(openId); if(J) redraw(J); });
+    const J = Store.get(WK.jobId); if(J && J.walk && J.walk.t===t) redraw(J);
+  }, e=>{ WK.loading = false; WK.err = e.code==='permission-denied' ? 'Walkthroughs sent back are waiting on a one-time update to the Firestore rules.' : 'Walkthroughs unavailable: ' + e.message; const J = Store.get(WK.jobId); if(J) redraw(J); });
 }
 function useSub(j, s){
   const byId = new Map(allItems(j).map(it=>[it.id, it])); let n = 0;
@@ -11278,6 +11345,9 @@ function wire(j){
   const C = $1('#wkCard'); if(!C) return;
   const on = (sel, ev, fn) => C.querySelectorAll(sel).forEach(el=>el[ev] = e=>fn(el, e));
   watch(j);
+  const bk = $1('#wkBack'); if(bk) bk.onclick = ()=>WK.picker();
+  const oj = $1('#wkOpenJob'); if(oj) oj.onclick = ()=>{ WK.close(); if(openId!==j.id) openJob(j.id); };
+  on('[data-wkclose]', 'onclick', ()=>WK.close());
   on('[data-wkt]', 'onclick', el=>{ WK.tab = el.dataset.wkt; try{ localStorage.setItem('wkTab', WK.tab); }catch(_){} redraw(j); });
   /* checklist */
   on('[data-wkfil]', 'onclick', el=>{ WK.ui.f = el.dataset.wkfil; redraw(j); });
@@ -11342,30 +11412,84 @@ function wire(j){
   sync(j);
 }
 
-/* ----- into the job ----- */
-try{ const t = localStorage.getItem('wkTab'); if(TABS.some(x=>x[0]===t)) WK.tab = t; }catch(_){}
-const _rd = renderDrawer;
-renderDrawer = function(){
-  const r = _rd.apply(this, arguments);
-  try{
-    const j = Store.get(openId); if(!j) return r;
-    const D = $1('#drawer .db'); if(!D) return r;
-    const html = card(j), bf = D.querySelector('#bfCard'), dc = D.querySelector('#docCard');
-    if(bf) bf.insertAdjacentHTML('afterend', html);
-    else if(dc && !dc.closest('.lockwrap.locked')) dc.insertAdjacentHTML('afterend', html);
-    else D.insertAdjacentHTML('beforeend', html);
-    wire(j);
-    if(window.JobSections) JobSections.apply();
-  }catch(e){ console.warn('walkthrough card', e); }
-  return r;
-};
-if(window.JobSections){
-  JobSections.DEF.walk = ['Site walkthrough', 0, 0];
-  JobSections.sums.walk = j => { const s = stats(j);
-    return [s.a ? `${s.a}/${s.n} answered` : '', s.f ? `<span class="hot">${s.f} to follow up</span>` : '', s.p ? `${s.p} print${s.p>1?'s':''}` : '', s.photos ? 'photo folder' : '',
-      j.walk && j.walk.t && WK.counts[j.walk.t] ? `<span class="hot">${WK.counts[j.walk.t]} new from the crew</span>` : ''].filter(Boolean).join(' · ') || 'Checklist, prints, photo folder, crew link'; };
+/* ----- the Site walkthrough window (menu item, like + New bid) ----- */
+function ensureModal(){
+  if($1('#walkM')) return;
+  document.body.insertAdjacentHTML('beforeend', '<div class="modal" id="walkM"><div class="box wkbox" id="walkBox" role="dialog" aria-label="Site walkthrough"></div></div>');
+  $1('#walkM').onclick = e=>{ if(e.target.id==='walkM') WK.close(); };
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape' && $1('#walkM.open') && !document.querySelector('.modal.open:not(#walkM)')) WK.close(); });
 }
-if(typeof closeJob==='function'){ const _cj = closeJob; closeJob = function(){ if(WK.unsub) WK.unsub(); WK.unsub = null; WK.t = null; WK.subs = []; return _cj.apply(this, arguments); }; }
+const done = j => typeof folderJob==='function' && !!folderJob(j).completedDate;
+function pickJobs(){
+  const L = Store.jobs.filter(x=>!x.deleted && (!done(x) || (x.walk && x.walk.t)));
+  const started = x => { const w = x.walk; return w && (w.t || Object.keys(w.ans||{}).length || (w.custom||[]).length || (w.prints||[]).length || w.photos) ? 1 : 0; };
+  return L.sort((a,b)=>(started(b)-started(a)) || String((b.walk||{}).at||b.startDate||'').localeCompare(String((a.walk||{}).at||a.startDate||'')) || a.name.localeCompare(b.name)).map(x=>({x, s:started(x)}));
+}
+WK.picker = function(){
+  ensureModal(); WK.view = 'pick';
+  if(WK.unsub){ WK.unsub(); WK.unsub = null; WK.t = null; WK.subs = []; }
+  const ed = canEdit(), q = WK.q || '';
+  $1('#walkBox').innerHTML = `<div class="wkpick" id="wkPickView">
+    <div class="wkhd"><div class="wkttl"><small>Action Project PRO</small><b>Site walkthrough</b><span>Pick the job you're walking, or start one that isn't in the app yet.</span></div><button type="button" class="wkx wkclose" data-wkclose aria-label="Close">✕</button></div>
+    <input class="wkin wkq" id="wkQ" placeholder="Search job name, job # or SV #" autocomplete="off" aria-label="Search jobs" value="${esc(q)}">
+    <div class="wklist" id="wkJobs"></div>
+    ${ed ? `<details class="wknew" id="wkNew" ${WK.newOpen?'open':''}><summary>＋ New job that isn't in the app yet</summary>
+      <div class="wkform">
+        <label class="w">Job name<input class="wkin" id="wkNName" placeholder="e.g. KROGER STORE 412 RESTROOMS"></label>
+        <label class="w">Address<input class="wkin" id="wkNAddr" placeholder="Street, city"></label>
+        <label>SV number (optional)<input class="wkin" id="wkNSv" placeholder="SV26-____"></label>
+        <fieldset class="wkfed"><legend>Is this a federal job?</legend><label><input type="radio" name="wkNFed" value="yes"> Yes, federal</label><label><input type="radio" name="wkNFed" value="no"> No</label></fieldset>
+      </div>
+      <div class="wkrow"><span class="note" style="flex:1;min-width:200px">Adds it to the job list as a bid (Estimating), then opens its walkthrough.</span><button type="button" class="btn primary" id="wkNGo">Start walkthrough</button></div>
+    </details>` : ''}
+  </div>`;
+  const list = ()=>{ const v = ($1('#wkQ').value||'').trim().toLowerCase(); WK.q = v;
+    const hits = pickJobs().filter(({x})=>!v || [x.name, x.sv, typeof jnum==='function' ? jnum(x) : '', x.recapLocation].join(' ').toLowerCase().includes(v)).slice(0, 80);
+    let lastS = null;
+    $1('#wkJobs').innerHTML = hits.length ? hits.map(({x, s})=>{
+      const st = stats(x), head = s!==lastS ? `<div class="wkgrp">${s ? 'Walkthroughs started' : 'Other jobs'}</div>` : ''; lastS = s;
+      const right = s ? `<b>${st.a}/${st.n}</b> answered${st.f?`<br><span class="hot">${st.f} to follow up</span>`:''}` : 'Not started';
+      return `${head}<button type="button" class="wkjob" data-wkjob="${esc(x.id)}"><span class="dot" style="background:${typeof sColor==='function' ? sColor(x.bidStatus) : 'var(--muted)'}"></span>
+        <span class="m"><b>${esc(x.name||'Job')}</b><small>${[typeof jid==='function' ? jid(x) : x.sv, x.bidStatus, typeof isChild==='function' && isChild(x) ? 'change order' : ''].filter(Boolean).map(esc).join(' · ')}</small></span><span class="r">${right}</span></button>`; }).join('')
+      : `<div class="wkempty">No job matches "${esc(v)}".${ed ? ' Start it as a new job below.' : ''}</div>`;
+    $1('#wkJobs').querySelectorAll('[data-wkjob]').forEach(b=>b.onclick = ()=>WK.open(b.dataset.wkjob));
+  };
+  $1('#wkQ').oninput = list; list();
+  $1('#walkBox').querySelectorAll('[data-wkclose]').forEach(b=>b.onclick = ()=>WK.close());
+  const nw = $1('#wkNew'); if(nw) nw.ontoggle = ()=>{ WK.newOpen = nw.open; if(nw.open) setTimeout(()=>$1('#wkNName').focus(), 30); };
+  const go = $1('#wkNGo'); if(go) go.onclick = ()=>{
+    const name = $1('#wkNName').value.trim(), fed = document.querySelector('input[name=wkNFed]:checked');
+    if(!name){ toast('Enter the job name'); return $1('#wkNName').focus(); }
+    if(!fed){ toast('Answer: is this a federal job?'); return; }
+    const j = normalizeJob({id:'job-'+Date.now(), sv:$1('#wkNSv').value.trim(), name: name.toUpperCase(), priority:'Normal', estStatus:'Not Started', startDate:today(), bidStatus:'Estimating',
+      federal: fed.value==='yes', recapLocation: $1('#wkNAddr').value.trim()});
+    Store.jobs.unshift(j); Store.save(); if(typeof render==='function') render();
+    WK.newOpen = false; WK.q = ''; WK.open(j.id); toast('Added ' + j.name + ' to the job list');
+  };
+  $1('#walkM').classList.add('open');
+  if(innerWidth>640) setTimeout(()=>{ const f = $1('#wkQ'); if(f) f.focus(); }, 40);
+};
+WK.open = function(id){
+  const j = id && Store.get(id); if(!j) return WK.picker();
+  ensureModal(); WK.view = 'job';
+  $1('#walkBox').innerHTML = card(j); $1('#walkBox').scrollTop = 0; wire(j);
+  $1('#walkM').classList.add('open');
+};
+WK.close = function(){
+  const m = $1('#walkM'); if(m) m.classList.remove('open');
+  if(WK.unsub){ WK.unsub(); WK.unsub = null; } WK.t = null; WK.subs = []; WK.view = null;
+};
+// a job changed elsewhere (another person, or this tab): keep an open walkthrough current
+WK.refresh = function(){ if(WK.view!=='job') return; const j = Store.get(WK.jobId); if(!j){ return WK.picker(); }
+  if(WK.key===keyOf(j) || (document.activeElement && document.activeElement.closest('#wkCard input,#wkCard textarea'))) return; redraw(j); };
+if(typeof render==='function'){ const _r = render; render = function(){ const r = _r.apply(this, arguments); try{ WK.refresh(); }catch(_){} return r; }; }
+WK.sum = function(j){ const s = stats(j); return s.a || s.p || (j.walk && j.walk.t) ? `${s.a}/${s.n} answered${s.f?` · ${s.f} to follow up`:''}` : 'Checklist, prints, photo folder, crew link'; };
+
+/* the menu button (rail / top bar) and Walk in the phone bottom bar */
+(function(){
+  const b = document.getElementById('btnWalk'); if(b) b.onclick = ()=>{ const o = typeof openId!=='undefined' && openId && Store.get(openId); o ? WK.open(o.id) : WK.picker(); };
+  const t = document.querySelector('#iostab [data-t=walk]'); if(t) t.onclick = ()=>WK.picker();
+})();
 WK.test = {sections, allItems, stats, payload, setAns, ans};
 })();
 </script>
