@@ -534,6 +534,11 @@ html.dark .njk-rfi{--k:#5eead4}
   .rffoot #rfClose{margin-right:0!important}
 }
 .viewonly .rfdel{display:none!important}
+.rfpv{margin-top:12px}
+.rfpvh{font:600 11px/1 "Geist Mono",ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.rfpv .rflist{max-height:320px;overflow:auto}
+.rfpvq{display:block;white-space:normal;line-height:1.4}
+#rfPText{min-height:180px;max-height:280px;overflow:auto;font-size:13.5px;line-height:1.5}
 /* v0.64 quote letter clarifications: chosen list + drop-down of common ones + Manage list */
 .ltcl{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
 .ltclhd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
@@ -1403,7 +1408,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.76.1 (Navy Smoke look)</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.77 (Navy Smoke look)</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -8807,6 +8812,32 @@ function rfiNew(j){
 }
 function rfiFiles(j, f){ const b = rfiFileName(j, f).toLowerCase(); return docsOf(j).filter(e=>LetterView.base(e.name).toLowerCase()===b); }
 
+/* v0.73 "Paste a list": splits pasted text into RFIs. Numbered items (1. 1) RFI 1: #1), bullets, or
+   blank-line paragraphs each start one; plain lines each make one. A short lead-in ("Water pipe spec. ..."
+   or "Licensure: ...") becomes the subject, otherwise the first words do. A "To: ..." line fills To. */
+function rfiParseList(text){
+  const lines = String(text||'').replace(/\r/g,'').split('\n');
+  let to = '';
+  const NUM = /^\s*(?:(?:RFI|Item|Question|Q)\s*#?\s*\d+\s*[.):\-–]?|#?\d{1,3}\s*[.)\]:–-](?!\d)|[-•*▪●◦]\s|\(\d{1,3}\)|[a-z][.)]\s)\s*/i;
+  const body = [];
+  lines.forEach(l=>{ const m = l.match(/^\s*To:\s*(.+)$/i); if(m && !to){ to = m[1].replace(/\s+From:.*$/i,'').trim(); return; } if(/^\s*From:\s/i.test(l)) return; body.push(l); });
+  const numbered = body.filter(l=>NUM.test(l)).length >= 2;
+  let groups = [];
+  if(numbered){
+    let curG = null;
+    body.forEach(l=>{ if(NUM.test(l)){ curG = [l.replace(NUM,'')]; groups.push(curG); } else if(curG && l.trim()) curG.push(l.trim()); });
+  } else if(body.some(l=>!l.trim()) && body.join('\n').trim().split(/\n\s*\n/).length > 1){
+    groups = body.join('\n').trim().split(/\n\s*\n/).map(g=>g.split('\n'));
+  } else groups = body.filter(l=>l.trim()).map(l=>[l]);
+  const items = groups.map(g=>g.map(x=>x.trim()).filter(Boolean).join(' ').replace(/\s+/g,' ').trim()).filter(Boolean).map(t=>{
+    let subject = '', info = t;
+    const lead = t.match(/^([^.?!:]{3,70}?)[.:]\s+(\S[\s\S]*)$/);
+    if(lead && lead[1].split(/\s+/).length <= 9 && !/\b(please|confirm|provide|who|what|which|is|are|does)\b/i.test(lead[1])){ subject = lead[1].trim(); info = lead[2].trim(); }
+    else { const first = (t.match(/^[^.?!]+[.?!]?/)||[t])[0].trim(); subject = first.length <= 70 ? first.replace(/[.]$/,'') : first.slice(0, 70).replace(/\s+\S*$/,'') + '…'; }
+    return {subject, info};
+  });
+  return {to, items};
+}
 async function openRfi(j, startId){
   if(!Array.isArray(j.rfis)) j.rfis = [];
   let tpl = await RfiTpl.get().catch(()=>null);
@@ -8818,10 +8849,38 @@ async function openRfi(j, startId){
   const close = () => { $('#pick').classList.remove('open'); box().style.width = 'min(520px,94%)'; box().classList.remove('rfwin'); render(); renderDrawer(); };
   const head = sub => `<div class="rfhd"><div><div class="rfkick">RFI${sub?' · '+esc(sub):''}</div><h3>${esc(j.name)}</h3><div class="rfmeta">${esc([jnum(j) ? 'Job '+jnum(j) : '', String(j.sv||'').toUpperCase()].filter(Boolean).join(' · '))}</div></div><button type="button" class="btn ghost sm" id="rfX" aria-label="Close">✕</button></div>`;
   const status = f => f.resp && String(f.resp.text||'').trim() ? ['ans','Answered'] : f.made ? ['open','Open'] : ['draft','Draft'];
+  /* ---- making the files (one RFI, or every ready draft in the log) ---- */
+  const ready = f => !!(tpl && String(f.subject||'').trim() && String(f.info||'').trim() && String(f.to||'').trim());
+  const remember = f => { try{ localStorage.setItem('rfiFrom', JSON.stringify({from:f.from||'', phone:f.phone||'', fax:f.fax||''})); }catch(_){} };
+  const makeFiles = async (f, withPdf) => {
+    const base = rfiFileName(j, f), R = await RfiPdf.prep(f, {fileName: base}), made = await RfiTpl.build(tpl, R);
+    const out = [{name: base + '.docx', blob: made.blob, type: DOC_TYPES.docx}];
+    let pdfB = null, pdfErr = null;
+    try{ pdfB = await RfiPdf.make(R, made.ents); if(withPdf) out.push({name: base + '.pdf', blob: pdfB, type: DOC_TYPES.pdf}); }
+    catch(e){ pdfErr = e; }
+    let where = 'Made';
+    const home = parentOf(j) || j, sub = '02 Drawings & Specs';
+    if(FileLayer.connected && home.folder && home.folder.status==='created'){
+      try{ for(const o of out) await FileLayer.writeFile([FileLayer.folderName(home), sub, o.name], o.blob); where += ` and saved to ${FileLayer.folderName(home)}\\${sub}`; }catch(_){}
+    }
+    f.made = {at:new Date().toISOString(), name: out.map(o=>o.name).join(', ')}; remember(f); Store.save();
+    return {base, R, made, out, pdfB, pdfErr, where};
+  };
+  // copies on the job's Files card; a re-made RFI replaces its earlier copy of the same name
+  const uploadFiles = async out => {
+    if(!(JobDocs.avail() && typeof Cloud!=='undefined' && Cloud.canEdit())) return;
+    const old = (j.docFiles||[]).filter(e=>e.from==='generated' && out.some(o=>o.name===e.name));
+    for(const o of out) await JobDocs.upload(j, new File([o.blob], o.name, {type:o.type}), 'rfi', 'generated');
+    for(const e of old){ try{ await QuotePdfs.remove(e); j.docFiles = j.docFiles.filter(x=>x!==e); }catch(_){} }
+    changed();
+  };
+  let added = null, busy = false;
   /* ---- list of this job's RFIs (the RFI log) ---- */
   const drawList = () => {
     const L = j.rfis.slice().sort((a,b)=>String(a.no).localeCompare(String(b.no), undefined, {numeric:true}));
+    const drafts = L.filter(f=>!f.made && ready(f));
     box().innerHTML = head('Log') + `
+      ${added ? `<div class="clundo" style="margin:0 0 10px"><span>${added.ids.length} RFI${added.ids.length>1?'s':''} added (${esc(added.range)}). Open any one to check it before it's made.</span><button type="button" class="btn ghost sm" id="rfAddUndo">Undo</button></div>` : ''}
       ${undo ? `<div class="clundo" style="margin:0 0 10px"><span>RFI ${esc(undo.f.no)} deleted</span><button type="button" class="btn ghost sm" id="rfUndo">Undo</button></div>` : ''}
       <div class="rflist" role="list">${L.length ? L.map(f=>{ const [k, t] = status(f), files = rfiFiles(j, f);
         return `<div class="rfrow" role="listitem"><div class="rfno">${esc(f.no||'—')}</div>
@@ -8829,14 +8888,56 @@ async function openRfi(j, startId){
           <div class="rfdet"><span class="rfst rfst-${k}">${t}</span><span>${esc(fdate(f.date))}</span>${f.to?`<span>To ${esc(f.to)}</span>`:''}${files.length?`<span>${files.length} file${files.length>1?'s':''} on Files</span>`:''}</div></div>
           <div class="rfra">${files.some(e=>/^(pdf|docx)$/.test(JobDocs.ext(e.name))) ? `<button type="button" class="btn sm" data-rfview="${esc(f.id)}">View</button>` : ''}<button type="button" class="btn sm ${ed?'':'primary'}" data-rfopen="${esc(f.id)}">${ed?'Open':'Details'}</button></div></div>`; }).join('')
         : `<div class="njempty">No RFIs on this job yet.</div>`}</div>
-      <div class="rffoot"><button class="btn" id="rfClose">Close</button>${ed ? `<button class="btn primary" id="rfAdd">＋ New RFI ${esc(rfiNextNo(j))}</button>` : ''}</div>`;
+      <div class="rffoot"><button class="btn" id="rfClose" style="margin-right:auto">Close</button>${ed ? `<button class="btn" id="rfPaste">Paste a list</button>${drafts.length>1 ? `<button class="btn" id="rfMakeAll" title="Word + PDF for every draft that's filled in, saved to Files">Make all ${drafts.length} drafts</button>` : ''}<button class="btn primary" id="rfAdd">＋ New RFI ${esc(rfiNextNo(j))}</button>` : ''}</div>`;
     box().style.width = 'min(720px,96%)'; box().classList.add('rfwin');
     $('#rfX').onclick = close; $('#rfClose').onclick = close;
-    if($('#rfAdd')) $('#rfAdd').onclick = ()=>{ cur = rfiNew(j); j.rfis.push(cur); undo = null; Store.save(); draw(); };
+    if($('#rfAdd')) $('#rfAdd').onclick = ()=>{ cur = rfiNew(j); j.rfis.push(cur); undo = null; added = null; Store.save(); draw(); };
+    if($('#rfPaste')) $('#rfPaste').onclick = ()=>{ undo = null; added = null; drawPaste(); };
+    if($('#rfAddUndo')) $('#rfAddUndo').onclick = ()=>{ const ids = new Set(added.ids); j.rfis = j.rfis.filter(r=>!ids.has(r.id)); added = null; Store.save(); drawList(); };
+    if($('#rfMakeAll')) $('#rfMakeAll').onclick = async ()=>{
+      if(busy) return; busy = true; const btn = $('#rfMakeAll'), all = drafts.slice(); let n = 0, bad = 0;
+      box().querySelectorAll('.rffoot .btn').forEach(b=>b.disabled = true);
+      for(const f of all){
+        btn.textContent = `Making ${n+1} of ${all.length}…`;
+        try{ const r = await makeFiles(f, true); try{ await uploadFiles(r.out); }catch(err){ bad++; } n++; }catch(e){ bad++; }
+      }
+      busy = false; added = null;
+      toast(`Made ${n} RFI${n===1?'':'s'} (Word + PDF)` + (bad ? ` · ${bad} could not be saved to Files` : ''));
+      drawList();
+    };
     if($('#rfUndo')) $('#rfUndo').onclick = ()=>{ j.rfis.splice(Math.min(undo.i, j.rfis.length), 0, undo.f); undo = null; Store.save(); drawList(); };
     box().querySelectorAll('[data-rfopen]').forEach(b=>b.onclick = ()=>{ cur = j.rfis.find(r=>r.id===b.dataset.rfopen); undo = null; draw(); });
     box().querySelectorAll('[data-rfview]').forEach(b=>b.onclick = ()=>{ const f = j.rfis.find(r=>r.id===b.dataset.rfview), fs = rfiFiles(j, f);
       const e = fs.find(x=>JobDocs.ext(x.name)==='pdf') || fs.find(x=>JobDocs.ext(x.name)==='docx'); if(e) LetterView.openFile(j, e); });
+  };
+  /* ---- paste a list: one RFI per item ---- */
+  let pasteText = '', pasteTo = null, pasteToEdited = false;
+  const drawPaste = () => {
+    const P = rfiParseList(pasteText), start = parseInt(rfiNextNo(j), 10), defTo = rfiNew(j).to;
+    if(!pasteToEdited) pasteTo = P.to || defTo || '';
+    const no = i => String(start + i).padStart(3,'0');
+    box().innerHTML = head('Paste a list') + `
+      <div class="note">Paste your questions, one per numbered item, bullet, or blank-line paragraph. Each one becomes its own RFI. A short lead-in like <b>“Water pipe spec.”</b> becomes the subject. You can open and fix each one before it's made.</div>
+      <div class="form ltform rfgrid" style="margin-top:10px">
+        <div class="f wide"><label for="rfPTo">To <span class="lthint">used on every one</span></label><input id="rfPTo" value="${esc(pasteTo)}" placeholder="Jane Smith, Mead &amp; Hunt"></div>
+        <div class="f wide"><label for="rfPText">The list</label><textarea id="rfPText" rows="9" placeholder="1. Water pipe spec. The spec calls for HD11P but the quantity table lists HD17. Which governs?&#10;2. Force main size. The riser diagram shows 4&quot; and the table shows 2&quot;. Which size governs?">${esc(pasteText)}</textarea></div>
+      </div>
+      <div class="rfpv" aria-live="polite">${P.items.length ? `<div class="rfpvh">${P.items.length} RFI${P.items.length>1?'s':''}: ${no(0)}${P.items.length>1?' to '+no(P.items.length-1):''}</div>
+        <div class="rflist">${P.items.slice(0,60).map((it,i)=>`<div class="rfrow"><div class="rfno">${no(i)}</div><div class="rfm"><div class="rfsub">${esc(it.subject)}</div><div class="rfdet rfpvq">${esc(it.info.length>150 ? it.info.slice(0,150)+'…' : it.info)}</div></div></div>`).join('')}</div>`
+        : `<div class="njempty">Nothing to add yet.</div>`}</div>
+      <div class="rffoot"><button class="btn" id="rfPBack" style="margin-right:auto">Back to log</button><button class="btn primary" id="rfPGo" ${P.items.length?'':'disabled'}>Add ${P.items.length||''} RFI${P.items.length===1?'':'s'}</button></div>`;
+    box().style.width = 'min(720px,96%)'; box().classList.add('rfwin');
+    const ta = $('#rfPText'); fitTa(ta);
+    $('#rfX').onclick = close; $('#rfPBack').onclick = ()=>drawList();
+    $('#rfPTo').oninput = e=>{ pasteTo = e.target.value; pasteToEdited = true; };
+    if(typeof Contacts!=='undefined') Contacts.bind($('#rfPTo'), {});
+    ta.oninput = ()=>{ pasteText = ta.value; clearTimeout(ta._t); ta._t = setTimeout(()=>{ const pos = ta.selectionStart; drawPaste(); const t = $('#rfPText'); t.focus(); t.setSelectionRange(pos, pos); }, 350); };
+    $('#rfPGo').onclick = ()=>{
+      const ids = [];
+      P.items.forEach(it=>{ const f = rfiNew(j); f.subject = it.subject; f.info = it.info; f.to = String(pasteTo||'').trim(); j.rfis.push(f); ids.push(f.id); });
+      added = {ids, range: no(0) + (ids.length>1 ? ' to ' + no(ids.length-1) : '')}; pasteText = ''; pasteTo = null; pasteToEdited = false; Store.save(); drawList();
+    };
+    if(matchMedia('(pointer:fine)').matches && !pasteText) setTimeout(()=>ta.focus(), 30);
   };
   /* ---- one RFI ---- */
   const fitTa = t => { if(!t || !t.offsetWidth) return; t.style.height = 'auto'; t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px'; };
@@ -8895,7 +8996,6 @@ async function openRfi(j, startId){
     if($('#rfAll')) $('#rfAll').onclick = ()=>{ cur = null; drawList(); };
     if($('#rfSeeFiles')) $('#rfSeeFiles').onclick = ()=>{ const e = files.find(x=>JobDocs.ext(x.name)==='pdf') || files.find(x=>JobDocs.ext(x.name)==='docx'); if(e) LetterView.openFile(j, e); };
     if(!ed) return;
-    const remember = () => { try{ localStorage.setItem('rfiFrom', JSON.stringify({from:f.from||'', phone:f.phone||'', fax:f.fax||''})); }catch(_){} };
     const bind = (id, k, opt = {}) => { const el = $('#'+id); if(!el) return;
       el.oninput = ()=>{ if(opt.resp) f.resp[k] = el.value; else f[k] = el.value; if(el.tagName==='TEXTAREA') fitTa(el); if(opt.live) liveCheck(); if(k==='info') hint(); };
       el.onchange = ()=>{ const val = el.tagName==='TEXTAREA' ? el.value.replace(/\s+$/,'') : el.value.trim(); if(opt.resp) f.resp[k] = val; else f[k] = val; Store.save(); if(opt.redraw) draw(); }; };
@@ -8906,7 +9006,7 @@ async function openRfi(j, startId){
     bind('rfDate','date',{redraw:true}); bind('rfNo','no',{redraw:true}); bind('rfTo','to',{live:true}); bind('rfFrom','from'); bind('rfPhone','phone'); bind('rfFax','fax');
     bind('rfProject','project'); bind('rfSubject','subject',{live:true, redraw:true}); bind('rfOther','other'); bind('rfCost','cost'); bind('rfSched','sched'); bind('rfDwg','dwg'); bind('rfSpec','spec');
     bind('rfInfo','info',{live:true}); bind('rfRFrom','from',{resp:true}); bind('rfRDate','date',{resp:true, redraw:true}); bind('rfRPhone','phone',{resp:true}); bind('rfRText','text',{resp:true, redraw:true});
-    ['rfFrom','rfPhone','rfFax'].forEach(id=>$('#'+id).addEventListener('change', remember));
+    ['rfFrom','rfPhone','rfFax'].forEach(id=>$('#'+id).addEventListener('change', ()=>remember(f)));
     // contacts: "To" fills "Name, Company"; "From" also fills the phone
     if(typeof Contacts!=='undefined'){
       Contacts.bind($('#rfTo'), {});
@@ -8934,28 +9034,11 @@ async function openRfi(j, startId){
       const btn = $(withPdf ? '#rfGo' : '#rfWord'), label = btn.textContent;
       ['#rfGo','#rfWord','#rfPrev'].forEach(s=>$(s).disabled = true); btn.textContent = 'Making…';
       try{
-        const {base, R, made} = await make();
-        const out = [{name: base + '.docx', blob: made.blob, type: DOC_TYPES.docx}];
-        let pdfB = null;
-        try{ pdfB = await RfiPdf.make(R, made.ents); if(withPdf) out.push({name: base + '.pdf', blob: pdfB, type: DOC_TYPES.pdf}); }
-        catch(e){ if(withPdf) toast('The Word RFI was made, but not the PDF: ' + (e.message||e)); }
-        let where = 'Made';
-        const home = parentOf(j) || j, sub = '02 Drawings & Specs';
-        if(FileLayer.connected && home.folder && home.folder.status==='created'){
-          try{ for(const o of out) await FileLayer.writeFile([FileLayer.folderName(home), sub, o.name], o.blob); where += ` and saved to ${FileLayer.folderName(home)}\\${sub}`; }catch(_){}
-        }
-        f.made = {at:new Date().toISOString(), name: out.map(o=>o.name).join(', ')}; remember(); Store.save();
-        toast(where + ': RFI ' + f.no + ' · ' + out.map(o=>o.name.slice(base.length+1)).join(' + '));
-        LetterView.openMade({title: base, sub: subLine('Made ' + fdate(new Date().toISOString().slice(0,10))), pdf: pdfB ? {blob: pdfB, name: base + '.pdf'} : null, word: {blob: made.blob, name: base + '.docx'}});
-        if(JobDocs.avail() && typeof Cloud!=='undefined' && Cloud.canEdit()){
-          try{
-            const old = (j.docFiles||[]).filter(e=>e.from==='generated' && out.some(o=>o.name===e.name));
-            for(const o of out) await JobDocs.upload(j, new File([o.blob], o.name, {type:o.type}), 'rfi', 'generated');
-            // a re-made RFI replaces its earlier copy of the same name
-            for(const e of old){ try{ await QuotePdfs.remove(e); j.docFiles = j.docFiles.filter(x=>x!==e); }catch(_){} }
-            changed();
-          }catch(err){ toast('RFI made, but its copy was not saved to Files: ' + JobDocs.why(err)); }
-        }
+        const r = await makeFiles(f, withPdf);
+        if(r.pdfErr && withPdf) toast('The Word RFI was made, but not the PDF: ' + (r.pdfErr.message||r.pdfErr));
+        toast(r.where + ': RFI ' + f.no + ' · ' + r.out.map(o=>o.name.slice(r.base.length+1)).join(' + '));
+        LetterView.openMade({title: r.base, sub: subLine('Made ' + fdate(new Date().toISOString().slice(0,10))), pdf: r.pdfB ? {blob: r.pdfB, name: r.base + '.pdf'} : null, word: {blob: r.made.blob, name: r.base + '.docx'}});
+        try{ await uploadFiles(r.out); }catch(err){ toast('RFI made, but its copy was not saved to Files: ' + JobDocs.why(err)); }
         draw();
       }catch(e){ toast('Could not make the RFI: ' + (e.message||e)); ['#rfGo','#rfWord','#rfPrev'].forEach(s=>{ if($(s)) $(s).disabled = false; }); btn.textContent = label; }
     };
