@@ -5478,7 +5478,7 @@ const JobDocs = {
   },
   why(err){ return (err && err.code==='storage/unauthorized') ? "Firebase Storage rules need the Documents update (or your login can't add files)." : QuotePdfs.why(err); }
 };
-const DOC_LBL = {letter:'Quote letter', recap:'Recap', rfi:'RFI', file:'File'};
+const DOC_LBL = {letter:'Quote letter', recap:'Recap', rfi:'RFI', foreman:"Foreman's report", file:'File'};
 /* a job's saved files, plus any the Claude login added that an editor's app hasn't filed yet (v0.63) */
 function docsOf(j){ const L = j.docFiles||[]; return (typeof Cloud!=='undefined' && Cloud.ready && Cloud.uploads.size) ? L.concat(Cloud.pendingFor(j)) : L; }
 function docTag(name){ const x = JobDocs.ext(name); const c = x==='docx'||x==='doc' ? 'w' : x==='xlsx'||x==='xlsm' ? 'x' : x==='pdf' ? 'p' : '';
@@ -6509,18 +6509,18 @@ NJ.on = ()=> true; // v0.57+: on for every account (was the beta account only in
 const canEdit = ()=> !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canEdit());
 
 /* ---------- 1. Files ---------- */
-const KINDS = [['all','All'],['quote','Quotes'],['recap','Recaps'],['letter','Letters'],['rfi','RFIs'],['form','Forms']];
-const KL = {quote:'Quote',recap:'Recap',letter:'Letter',rfi:'RFI',form:'Form'};
+const KINDS = [['all','All'],['quote','Quotes'],['recap','Recaps'],['letter','Letters'],['rfi','RFIs'],['foreman','Foreman'],['form','Forms']];
+const KL = {quote:'Quote',recap:'Recap',letter:'Letter',rfi:'RFI',foreman:'Foreman report',form:'Form'};
 const extTag = n => { const x = String(n||'').split('.').pop().toLowerCase(); return x==='pdf'?'PDF':/^doc/.test(x)?'DOC':/^xls/.test(x)?'XLS':(x||'FILE').slice(0,4).toUpperCase(); };
 function filesOf(j){
   const L = [];
   (j.quotePdfs||[]).forEach(e=>L.push({k:'quote', at:String(e.at||''), html:row('quote', e.name,
     [e.supplier, e.docNo?'#'+e.docNo:'', e.docType], e.total, e.at, e.by, e.size,
     `<a class="btn sm" href="${esc(e.url||'#')}" target="_blank" rel="noopener" data-qopen="${esc(e.id)}">Open</a><button class="btn ghost sm qedit" data-qdel="${esc(e.id)}" title="Delete the online copy" aria-label="Delete ${esc(e.name)}">✕</button>`, false, 'q:'+e.id)}));
-  docsOf(j).forEach(e=>{ const k = e.kind==='letter'?'letter':e.kind==='recap'?'recap':e.kind==='rfi'?'rfi':'form';
+  docsOf(j).forEach(e=>{ const k = e.kind==='letter'?'letter':e.kind==='recap'?'recap':e.kind==='rfi'?'rfi':e.kind==='foreman'?'foreman':'form';
     const own = (j.docFiles||[]).includes(e);   // files the Claude login added stay as named until an editor's app files them
     L.push({k, at:String(e.at||''), html:row(k, e.name, [DOC_LBL[e.kind]||'File', e.from==='generated'?'made in the app':e.from==='tool forms'?'Warehouse forms':e.from==='claude'?'added by Claude':''], null, e.at, e.by, e.size,
-    `${(k==='letter'||k==='rfi') && /^(pdf|docx)$/.test(JobDocs.ext(e.name)) ? `<button type="button" class="btn sm lvopenbtn" data-lview="${esc(e.id)}" aria-label="View ${esc(e.name)}">View</button>` : ''}<a class="btn sm" href="${esc(e.url||'#')}" rel="noopener" data-dopen="${esc(e.id)}">Download</a><button class="btn ghost sm qedit" data-ddel="${esc(e.id)}" title="Delete the saved copy" aria-label="Delete ${esc(e.name)}">✕</button>`, false, own ? 'd:'+e.id : '')}); });
+    `${(k==='letter'||k==='rfi'||k==='foreman') && /^(pdf|docx)$/.test(JobDocs.ext(e.name)) ? `<button type="button" class="btn sm lvopenbtn" data-lview="${esc(e.id)}" aria-label="View ${esc(e.name)}">View</button>` : ''}<a class="btn sm" href="${esc(e.url||'#')}" rel="noopener" data-dopen="${esc(e.id)}">Download</a><button class="btn ghost sm qedit" data-ddel="${esc(e.id)}" title="Delete the saved copy" aria-label="Delete ${esc(e.name)}">✕</button>`, false, own ? 'd:'+e.id : '')}); });
   (j.recaps||[]).forEach(r=>{ const full = r.path || (r.folder + '\\' + r.file);
     L.push({k:'recap', at:'', html:row('recap', r.file, [r.label||'Recap', r.date||'', r.total!=null?money(r.total,2)+' w/ bond':'', 'Documents\\'+r.folder], null, null, null, null,
     `<button class="btn sm" data-copypath="${esc(full)}" title="${esc(full)}">Copy path</button>`, true)}); });
@@ -6681,6 +6681,7 @@ function openActions(j, btn){
     if(window.Walk) h += it('walk','✓','Site walkthrough', esc(Walk.sum(j)));
     h += it('letter','✉','Quote letter','Word + PDF, saved to Files');
     h += it('rfi','?','RFI (request for information)', (j.rfis||[]).length ? (j.rfis.length+' on this job · new one or the log') : 'Company RFI form, Word + PDF, saved to Files');
+    if(window.FR) h += it('foreman','▦',"Foreman's report", esc(FR.sum(j)));
     h += it('recap','⬇','Import a recap (.xlsx)','Fills the bid builder, copy saved to Files');
     if(awarded) h += it('forms','▤','Warehouse forms','Truck Trip, Tool Request, Shop Stock from a tool list');
     h += `<div class="sep"></div><div class="grp">Job</div>`;
@@ -6689,7 +6690,7 @@ function openActions(j, btn){
     else if(!childrenOf(j.id).length) h += it('makeco','↪','Add as change order to another job');
     h += it('delete','🗑','Delete this job','Goes to Recently deleted','danger');
   }
-  if(!ed && window.Walk) h += `<div class="sep"></div><div class="grp">Field</div>` + it('walk','✓','Site walkthrough', esc(Walk.sum(j)));
+  if(!ed && window.Walk) h += `<div class="sep"></div><div class="grp">Field</div>` + it('walk','✓','Site walkthrough', esc(Walk.sum(j))) + (window.FR && (j.foremanReports||[]).length ? it('foreman','▦',"Foreman's reports", esc(FR.sum(j))) : '');
   if(window.PrintAll && QuotePdfs.avail() && ((j.quotePdfs||[]).length || docsOf(j).length)) h += `<div class="sep"></div><div class="grp">Files</div>` + it('printall','⎙','Print all files','One PDF with a cover list, or a zip of the originals');
   if(F.bidStatus==='Awarded' && window.PM) h += `<div class="sep"></div><div class="grp">Project Manager</div>` + it('pm','$','Billing schedule & pay apps','Schedule of values, retainage, billing plan');
   const m = document.createElement('div'); m.className = 'njmenu'; m.setAttribute('role','menu'); m.innerHTML = h;
@@ -6715,6 +6716,7 @@ function openActions(j, btn){
     if(a==='walk') return Walk.open(j.id);
     if(a==='letter') return openLetter(j);
     if(a==='rfi') return openRfi(j);
+    if(a==='foreman') return openForemanReport(j);
     if(a==='recap') return importRecap(j);
     if(a==='forms'){ openTab = 'tools'; renderDrawer(); const t = $('#drawer .tabs.jt'); if(t) t.scrollIntoView({block:'start', behavior:'smooth'}); return toast('Press Warehouse forms on the returned tool list'); }
     if(a==='complete') return completeJob(j);
@@ -8196,7 +8198,7 @@ const PrintAll = {
     zip: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h7l3 3v8H3z"/><path d="M7 2.5v1.5M7 5.5v1.5M7 8.5v1.5" stroke-linecap="round"/><rect x="6" y="10.5" width="2" height="2" rx=".4"/></svg>',
     x: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>'
   },
-  GROUPS: [['letter','Quote letters'],['rfi','RFIs'],['recap','Recaps'],['quote','Material quotes'],['form','Forms & other files']],
+  GROUPS: [['letter','Quote letters'],['rfi','RFIs'],['foreman',"Foreman's reports"],['recap','Recaps'],['quote','Material quotes'],['form','Forms & other files']],
   base: n => String(n||'').replace(/\.[^.\\/]+$/,''),
   ios(){ return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints > 1); },
   android(){ return /Android/i.test(navigator.userAgent); },
@@ -8205,7 +8207,7 @@ const PrintAll = {
   items(j){
     const L = [];
     (j.quotePdfs||[]).forEach(e=>L.push({id:'q:'+e.id, k:'quote', e, name:e.name||'Quote.pdf', at:String(e.at||''), sub:[e.supplier, e.docNo ? '#'+e.docNo : ''].filter(Boolean).join(' · ')}));
-    docsOf(j).forEach(e=>{ const k = e.kind==='letter' ? 'letter' : e.kind==='recap' ? 'recap' : e.kind==='rfi' ? 'rfi' : 'form';
+    docsOf(j).forEach(e=>{ const k = e.kind==='letter' ? 'letter' : e.kind==='recap' ? 'recap' : e.kind==='rfi' ? 'rfi' : e.kind==='foreman' ? 'foreman' : 'form';
       L.push({id:'d:'+e.id, k, e, name:e.name||'Document', at:String(e.at||''), sub: e.from==='generated' ? 'Made in the app' : e.from==='tool forms' ? 'Warehouse forms' : e.from==='claude' ? 'Added by Claude' : ''}); });
     L.forEach(it=>{ const x = JobDocs.ext(it.name); it.x = x;
       it.type = x==='pdf' ? 'pdf' : x==='docx' ? 'word' : (x==='xlsx' || x==='xlsm') ? 'excel' : 'other';
@@ -9053,6 +9055,282 @@ async function openRfi(j, startId){
 }
 window.openRfi = openRfi; window.RfiTpl = RfiTpl; window.RfiPdf = RfiPdf;
 </script>
+<style id="frCss">/* v0.82 Foreman's weekly report: fillable PDF made per job (Actions > Foreman's report), log of weeks, filled PDFs read back in */
+.ltform label.frsec{display:block;margin:2px 0 6px!important;font-weight:700!important;font-size:14px!important;color:var(--ink)!important;text-transform:none!important;letter-spacing:0!important}
+.frnote{display:block;margin:-2px 0 8px;font-size:12.5px;line-height:1.4;color:#9a3412;font-style:italic}
+html.dark .frnote{color:#fdba74}
+.frta{min-height:96px;font-size:14px;line-height:1.5}
+.frfit{font-weight:500;font-size:12px;color:var(--muted);margin-left:8px}
+.frfit.bad{color:#c0392b}
+html.dark .frfit.bad{color:#ff8a80}
+.frg3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.frg3 .f.wide{grid-column:1/-1}
+.njk-foreman{--k:#9a3412}
+html.dark .njk-foreman{--k:#fdba74}
+.rfst-up{--k:#1f4e9e}
+html.dark .rfst-up{--k:#8fb4ff}
+@media (max-width:640px){ .frg3{grid-template-columns:minmax(0,1fr)} }
+</style>
+<script id="frJs">/* v0.82 Foreman's weekly report.
+   j.foremanReports = [{id, week, date, foreman, done, next, holds, outages, made:{at,name}|null, src:'app'|'upload', files:[docFile id]}]
+   - The PDF is drawn with pdf-lib (standard Helvetica) and keeps real form fields, so it can still be filled in Acrobat / Edge / Chrome.
+   - "Blank PDF to send": job name + job # filled, everything else empty, downloaded (not saved to Files).
+   - "Upload a filled report": a foreman's filled PDF goes to Files (kind 'foreman') and its fields are read into the log.
+   - Section titles and the outage note are the person's words, kept verbatim. Field names must stay the same, or old PDFs can't be read back. */
+const FR = window.FR = {
+  SEC: [
+    {k:'done', field:'Completed this week', t:'What was complete this week:', h:130},
+    {k:'next', field:'Going next', t:'Where are we going next:', h:130},
+    {k:'holds', field:'Hold-ups and delays', t:'Any hold-ups/ Delays encountered:', h:105},
+    {k:'outages', field:'Scheduled downtimes and outages', t:'Scheduled downtimes/ outages.', note:'(Remember all outages must be submitted a min. of 10 working days in advance) earlier if possible.', h:105}
+  ],
+  HEAD: {name:'Job name', id:'Job # / SV #', foreman:'Foreman', week:'Week ending', date:'Date'},
+  P: {w:612, h:792, m:40},
+  lib: null,
+  async load(){
+    if(!window.PDFLib) await LetterPdf.loadScript('sdk/pdf-lib.min.js').catch(()=>LetterPdf.loadScript('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'));
+    if(this.lib) return this.lib;
+    const {PDFDocument, StandardFonts} = window.PDFLib, d = await PDFDocument.create();
+    return this.lib = {reg: await d.embedFont(StandardFonts.Helvetica)};   // metrics only
+  },
+  mdy(iso){ if(!iso) return ''; const [y,m,d] = String(iso).slice(0,10).split('-'); return y && m && d ? `${m}/${d}/${y}` : String(iso); },
+  iso(s){ s = String(s||'').trim(); let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+    m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/); if(m){ const y = m[3].length===2 ? '20'+m[3] : m[3]; return `${y}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`; } return ''; },
+  today(){ const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10); },
+  friday(){ const d = new Date(); d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7)); return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10); },
+  /* Helvetica (WinAnsi) can't draw every character: swap the ones it can't */
+  clean(font, s){
+    s = String(s||'').replace(/\r\n?/g,'\n').replace(/\t/g,'    ').replace(/[‐-–]/g,'-').replace(/—/g,'--').replace(/[•●▪]/g,'-');
+    let o = ''; for(const c of s){ if(c==='\n'){ o += c; continue; } try{ font.encodeText(c); o += c; }catch(_){ o += '?'; } } return o;
+  },
+  wrap(font, text, size, width){
+    const out = [];
+    String(text||'').split('\n').forEach(par=>{
+      if(!par){ out.push(''); return; }
+      let line = '';
+      par.split(/(\s+)/).forEach(w=>{
+        if(!w) return;
+        const t = line + w;
+        if(font.widthOfTextAtSize(t.replace(/\s+$/,''), size) <= width || !line.trim()){
+          if(font.widthOfTextAtSize(t, size) > width && !line.trim()){   // one long word: break it
+            let cur = ''; for(const c of w){ if(font.widthOfTextAtSize(cur + c, size) > width){ out.push(cur); cur = c; } else cur += c; } line = cur;
+          } else line = t;
+        } else { out.push(line.replace(/\s+$/,'')); line = /^\s+$/.test(w) ? '' : w; }
+      });
+      out.push(line.replace(/\s+$/,''));
+    });
+    return out;
+  },
+  /* biggest size from 10 down to 6 that fits the box; pdf-lib's multiline box: ~2pt in from each side, line height = 1.2 x font height */
+  fit(font, text, w, h){
+    const lh = s => 1.2 * font.heightAtSize(s);
+    for(let s = 10; s >= 6; s -= 0.5){ const n = this.wrap(font, text, s, w - 6).length; if(n * lh(s) + 4 <= h) return {size:s, ok:true, lines:n}; }
+    const n = this.wrap(font, text, 6, w - 6).length; return {size:6, ok:false, over: Math.ceil((n*lh(6) + 4 - h) / lh(6))};
+  },
+  fitOf(r, k){ const L = this.lib; if(!L) return null; const s = this.SEC.find(x=>x.k===k); return this.fit(L.reg, this.clean(L.reg, r[k]), this.P.w - 2*this.P.m, s.h); },
+  /* the PDF: one Letter page with live form fields */
+  async make(j, r, blank){
+    await this.load();
+    const {PDFDocument, StandardFonts, rgb} = window.PDFLib, hex = h => rgb(parseInt(h.slice(1,3),16)/255, parseInt(h.slice(3,5),16)/255, parseInt(h.slice(5,7),16)/255);
+    const pdf = await PDFDocument.create(), page = pdf.addPage([this.P.w, this.P.h]);
+    const reg = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold), ital = await pdf.embedFont(StandardFonts.HelveticaOblique);
+    const ink = hex('#1c2430'), mute = hex('#5b6573'), line = hex('#c9ced6'), fill = hex('#f6f7f9'), acc = hex('#1f3a5f'), warn = hex('#9a3412');
+    pdf.setTitle("Foreman's Weekly Report" + (j && j.name ? ' - ' + this.clean(reg, j.name) : '')); pdf.setAuthor('Action Electrical & Mechanical'); pdf.setCreator('Action Project PRO');
+    const M = this.P.m, gw = this.P.w - 2*M, form = pdf.getForm();
+    const field = (name, x, y, w, h, val, multi) => {
+      const tf = form.createTextField(name); if(multi) tf.enableMultiline();
+      const v = this.clean(reg, val||'');
+      tf.addToPage(page, {x, y, width:w, height:h, borderColor:line, backgroundColor:fill, borderWidth:0.75, textColor:ink, font:reg});
+      if(v) tf.setText(v);
+      tf.setFontSize(multi ? (v ? this.fit(reg, v, w, h).size : 10) : 10);
+    };
+    const lab = (t, x, y) => page.drawText(t.toUpperCase(), {x, y, size:7.5, font:bold, color:mute});
+    let y = this.P.h - M;
+    page.drawRectangle({x:M, y:y-4, width:4, height:30, color:acc});
+    page.drawText("FOREMAN'S WEEKLY REPORT", {x:M+14, y:y+8, size:19, font:bold, color:ink});
+    page.drawText('Action Electrical & Mechanical', {x:M+14, y:y-4, size:9, font:reg, color:mute});
+    y -= 30; page.drawLine({start:{x:M, y}, end:{x:M+gw, y}, thickness:0.75, color:line});
+    y -= 16;
+    const H = this.HEAD, idv = j ? String(jid(j)||'').toUpperCase() : '';
+    lab(H.name, M, y); field(H.name, M, y-24, gw*.62 - 10, 20, j ? j.name : '');
+    lab(H.id, M + gw*.62, y); field(H.id, M + gw*.62, y-24, gw*.38, 20, idv);
+    y -= 40;
+    const w3 = (gw - 20) / 3;
+    [[H.foreman, blank ? '' : r.foreman], [H.week, blank ? '' : this.mdy(r.week)], [H.date, blank ? '' : this.mdy(r.date)]].forEach(([t, v], i)=>{
+      const x = M + i*(w3 + 10); lab(t, x, y); field(t, x, y-24, w3, 20, v); });
+    y -= 48;
+    this.SEC.forEach(s=>{
+      page.drawText(s.t, {x:M, y, size:11, font:bold, color:ink});
+      let yy = y - 6;
+      if(s.note){ page.drawText(s.note, {x:M, y:y-12, size:8.5, font:ital, color:warn}); yy = y - 18; }
+      field(s.field, M, yy - s.h, gw, s.h, blank ? '' : r[s.k], true);
+      y = yy - s.h - 20;
+    });
+    page.drawText('Fill in, save, and upload to the job in Action Project PRO.', {x:M, y:M-14, size:7.5, font:reg, color:mute});
+    form.updateFieldAppearances(reg);
+    return new Blob([await pdf.save()], {type:'application/pdf'});
+  },
+  /* fields of a filled PDF, by our field names; null if it isn't this form */
+  async read(file){
+    await this.load();
+    const {PDFDocument} = window.PDFLib;
+    const pdf = await PDFDocument.load(new Uint8Array(await file.arrayBuffer()), {ignoreEncryption:true});
+    const form = pdf.getForm(), got = {}; let n = 0;
+    const get = name => { try{ const f = form.getTextField(name); n++; return (f.getText()||'').trim(); }catch(_){ return null; } };
+    const H = this.HEAD;
+    got.foreman = get(H.foreman) || ''; got.week = this.iso(get(H.week)); got.date = this.iso(get(H.date));
+    got.jobName = get(H.name) || ''; got.jobId = get(H.id) || '';
+    this.SEC.forEach(s=>{ got[s.k] = get(s.field) || ''; });
+    return n >= 4 ? got : null;
+  },
+  fileName(j, r, blank){
+    const id = String(jid(j)||'').toUpperCase();
+    return [id, "Foreman's Weekly Report", blank ? 'blank' : (r.week ? 'week ending ' + this.mdy(r.week).replace(/\//g,'-') : '')].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g,'-') + '.pdf';
+  },
+  files(j, r){ const ids = new Set((r && r.files)||[]); return docsOf(j).filter(e=>ids.has(e.id)); },
+  sum(j){ const L = j.foremanReports||[]; if(!L.length) return 'Fillable PDF, saved to Files'; const last = L.slice().sort((a,b)=>String(b.week).localeCompare(String(a.week)))[0];
+    return `${L.length} on this job · last week ending ${fdate(last.week)}`; },
+  fresh(j){
+    let who = ''; try{ who = localStorage.getItem('frForeman') || ''; }catch(_){}
+    return {id:'fr' + Date.now().toString(36) + Math.random().toString(36).slice(2,5), week:this.friday(), date:this.today(), foreman:who, done:'', next:'', holds:'', outages:'', made:null, src:'app', files:[], at:new Date().toISOString(), by:(typeof Cloud!=='undefined' && Cloud.email)||''};
+  },
+  download(blob, name){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+};
+
+async function openForemanReport(j, startId){
+  if(!Array.isArray(j.foremanReports)) j.foremanReports = [];
+  const ed = !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canEdit());
+  const canSave = () => JobDocs.avail() && typeof Cloud!=='undefined' && Cloud.canEdit();
+  try{ await FR.load(); }catch(_){}
+  let cur = startId ? j.foremanReports.find(r=>r.id===startId) : null, undo = null, busy = false;
+  const box = () => $('#pickBox');
+  const close = () => { $('#pick').classList.remove('open'); box().style.width = 'min(520px,94%)'; box().classList.remove('rfwin'); render(); renderDrawer(); };
+  const head = sub => `<div class="rfhd"><div><div class="rfkick">Foreman's report${sub?' · '+esc(sub):''}</div><h3>${esc(j.name)}</h3><div class="rfmeta">${esc([jnum(j) ? 'Job '+jnum(j) : '', String(j.sv||'').toUpperCase()].filter(Boolean).join(' · '))}</div></div><button type="button" class="btn ghost sm" id="frX" aria-label="Close">✕</button></div>`;
+  const status = r => r.src==='upload' ? ['up','Uploaded'] : r.made ? ['ans','Made'] : ['draft','Draft'];
+  const sorted = () => j.foremanReports.slice().sort((a,b)=>String(b.week).localeCompare(String(a.week)) || String(b.at).localeCompare(String(a.at)));
+  const view = r => { const e = FR.files(j, r).find(x=>JobDocs.ext(x.name)==='pdf'); if(e) LetterView.openFile(j, e); };
+  /* saves a PDF to Files; a re-made report replaces its earlier copy */
+  const save = async (r, blob, name, from) => {
+    if(!canSave()) return false;
+    const old = FR.files(j, r).filter(e=>e.from==='generated');
+    const e = await JobDocs.upload(j, new File([blob], name, {type:'application/pdf'}), 'foreman', from);
+    r.files = (r.files||[]).filter(id=>!old.some(o=>o.id===id)).concat(e.id);
+    for(const o of old){ try{ await QuotePdfs.remove(o); j.docFiles = j.docFiles.filter(x=>x!==o); }catch(_){} }
+    changed(); return true;
+  };
+  const toPc = async (name, blob) => {
+    const home = parentOf(j) || j, sub = '05 Labor & Timesheets';
+    if(FileLayer.connected && home.folder && home.folder.status==='created'){
+      try{ await FileLayer.writeFile([FileLayer.folderName(home), sub, name], blob); return ` and saved to ${FileLayer.folderName(home)}\\${sub}`; }catch(_){}
+    }
+    return '';
+  };
+  /* ---- the log ---- */
+  const drawList = () => {
+    const L = sorted();
+    box().innerHTML = head('Log') + `
+      ${undo ? `<div class="clundo" style="margin:0 0 10px"><span>Report for week ending ${esc(fdate(undo.r.week))} deleted</span><button type="button" class="btn ghost sm" id="frUndo">Undo</button></div>` : ''}
+      <div class="rflist" role="list">${L.length ? L.map(r=>{ const [k, t] = status(r), fs = FR.files(j, r);
+        const first = FR.SEC.map(s=>String(r[s.k]||'').trim()).find(Boolean) || '';
+        return `<div class="rfrow" role="listitem">
+          <div class="rfm"><div class="rfsub">Week ending ${esc(fdate(r.week))}</div>
+          <div class="rfdet"><span class="rfst rfst-${k}">${t}</span>${r.foreman?`<span>${esc(r.foreman)}</span>`:''}${first?`<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:320px">${esc(first.split('\n')[0])}</span>`:''}</div></div>
+          <div class="rfra">${fs.some(e=>JobDocs.ext(e.name)==='pdf') ? `<button type="button" class="btn sm" data-frview="${esc(r.id)}">View</button>` : ''}<button type="button" class="btn sm" data-fropen="${esc(r.id)}">${ed?'Open':'Details'}</button></div></div>`; }).join('')
+        : `<div class="njempty">No foreman's reports on this job yet. Make one here, or send the foreman a blank PDF and upload it when it comes back.</div>`}</div>
+      <div class="rffoot"><button class="btn" id="frClose" style="margin-right:auto">Close</button>
+        <button class="btn" id="frBlank" title="Job name and number filled in, the rest blank. Downloads to send to the foreman.">Blank PDF to send</button>
+        ${ed ? `<button class="btn" id="frUp">Upload a filled report</button><input type="file" id="frFile" accept=".pdf,application/pdf" hidden multiple><button class="btn primary" id="frAdd">＋ New report</button>` : ''}</div>`;
+    box().style.width = 'min(720px,96%)'; box().classList.add('rfwin');
+    $('#frX').onclick = close; $('#frClose').onclick = close;
+    $('#frBlank').onclick = async ()=>{
+      const b = $('#frBlank'); b.disabled = true;
+      try{ const name = FR.fileName(j, null, true); FR.download(await FR.make(j, {}, true), name); toast('Downloaded ' + name); }
+      catch(e){ toast('Could not make the blank: ' + (e.message||e)); }
+      b.disabled = false;
+    };
+    if($('#frUndo')) $('#frUndo').onclick = ()=>{ j.foremanReports.splice(Math.min(undo.i, j.foremanReports.length), 0, undo.r); undo = null; Store.save(); drawList(); };
+    if($('#frAdd')) $('#frAdd').onclick = ()=>{ cur = FR.fresh(j); j.foremanReports.push(cur); undo = null; Store.save(); draw(); };
+    if($('#frUp')){ $('#frUp').onclick = ()=>$('#frFile').click();
+      $('#frFile').onchange = async e=>{
+        const fl = Array.from(e.target.files||[]); e.target.value = ''; if(!fl.length || busy) return; busy = true;
+        let n = 0, read = 0; const bad = [];
+        for(const f of fl){
+          try{
+            if(!/\.pdf$/i.test(f.name)) throw new Error('not a PDF');
+            let got = null; try{ got = await FR.read(f); }catch(_){}
+            const r = FR.fresh(j); r.src = 'upload'; r.foreman = ''; r.week = ''; r.date = '';
+            if(got){ Object.assign(r, {foreman:got.foreman, week:got.week, date:got.date}); FR.SEC.forEach(s=>r[s.k] = got[s.k]); read++; }
+            if(!r.week) r.week = FR.iso((f.name.match(/(\d{1,2}[-.]\d{1,2}[-.]\d{2,4})/)||[])[1]) || FR.today();
+            if(canSave()){ const d = await JobDocs.upload(j, f, 'foreman', 'upload'); r.files = [d.id]; }
+            else throw new Error("your login can't add files");
+            j.foremanReports.push(r); n++;
+          }catch(err){ bad.push(`${f.name}: ${JobDocs.why ? JobDocs.why(err) : (err.message||err)}`); }
+        }
+        busy = false; changed();
+        toast(n ? `Saved ${n} report${n>1?'s':''} to Files` + (read < n ? ` · ${n-read} had no form fields to read` : '') + (bad.length ? ` · ${bad.length} failed` : '') : 'Not saved: ' + bad.join('; '));
+        drawList();
+      }; }
+    box().querySelectorAll('[data-fropen]').forEach(b=>b.onclick = ()=>{ cur = j.foremanReports.find(r=>r.id===b.dataset.fropen); undo = null; draw(); });
+    box().querySelectorAll('[data-frview]').forEach(b=>b.onclick = ()=>view(j.foremanReports.find(r=>r.id===b.dataset.frview)));
+  };
+  /* ---- one report ---- */
+  const fitTa = t => { if(!t || !t.offsetWidth) return; t.style.height = 'auto'; t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px'; };
+  const fitHint = k => { const el = $('#frFit-'+k); if(!el) return; const v = String(cur[k]||'').trim(), f = v ? FR.fitOf(cur, k) : null;
+    el.classList.toggle('bad', !!(f && !f.ok));
+    el.textContent = !f ? '' : f.ok ? (f.size < 10 ? `prints in smaller text (${f.size} pt) to fit` : '') : `too long for the page by about ${f.over} line${f.over>1?'s':''}`; };
+  const draw = () => {
+    if(!cur) return drawList();
+    const r = cur, keepTop = box().scrollTop, ro = ed ? '' : 'disabled', [sk, st] = status(r), fs = FR.files(j, r);
+    const v = k => esc(r[k]||'');
+    box().innerHTML = head(r.week ? 'Week ending ' + fdate(r.week) : 'New') + `
+      <div class="rfstrip"><span class="rfst rfst-${sk}">${st}</span>${r.made ? `<span>Made ${esc(fdate(String(r.made.at).slice(0,10)))}</span>` : r.src==='upload' ? '<span>Read from the uploaded PDF</span>' : '<span>Not made yet</span>'}${fs.length ? `<button type="button" class="linkbtn" id="frSee">View PDF</button>` : ''}<button type="button" class="linkbtn" id="frAll">All reports (${j.foremanReports.length})</button></div>
+      <div class="form ltform rfgrid frg3">
+        <div class="f"><label for="frForeman">Foreman</label><input id="frForeman" value="${v('foreman')}" placeholder="Name" autocomplete="name" ${ro}></div>
+        <div class="f"><label for="frWeek">Week ending</label><input type="date" id="frWeek" value="${v('week')}" ${ro}></div>
+        <div class="f"><label for="frDate">Date</label><input type="date" id="frDate" value="${v('date')}" ${ro}></div>
+        ${FR.SEC.map(s=>`<div class="f wide"><label class="frsec" for="frT-${s.k}">${esc(s.t)}<span class="frfit" id="frFit-${s.k}" aria-live="polite"></span></label>${s.note ? `<span class="frnote">${esc(s.note)}</span>` : ''}<textarea id="frT-${s.k}" class="frta" rows="4" ${ro}>${v(s.k)}</textarea></div>`).join('')}
+      </div>
+      <div class="rffoot">${ed ? `<button class="btn ghost rfdel" id="frDel" type="button">Delete</button>` : ''}<button class="btn" id="frClose" style="margin-right:auto">Close</button>
+        <button class="btn" id="frPrev">Preview</button>${ed ? `<button class="btn primary" id="frGo">${r.made || r.src==='upload' ? 'Make PDF again' : 'Make PDF'}</button>` : ''}</div>`;
+    box().style.width = 'min(720px,96%)'; box().classList.add('rfwin'); box().scrollTop = keepTop;
+    requestAnimationFrame(()=>FR.SEC.forEach(s=>{ fitTa($('#frT-'+s.k)); fitHint(s.k); }));
+    $('#frX').onclick = close; $('#frClose').onclick = close;
+    $('#frAll').onclick = ()=>{ cur = null; drawList(); };
+    if($('#frSee')) $('#frSee').onclick = ()=>view(r);
+    const subLine = extra => [String(jid(j)||'').toUpperCase(), j.name, extra].filter(Boolean).join(' · ');
+    $('#frPrev').onclick = async ()=>{
+      const b = $('#frPrev'); b.disabled = true; b.textContent = 'Making…';
+      try{ const name = FR.fileName(j, r); LetterView.openMade({title: name.replace(/\.pdf$/,''), sub: subLine('Preview, not saved yet'), pdf: {blob: await FR.make(j, r), name}, word: null}); }
+      catch(e){ toast('Could not make the preview: ' + (e.message||e)); }
+      b.disabled = false; b.textContent = 'Preview';
+    };
+    if(!ed) return;
+    const bind = (id, k, redraw) => { const el = $('#'+id); if(!el) return;
+      el.oninput = ()=>{ r[k] = el.value; if(el.tagName==='TEXTAREA'){ fitTa(el); fitHint(k); } };
+      el.onchange = ()=>{ r[k] = el.tagName==='TEXTAREA' ? el.value.replace(/\s+$/,'') : el.value.trim(); Store.save(); if(redraw) draw(); }; };
+    bind('frForeman','foreman'); bind('frWeek','week',true); bind('frDate','date');
+    FR.SEC.forEach(s=>bind('frT-'+s.k, s.k));
+    $('#frForeman').addEventListener('change', ()=>{ try{ localStorage.setItem('frForeman', r.foreman||''); }catch(_){} });
+    if(typeof Contacts!=='undefined') Contacts.bind($('#frForeman'), {});
+    $('#frDel').onclick = ()=>{ const i = j.foremanReports.indexOf(r); if(i<0) return; j.foremanReports.splice(i,1); undo = {r, i}; cur = null; Store.save(); drawList(); };
+    $('#frGo').onclick = async ()=>{
+      const b = $('#frGo'), label = b.textContent; b.disabled = true; b.textContent = 'Making…';
+      try{
+        const name = FR.fileName(j, r), blob = await FR.make(j, r);
+        r.made = {at:new Date().toISOString(), name}; r.src = 'app'; Store.save();
+        let where = 'Made' + await toPc(name, blob);
+        try{ if(await save(r, blob, name, 'generated')) where += ', saved to Files'; }catch(err){ toast('Report made, but its copy was not saved to Files: ' + JobDocs.why(err)); }
+        toast(where + ': ' + name);
+        LetterView.openMade({title: name.replace(/\.pdf$/,''), sub: subLine('Made ' + fdate(FR.today())), pdf: {blob, name}, word: null});
+        draw();
+      }catch(e){ toast('Could not make the report: ' + (e.message||e)); b.disabled = false; b.textContent = label; }
+    };
+  };
+  if(cur) draw(); else drawList();
+  $('#pick').classList.add('open');
+}
+window.openForemanReport = openForemanReport;
+</script>
 <script>
 /* The app guide the assistant answers how-to questions from. Keep it in step with the app:
    when a feature changes, change its section here. One section = one topic; keys = extra words people use. */
@@ -9136,6 +9414,8 @@ Both totals feed Job financials.`},
  x:`The **🧰 Tools** tab on awarded jobs holds tool requests and the Cmod gang box link. Add tools to a list, then mark them pulled. **Warehouse forms** (Actions or the tool list) fills the company Truck Trip Request, Tool & Equipment Requisition and Shop Stock forms from a tool list; the filled forms are saved to Files, and ✉ Email the warehouse starts the email.`},
 {id:'rfi', t:'RFI maker', k:'rfi request for information clarification question engineer',
  x:`Actions > RFI (or **＋ New RFI** in Files) fills the company Request for Information / Clarification form for the job with the next RFI number. Write the question (it can run to 2 pages) and the answer when it comes back. It makes Word + PDF and saves both to Files; the RFIs chip and the RFI log list them. The blank RFI form is uploaded once in Rates & settings > RFI form.`},
+{id:'foreman', t:"Foreman's weekly report", k:'foreman report weekly field report complete next hold ups delays downtime outage shutdown',
+ x:`Actions > **Foreman's report** keeps a weekly report per job: Foreman, Week ending, Date and four sections (What was complete this week, Where are we going next, Any hold-ups/ Delays encountered, Scheduled downtimes/ outages; outages must be submitted a min. of 10 working days in advance). **Make PDF** makes a one-page fillable PDF and saves it to Files (Foreman reports chip). **Blank PDF to send** downloads the form with the job name and number filled in for the foreman to fill out. **Upload a filled report** saves the foreman's PDF to Files and reads what they typed into the log.`},
 {id:'chat', t:'Job chat', k:'chat message team talk comment note badge',
  x:`Every job has a **Job chat** card for team messages about that job. A badge on the job card shows new messages since you last opened it. Messages are shared live with everyone who can sign in. View-only accounts can read the chat.`},
 {id:'pm', t:'Project Manager page (billing, pay apps)', k:'project manager pm billing pay app application for payment g702 g703 schedule of values sov retainage invoice billing plan',
@@ -9439,7 +9719,7 @@ const AA = window.AA = {
     if(!j) return [];
     const L = [];
     (j.quotePdfs||[]).forEach(e=>L.push({key:'q:'+(e.id||e.path||e.name), e, name:e.name||'Quote.pdf', kind:'Material quote'}));
-    (typeof docsOf==='function' ? docsOf(j) : (j.docFiles||[])).forEach(e=>L.push({key:'d:'+(e.id||e.path||e.name), e, name:e.name||'Document', kind: e.kind==='letter' ? 'Letter' : e.kind==='recap' ? 'Recap' : e.kind==='rfi' ? 'RFI' : 'File'}));
+    (typeof docsOf==='function' ? docsOf(j) : (j.docFiles||[])).forEach(e=>L.push({key:'d:'+(e.id||e.path||e.name), e, name:e.name||'Document', kind: e.kind==='letter' ? 'Letter' : e.kind==='recap' ? 'Recap' : e.kind==='rfi' ? 'RFI' : e.kind==='foreman' ? "Foreman's report" : 'File'}));
     const base = n => n.replace(/\.[^.]+$/,'').toLowerCase();
     return L.filter(f=>/\.(pdf|docx|xlsx|xlsm)$/i.test(f.name))
       .filter(f=>!/\.docx$/i.test(f.name) || !L.some(o=>/\.pdf$/i.test(o.name) && base(o.name)===base(f.name)));   // a letter saved as PDF + Word: read the PDF once
@@ -9871,10 +10151,10 @@ const JS = window.JobSections = {
         return m && m.text ? esc(Cloud.nameOf(m.by) + ': ' + m.text) : 'No messages yet';
       }
       if(key==='files'){
-        const c = {quote:(j.quotePdfs||[]).length, recap:(j.recaps||[]).length, letter:0, rfi:0, form:0};
-        (typeof docsOf==='function' ? docsOf(j) : []).forEach(e=>{ const k = ['letter','recap','rfi'].includes(e.kind) ? e.kind : 'form'; c[k]++; });
+        const c = {quote:(j.quotePdfs||[]).length, recap:(j.recaps||[]).length, letter:0, rfi:0, foreman:0, form:0};
+        (typeof docsOf==='function' ? docsOf(j) : []).forEach(e=>{ const k = ['letter','recap','rfi','foreman'].includes(e.kind) ? e.kind : 'form'; c[k]++; });
         const w = (n, a, b) => n ? n + ' ' + (n>1 ? b : a) : '';
-        return [w(c.quote,'quote','quotes'), w(c.letter,'letter','letters'), w(c.recap,'recap','recaps'), w(c.rfi,'RFI','RFIs'), w(c.form,'form','forms')].filter(Boolean).join(' · ') || 'No files yet';
+        return [w(c.quote,'quote','quotes'), w(c.letter,'letter','letters'), w(c.recap,'recap','recaps'), w(c.rfi,'RFI','RFIs'), w(c.foreman,"foreman's report","foreman's reports"), w(c.form,'form','forms')].filter(Boolean).join(' · ') || 'No files yet';
       }
       if(key==='fin') return '<span class="czl">Revised ' + money(t.revised) + ' · </span><span class="' + (t.remaining<0?'hot':'') + '">Remaining ' + money(t.remaining) + '</span>';
       if(key==='build'){ const b = bidBuild(j); return '<span class="czl">Suggested ' + money(b.suggested) + ' · </span>Bid ' + money(+j.bidTotal||b.suggested); }
