@@ -1408,7 +1408,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.86</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.87</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -1631,7 +1631,7 @@ function travelLine(t){
      each tier grossed up by its own rate (x1.025 / x1.015 / x1.01).
    $200,000 -> 2,500 + 1,560 + 0 = 4,060                                      */
 const MILLER_ACT = 150000;   // the bond (and its premium) only applies above this
-// v0.86: no 'federal job' question anywhere. j.federal is kept as the stored key, but it now only means
+// v0.87: no 'federal job' question anywhere. j.federal is kept as the stored key, but it now only means
 // 'add the payment & performance bond', set by hand in Bid information. New jobs start with it off.
 const bondApplies = (j, amount) => j.federal && amount > MILLER_ACT;
 function bondFor(B){
