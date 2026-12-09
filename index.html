@@ -1408,7 +1408,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.84</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.85</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -5397,7 +5397,8 @@ const Intake = {
       for(const r of this.rows.filter(r=>r.status==='ready')){
         try{ await this.fileOne(r); n++; }catch(e){ console.warn('file failed', r.name, e); toast(`Could not file ${r.name}: ${e.message||e}`); }
       }
-      if(n){ Store.save(); render(); if(openId) renderDrawer(); toast(`Filed ${n} PDF${n>1?'s':''} to job folders`); }
+      if(n){ Store.save(); render(); if(openId) renderDrawer(); const h = Store.intake.filed.slice(0,n).filter(f=>f.held).length;
+        toast(`Filed ${n} PDF${n>1?'s':''} to job folders` + (h ? `. ${h} quote${h>1?'s':''} waiting for you to pick in the job's Files` : '')); }
       await this.scan();
       await FileLayer.writeIndex().catch(()=>{});
     }finally{ this.busy = false; renderIntakeBtn(); if($('#intake').classList.contains('open')) renderIntake(); }
@@ -5423,15 +5424,19 @@ const Intake = {
       await src.removeEntry(r.name + '.email.txt');
     }catch(_){}
     const snap = {materials: structuredClone(j.materials), materialItems: structuredClone(j.materialItems||[])};
-    applyDocToJob(j, e, saveAs);
+    // v0.85: a supplier QUOTE is only saved with the job; the person picks which quote goes in (QuotePick).
+    // Order acks, shipping notices and packing slips still update the job on their own.
+    const hold = sub===FileLayer.MAT_SUB && QuotePick.isQuote(e);
+    if(!hold){ applyDocToJob(j, e, saveAs); QuotePick.ordered(j, e); }
     let cloudId = '';
     if(sub===FileLayer.MAT_SUB && QuotePdfs.avail() && !folderJob(j).completedDate){   // online copy for the Material Quotes tab
       try{ cloudId = (await QuotePdfs.upload(j, copy, {name:saveAs, supplier:e.supplier, docNo:e.docNo, docType:e.docType, total:e.total, from:'intake'})).id; }
       catch(err){ toast(`${saveAs} is filed on this PC, but the online copy failed: ${QuotePdfs.why(err)}`); }
     }
+    if(hold) QuotePick.hold(j, e, saveAs, cloudId);
     delete Store.intake.assign[r.name];
     Store.intake.filed.forEach(f=>delete f.undo);      // only the latest filing can be undone
-    Store.intake.filed.unshift({file:r.name, savedAs:saveAs, sub, jobId:j.id, sv:j.sv, job:j.name, folder:FileLayer.folderName(j), at:new Date().toISOString(), docNo:e.docNo||'', supplier:e.supplier||'', docType:e.docType||'', cloudId, undo:snap});
+    Store.intake.filed.unshift({file:r.name, savedAs:saveAs, sub, jobId:j.id, sv:j.sv, job:j.name, folder:FileLayer.folderName(j), at:new Date().toISOString(), docNo:e.docNo||'', supplier:e.supplier||'', docType:e.docType||'', cloudId, held:hold, undo:snap});
     Store.intake.filed = Store.intake.filed.slice(0,500);
     Store.save();
     await writeMaterialList(j);
@@ -5661,6 +5666,7 @@ async function undoLastFiling(){
     if(q && QuotePdfs.avail()){ try{ await QuotePdfs.remove(q); j.quotePdfs = j.quotePdfs.filter(x=>x!==q); }catch(_){} }
   }
   if(j){
+    if(f.held) j.quotePicks = (j.quotePicks||[]).filter(p=>p.savedAs!==f.savedAs);
     if(f.undo){ j.materials = f.undo.materials; j.materialItems = f.undo.materialItems; }
     else {   // filed before undo existed: take out what this PDF added
       j.materials = j.materials.filter(m=>{ if(!(m.files||[]).includes(f.savedAs)) return true; m.files = m.files.filter(x=>x!==f.savedAs); return !(m.auto && !m.files.length); });
@@ -5723,6 +5729,92 @@ function applyDocToJob(j, e, savedAs){
     if(mine.length) order.notes = mine.every(r=>r.status==='Delivered') ? 'SENT TO JOB' : 'PARTIAL DELIVERY';
   }
 }
+/* ---------------- Quote picks (v0.85) ----------------
+   Supplier QUOTES that come in through PDF intake are filed to the job folder and saved in Files,
+   but they no longer go into Material Orders / Material on Job by themselves. The person picks
+   which quote(s) go in the job ("Use in job"), and can take one back out.
+   j.quotePicks = [{id, savedAs, cloudId, supplier, docNo, docType, docDate, relatesTo, summary, total,
+     items, at, used:null|{at, by, d:{mat:[...], items:[...]}}, ordered:''}]
+   used.d keeps only what the pick changed, so taking it out puts just those rows back. */
+const QuotePick = {
+  isQuote: e => docStatus(e.docType||'')==='Quoted' && isMaterialDoc(e),
+  list: j => j.quotePicks || [],
+  waiting(j){ return this.list(j).filter(p=>!p.used && !p.ordered); },
+  label: p => [p.supplier, p.docNo ? '#'+p.docNo : ''].filter(Boolean).join(' ') || p.savedAs,
+  hold(j, e, savedAs, cloudId){
+    j.quotePicks = this.list(j).filter(p=>p.savedAs!==savedAs);
+    j.quotePicks.push({id: Date.now().toString(36) + Math.random().toString(36).slice(2,6), savedAs, cloudId: cloudId||'',
+      supplier:e.supplier||'', docNo:e.docNo||'', docType:e.docType||'', docDate:e.docDate||'', relatesTo:e.relatesTo||'',
+      summary:e.summary||'', total:+e.total||0, items:structuredClone(e.items||[]), at:new Date().toISOString(), used:null, ordered:''});
+  },
+  /* an order ack / packing slip for a quote that is still waiting: it went in through the order, so don't offer it again */
+  ordered(j, e){
+    const keys = [e.relatesTo, e.docNo].filter(Boolean).map(normKey); if(!keys.length) return;
+    for(const p of this.list(j)) if(!p.used && !p.ordered && p.docNo && keys.includes(normKey(p.docNo))) p.ordered = e.docNo || e.relatesTo;
+  },
+  byCloud(j, id){ return id ? this.list(j).find(p=>p.cloudId===id) : null; },
+  async use(j, id){
+    const p = this.list(j).find(x=>x.id===id); if(!p || p.used) return;
+    const other = this.list(j).filter(x=>x!==p && x.used);
+    if(other.length && !await askSure('Add this quote too?',
+      `${other.map(x=>this.label(x)).join(', ')} ${other.length>1?'are':'is'} already in this job. ${this.label(p)} adds its items on top. To swap quotes, take the other one out first.`, 'Add it too')) return;
+    j.materials = j.materials || []; j.materialItems = j.materialItems || [];
+    const mBefore = new Map(j.materials.map(m=>[m, structuredClone(m)])), iBefore = new Map(j.materialItems.map(r=>[r, structuredClone(r)]));
+    applyDocToJob(j, p, p.savedAs);
+    const F = ['quote','cost','notes','stage','files'], G = ['qty','recv','price','ext','status','doc'];
+    const d = {mat:[], items:[]};
+    j.materials.forEach(m=>{ const b = mBefore.get(m);
+      if(!b) d.mat.push({add:true, files:m.files||[]});
+      else if(F.some(k=>JSON.stringify(b[k])!==JSON.stringify(m[k]))) d.mat.push({quote:b.quote, prev:Object.fromEntries(F.map(k=>[k, b[k]]))}); });
+    j.materialItems.forEach(r=>{ const b = iBefore.get(r);
+      if(!b) d.items.push({key:r.key, add:true});
+      else if(G.some(k=>JSON.stringify(b[k])!==JSON.stringify(r[k]))) d.items.push({key:r.key, prev:Object.fromEntries(G.map(k=>[k, b[k]]))}); });
+    p.used = {at:new Date().toISOString(), by:(typeof Cloud!=='undefined' && Cloud.email)||'', d};
+    changed(); writeMaterialList(j).catch(()=>{});
+    undoToast(`${this.label(p)} is in the job: ${d.items.length} line${d.items.length===1?'':'s'} on Material on job`, ()=>this.takeOut(j, p.id, true));
+  },
+  async takeOut(j, id, quiet){
+    const p = this.list(j).find(x=>x.id===id); if(!p || !p.used) return;
+    if(!quiet && !await askSure('Take this quote out of the job?',
+      `The Material order row and Material on job lines that ${this.label(p)} added come back out. The PDF stays in Files and you can use it again later.`, 'Take it out')) return;
+    const d = p.used.d || {mat:[], items:[]};
+    for(const x of d.items){
+      const i = (j.materialItems||[]).findIndex(r=>r.key===x.key); if(i<0) continue;
+      if(x.add) j.materialItems.splice(i,1); else Object.assign(j.materialItems[i], x.prev);
+    }
+    for(const x of d.mat){
+      if(x.add){ const i = (j.materials||[]).findIndex(m=>(m.files||[]).includes(p.savedAs) && m.auto); if(i>=0) j.materials.splice(i,1); }
+      else { const m = (j.materials||[]).find(m=>normKey(m.quote)===normKey(x.quote) && (m.files||[]).includes(p.savedAs)); if(m) Object.assign(m, x.prev); }
+    }
+    p.used = null;
+    changed(); writeMaterialList(j).catch(()=>{});
+    toast(`${this.label(p)} taken out of the job`);
+  },
+  /* the "choose a quote" panel at the top of the Files card */
+  panel(j){
+    const L = this.list(j).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at))); if(!L.length) return '';
+    const ed = !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canEdit()), w = this.waiting(j).length;
+    const row = p => {
+      const n = (p.items||[]).length, f = (j.quotePdfs||[]).find(q=>q.id===p.cloudId);
+      const st = p.used ? `<span class="qpk-st in">In job</span>` : p.ordered ? `<span class="qpk-st in">Ordered · #${esc(p.ordered)}</span>` : `<span class="qpk-st">Not in job</span>`;
+      const act = !ed ? '' : p.used ? `<button type="button" class="btn ghost sm" data-qpout="${esc(p.id)}">Take out</button>`
+        : p.ordered ? '' : `<button type="button" class="btn primary sm" data-qpuse="${esc(p.id)}">Use in job</button>`;
+      return `<div class="qpk-row${p.used?' on':''}">
+        <div class="qpk-m"><div class="qpk-n">${esc(p.supplier||'Supplier')}${p.docNo?` <span class="qpk-no">#${esc(p.docNo)}</span>`:''}</div>
+          <div class="qpk-s">${[p.docDate ? fdate(p.docDate) : fdate(String(p.at).slice(0,10)), n ? n+' line'+(n>1?'s':'') : 'no line items', f ? `<a href="${esc(f.url||'#')}" target="_blank" rel="noopener" data-qopen="${esc(f.id)}">Open PDF</a>` : esc(p.savedAs)].filter(Boolean).join(' · ')}</div></div>
+        <div class="qpk-t">${+p.total ? money(p.total,2) : '—'}</div>
+        <div class="qpk-a">${st}${act}</div></div>`;
+    };
+    return `<section class="qpk" aria-label="Quotes to choose from">
+      <div class="qpk-h"><b>${w ? `${w} quote${w>1?'s':''} to choose from` : 'Supplier quotes'}</b>
+        <span>Quotes from email are saved here only. Pick which one goes in Material orders and Material on job.</span></div>
+      ${L.map(row).join('')}</section>`;
+  },
+  wire(j){
+    document.querySelectorAll('#docCard [data-qpuse]').forEach(b=>b.onclick = ()=>this.use(j, b.dataset.qpuse));
+    document.querySelectorAll('#docCard [data-qpout]').forEach(b=>b.onclick = ()=>this.takeOut(j, b.dataset.qpout));
+  }
+};
 const csvCell = v => { const s = String(v??''); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
 async function writeMaterialList(j){
   if(!FileLayer.connected || !j.folder || j.folder.status!=='created') return;
@@ -6347,6 +6439,30 @@ html.touch .drawer.open{will-change:transform}
 .njkind{font:600 10px/1 "Geist Mono",ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--k);padding:3px 6px;border-radius:4px;background:color-mix(in srgb,var(--k) 11%,transparent)}
 .njpc{font-size:11px;color:var(--muted);border:1px dashed var(--line2,var(--line));border-radius:4px;padding:1px 6px}
 .njact{display:flex;gap:6px;align-items:center}
+/* v0.85 quote picks */
+.qpk{border:1px solid var(--line);border-radius:12px;background:var(--fill,transparent);margin:0 0 12px;overflow:hidden}
+.qpk-h{display:flex;flex-direction:column;gap:2px;padding:10px 12px}
+.qpk-h b{font-size:13.5px}
+.qpk-h span{font-size:12px;color:var(--muted)}
+.qpk-row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
+.qpk-row.on{box-shadow:inset 3px 0 0 var(--won,#17703c)}
+.qpk-m{min-width:0}
+.qpk-n{font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qpk-no{font-weight:500;color:var(--muted)}
+.qpk-s{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qpk-s a{color:var(--accent)}
+.qpk-t{font-variant-numeric:tabular-nums;font-weight:600;font-size:14px;text-align:right}
+.qpk-a{display:flex;align-items:center;gap:8px;justify-content:flex-end;min-width:200px}
+.qpk-st{font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.qpk-st.in{color:var(--won,#17703c)}
+.qpk-a .btn{min-height:32px}
+.qpk-hint{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:4px 0 12px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px;color:var(--muted)}
+.qpk-hint b{color:var(--ink)}
+@media (max-width:640px){
+  .qpk-row{grid-template-columns:1fr auto;row-gap:8px}
+  .qpk-a{grid-column:1 / -1;min-width:0;justify-content:space-between}
+  .qpk-a .btn{min-height:40px;padding-left:16px;padding-right:16px}
+}
 .njfoot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
 .njempty{padding:22px 14px;text-align:center;color:var(--muted);font-size:13px}
 .njk-quote{--k:#b26a00}
@@ -6515,7 +6631,7 @@ const extTag = n => { const x = String(n||'').split('.').pop().toLowerCase(); re
 function filesOf(j){
   const L = [];
   (j.quotePdfs||[]).forEach(e=>L.push({k:'quote', at:String(e.at||''), html:row('quote', e.name,
-    [e.supplier, e.docNo?'#'+e.docNo:'', e.docType], e.total, e.at, e.by, e.size,
+    [e.supplier, e.docNo?'#'+e.docNo:'', e.docType, (p=>p ? (p.used ? 'In job' : p.ordered ? 'Ordered' : 'Not in job yet') : '')(QuotePick.byCloud(j, e.id))], e.total, e.at, e.by, e.size,
     `<a class="btn sm" href="${esc(e.url||'#')}" target="_blank" rel="noopener" data-qopen="${esc(e.id)}">Open</a><button class="btn ghost sm qedit" data-qdel="${esc(e.id)}" title="Delete the online copy" aria-label="Delete ${esc(e.name)}">✕</button>`, false, 'q:'+e.id)}));
   docsOf(j).forEach(e=>{ const k = e.kind==='letter'?'letter':e.kind==='recap'?'recap':e.kind==='rfi'?'rfi':e.kind==='foreman'?'foreman':'form';
     const own = (j.docFiles||[]).includes(e);   // files the Claude login added stay as named until an editor's app files them
@@ -6552,6 +6668,7 @@ function filesCard(j){
   return `<div class="card njfiles doccard" id="docCard"><div id="qTab">
     <div class="njfh"><h4>Files <span class="n" style="font-weight:400;color:var(--muted)">${L.length||''}</span></h4><div class="btns">${btns}</div></div>
     ${doneNote}
+    ${QuotePick.panel(j)}
     <div class="njchips" role="tablist" aria-label="Filter files">${KINDS.map(([k,l])=>`<button type="button" class="njchip ${k!=='all'?'njk-'+k:''} ${f===k?'on':''}" role="tab" aria-selected="${f===k}" data-njf="${k}">${k!=='all'?'<span class="sw"></span>':''}${l}<span class="c">${cnt(k)}</span></button>`).join('')}</div>
     <div class="njlist">${rows || `<div class="njempty">${empty}</div>`}</div>
     <div class="njfoot"><span>Quotes come from email intake and uploads. Recaps, letters and warehouse forms are saved when you make or import them.</span>${nq && !isChild(j) && !done ? `<span>The ${nq} quote PDF${nq>1?'s are':' is'} removed online when the job is marked completed.</span>` : ''}</div>
@@ -6655,6 +6772,13 @@ renderDrawer = function(){
   QuoteTab.wire(j); DocTab.wire(j);
   D.querySelectorAll('#docCard [data-copypath]').forEach(b=>b.onclick = async ()=>{ const t = b.dataset.copypath; try{ await navigator.clipboard.writeText(t); toast('Path copied. Paste it into File Explorer.'); }catch(_){ toast(t); } });
   D.querySelectorAll('[data-njf]').forEach(b=>b.onclick = ()=>{ NJ.filter[j.id] = b.dataset.njf; renderDrawer(); });
+  QuotePick.wire(j);
+  // v0.85: quotes waiting to be picked: a pointer on the Material tabs
+  const qw = QuotePick.waiting(j).length, seg = awarded && ['mat','items'].includes(openTab) ? D.querySelector('.tabs.jt + .seg') : null;
+  if(qw && seg){
+    seg.insertAdjacentHTML('afterend', `<div class="qpk-hint"><span><b>${qw} supplier quote${qw>1?'s':''}</b> filed but not in this job yet.</span><button type="button" class="btn sm" id="qpkGo">Choose a quote</button></div>`);
+    $('#qpkGo').onclick = ()=>{ const c = $('#docCard .qpk') || $('#docCard'); if(c) c.scrollIntoView({behavior:'smooth', block:'start'}); };
+  }
   D.querySelectorAll('#docCard [data-rn]').forEach(b=>b.onclick = ev=>{ ev.stopPropagation(); rnStart(j, b.dataset.rn); });
   if(NJ.rn){ if(NJ.rn.job===j.id) rnStart(j, NJ.rn.key, NJ.rn.val); else NJ.rn = null; }   // a save from someone else re-draws the card: keep typing
   Guided.check(j);
