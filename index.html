@@ -1408,7 +1408,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.85</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.86</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -1630,7 +1630,9 @@ function travelLine(t){
      2.5% on the first $100k, 1.5% from $100k to $500k, 1.0% above $500k,
      each tier grossed up by its own rate (x1.025 / x1.015 / x1.01).
    $200,000 -> 2,500 + 1,560 + 0 = 4,060                                      */
-const MILLER_ACT = 150000;   // federal bonds (and the premium) only apply above this
+const MILLER_ACT = 150000;   // the bond (and its premium) only applies above this
+// v0.86: no 'federal job' question anywhere. j.federal is kept as the stored key, but it now only means
+// 'add the payment & performance bond', set by hand in Bid information. New jobs start with it off.
 const bondApplies = (j, amount) => j.federal && amount > MILLER_ACT;
 function bondFor(B){
   B = +B||0; if(B<=0) return {lines:[], total:0};
@@ -1647,7 +1649,7 @@ function bondFor(B){
    III. Job expenses: tool & truck ($/day per foreman) + other expenses
         (labor + expenses) get O&P
    IV.  Subcontracts: Action depts at cost, outside subs + O&P
-   Total less bond -> + bond (federal) -> total with bond                     */
+   Total less bond -> + bond (if turned on) -> total with bond                     */
 function rentalLine(r){ return (+r.qty||1)*(+r.rate||0)*(+r.dur||0) + (+r.freight||0); }
 const FOREMAN = new Set(['General Foreman','Foreman']);
 function bidBuild(j){
@@ -1710,7 +1712,7 @@ function totals(j){
   const lab  = fam.reduce((a,x)=>a+x.labor.reduce((b,l)=>b+laborLine(l,x).cost,0),0);
   const trav = fam.reduce((a,x)=>a+x.travel.reduce((b,t)=>b+travelLine(t).total,0),0);
   const revised = (+j.bidTotal||0) + co;
-  // federal jobs: the bond premium is a real cost against the contract
+  // bond on: the bond premium is a real cost against the contract
   const bond = bondApplies(j, revised) ? bondFor(revised).total : 0;
   return {co, revised, mat, coMat, lh, lab, trav, bond, remaining: revised-mat-lab-trav-bond};
 }
@@ -1802,7 +1804,7 @@ function tileHTML(j){
   const c = sColor(j.bidStatus), t = totals(j), awarded = j.bidStatus==='Awarded';
   return `<article class="tile" style="--c:${c}" data-id="${esc(j.id)}">
     <div class="top"><span class="sv">${idHTML(j)}${j.revisions.length?` · <span class="revtag">${revName(j.revisions.length-1)}</span>`:''}</span>
-      <span style="display:flex;gap:4px">${j.federal?'<span class="pill fed">Federal</span>':''}<span class="pri" style="color:${PRI[j.priority]||'#888'}">${esc(j.priority)}</span></span></div>
+      <span style="display:flex;gap:4px">${j.federal?'<span class="pill fed">Bond</span>':''}<span class="pri" style="color:${PRI[j.priority]||'#888'}">${esc(j.priority)}</span></span></div>
     <h3>${esc(j.name)}</h3>
     ${JobChat.badge(j)}
     ${childrenOf(j.id).length?`<div><span class="pill co">+${childrenOf(j.id).length} change order${childrenOf(j.id).length>1?'s':''}</span></div>`:''}
@@ -2184,17 +2186,12 @@ function bindLog(j, wrap){
 function changed(){ Store.save(); render(); renderDrawer(); }
 
 let bidTab = 'bq';
-/* Federal bonding requirements (Miller Act / FAR Part 28) – informational.
-   The premium above is what the surety charges; these are the bonds the
-   government will require at this contract size.                           */
+/* Bonding box (shown when the job's bond is on): bid bond / bid guarantee. */
 function fedBox(j,b){
   const P = b.suggested, bb = j.bidBond;
-  let req;
-  if(P > 150000) req = `<b>Miller Act applies (over $150,000).</b> Performance bond and payment bond, each 100% of the contract (${money(P)}).`;
-  else if(P >= 35000) req = `<b>$35,000–$150,000:</b> no Miller Act bonds, so no bond premium is added. FAR 28 still requires payment protection (payment bond, irrevocable letter of credit, etc.).`;
-  else req = `<b>Under $35,000:</b> no bonds required, so no bond premium is added.`;
+  const req = P > 150000 ? `Payment &amp; performance bond is in the price above (${money(b.bond.total)}).` : `$150,000 or less: no bond premium is added.`;
   const guar = P*(+bb.pct||0)/100;
-  return `<div class="fedbox"><div class="sh" style="margin-top:0">Federal bonding</div><div>${req}</div>
+  return `<div class="fedbox"><div class="sh" style="margin-top:0">Bonding</div><div>${req}</div>
     <div class="r" style="margin-top:6px"><span>Bid bond required? <select class="inl" data-bb="req">${opts(['No','Yes'],bb.req)}</select></span></div>
     ${bb.req==='Yes'?`<div class="r"><span>Bid guarantee <input class="pct" data-bb="pct" type="number" step="any" value="${bb.pct}">% of bid</span><b>${money(Math.min(guar,3000000))}</b></div>
     <div class="note">Usually 20% (max $3,000,000). Submitted with the bid, not added to the price.</div>`:''}
@@ -2315,7 +2312,7 @@ function bidBuilderCard(j){
     bo: `${f(`Tool &amp; truck ${pin('toolTruckPerDay',j)} $/day`, b.toolTruck)}${f(`Inter office $${pin('interOffice',j)}`)}`
   };
   const bond = bondApplies(j,b.price);
-  return `<div class="card"><h4>Build the bid ${j.federal?'<span class="pill fed">Federal – bond applies</span>':''}</h4>
+  return `<div class="card"><h4>Build the bid ${j.federal?'<span class="pill fed">Bond on</span>':''}</h4>
     ${revBar(j)}
     <div class="tabs">${['bq','bs','br','bl','bo'].map(k=>`<button class="tab ${k===bidTab?'on':''}" data-btab="${k}">${LOGS[k].label}<span class="n">${j[LOGS[k].key].length}</span></button>`).join('')}</div>
     ${SET[bidTab]?`<div class="bset">${SET[bidTab]}</div>`:''}
@@ -2328,7 +2325,7 @@ function bidBuilderCard(j){
         <div><span>${bond?'Bond':'No bond'}</span><b>${bond?money(b.bond.total):'—'}</b></div>
       </div>
       ${bond ? `<div class="bondd">${b.bond.lines.map(l=>`<div><span>${l.label}</span><span>${money(l.amt,2)}</span></div>`).join('')}</div>`
-        : `<div class="note bnote">No bond: ${j.federal?'federal, $150,000 or less':'not a federal job'}. Price less bond ${money(b.price)}.</div>`}
+        : `<div class="note bnote">No bond: ${j.federal?'$150,000 or less':'bond is off for this job'}. Price less bond ${money(b.price)}.</div>`}
       <div class="r big"><span>Total price with bond</span><b>${money(b.suggested)}</b></div>
       ${j.federal ? fedBox(j,b) : ''}
       <div class="bbtns">
@@ -2385,7 +2382,7 @@ function renderDrawer(){
         ${fld('Job name','name',j.name)}
         ${fld('Job location','recapLocation',j.recapLocation||'')}
         ${fld('Job description','recapDesc',j.recapDesc||'')}
-        ${fld('Federal job?','federal',null,'select',`<option value="no" ${!j.federal?'selected':''}>No</option><option value="yes" ${j.federal?'selected':''}>Yes – apply bond</option>`)}
+        ${fld('P&amp;P bond','federal',null,'select',`<option value="no" ${!j.federal?'selected':''}>No bond</option><option value="yes" ${j.federal?'selected':''}>Add bond</option>`)}
         ${fld('Priority','priority',null,'select',opts(['Low','Normal','High'],j.priority))}
         ${fld('Estimate status','estStatus',null,'select',opts(['Not Started','In Progress','Deferred','Complete'],j.estStatus))}
         ${fld('Start date','startDate',j.startDate,'date')}
@@ -3052,7 +3049,7 @@ function pickParent(j){
   $('#pkOk').onclick = ()=>{ const P = Store.get(chosen); j.parentId = P.id; $('#pick').classList.remove('open'); changed(); toast(`Added as a change order to ${P.name}`); };
 }
 
-/* ---------------- New bid (asks: federal job?) ---------------- */
+/* ---------------- New bid ---------------- */
 $('#btnNew').onclick = ()=>{
   $('#newCOBox').innerHTML = '';
   $('#newBox').innerHTML = `<h3>New bid</h3>
@@ -3061,10 +3058,6 @@ $('#btnNew').onclick = ()=>{
       <div class="f"><label>SV number</label><input id="nSv" placeholder="SV26-____"></div>
       <div class="f"><label>Job location</label><input id="nLoc" placeholder="City, State"></div>
       <div class="f"><label>Priority</label><select id="nPri">${opts(['Low','Normal','High'],'Normal')}</select></div>
-    </div>
-    <div class="fedq"><b>Is this a federal job?</b>
-      <div class="note">Federal jobs get the payment &amp; performance bond added to the bid automatically (same formula as your recap).</div>
-      <div class="yn"><label><input type="radio" name="nFed" value="yes"> Yes, federal</label><label><input type="radio" name="nFed" value="no"> No</label></div>
     </div>
     <details class="svreq" id="svReq"><summary>✉ Need an SV #? Email a request</summary>
       <div class="form">
@@ -3084,10 +3077,9 @@ $('#btnNew').onclick = ()=>{
   svRequestWire('newBox');
   $('#nCancel').onclick = ()=>$('#newBid').classList.remove('open');
   $('#nCreate').onclick = ()=>{
-    const name = $('#nName').value.trim(), fed = document.querySelector('input[name=nFed]:checked');
+    const name = $('#nName').value.trim();
     if(!name){ toast('Enter a job name'); return; }
-    if(!fed){ toast('Answer: is this a federal job?'); return; }
-    const j = normalizeJob({id:'job-'+Date.now(), sv:$('#nSv').value.trim(), name, priority:$('#nPri').value, estStatus:'In Progress', startDate:today(), bidStatus:'Estimating', federal: fed.value==='yes',
+    const j = normalizeJob({id:'job-'+Date.now(), sv:$('#nSv').value.trim(), name, priority:$('#nPri').value, estStatus:'In Progress', startDate:today(), bidStatus:'Estimating', federal: false,
       recapLocation:($('#nLoc').value||'').trim(), recapDesc:($('#svDesc').value||'').trim()});
     Store.jobs.unshift(j); Store.save();
     $('#newBid').classList.remove('open'); filter='Active'; bidTab='bq'; render(); openJob(j.id);
@@ -3126,10 +3118,6 @@ function newChangeOrder(preId){
       <div class="svprev" id="svPrev"></div>
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" id="svCopy">Copy email</button><button class="btn primary" id="svMail">Open in Outlook</button></div>
     </details>
-    <div class="fedq"><b>Is this a federal job?</b>
-      <div class="note" id="ncoFedNote">Federal jobs get the payment &amp; performance bond added to the bid automatically.</div>
-      <div class="yn"><label><input type="radio" name="ncoFed" value="yes"> Yes, federal</label><label><input type="radio" name="ncoFed" value="no"> No</label></div>
-    </div>
     <div class="ncofoot"><button class="btn" id="ncoCancel">Cancel</button><button class="btn primary" id="ncoCreate">Create change order</button></div>`;
   $('#newBox').innerHTML = '';
   const drawJob = ()=>{
@@ -3138,7 +3126,6 @@ function newChangeOrder(preId){
     if(P){
       $('#ncoJob').innerHTML = `<div class="ncopicked"><span class="dot" style="background:${sColor(P.bidStatus)}"></span><div class="pkmain"><b>${esc(P.name)}</b><span class="note">${idLine(P)} · Revised ${money(totals(P).revised)}${childrenOf(P.id).length?` · this will be CO ${childrenOf(P.id).length+1}`:' · this will be CO 1'}</span></div>${jobs.length>1?'<button class="btn sm" id="ncoChange">Change</button>':''}</div>`;
       if($('#ncoChange')) $('#ncoChange').onclick = ()=>{ chosen=null; drawJob(); setTimeout(()=>$('#ncoQ')&&$('#ncoQ').focus(),30); };
-      $('#ncoFedNote').textContent = `The main job is ${P.federal?'federal':'not federal'}. Federal jobs get the payment & performance bond added to the bid automatically.`;
       return;
     }
     if(!jobs.length){ $('#ncoJob').innerHTML = `<div class="ncoempty">No awarded jobs yet. Mark a bid <b>Awarded</b> first, then you can add change orders to it.</div>`; return; }
@@ -3156,12 +3143,11 @@ function newChangeOrder(preId){
   setTimeout(()=>{ const f = chosen ? $('#ncoName') : $('#ncoQ'); if(f) f.focus(); },50);
   $('#ncoCancel').onclick = ()=>$('#newCO').classList.remove('open');
   $('#ncoCreate').onclick = ()=>{
-    const P = chosen && Store.get(chosen), name = $('#ncoName').value.trim(), fed = document.querySelector('input[name=ncoFed]:checked');
+    const P = chosen && Store.get(chosen), name = $('#ncoName').value.trim();
     if(!P){ toast('Pick the awarded job this change order is for'); return; }
     if(!name){ toast('Enter a change order name'); return $('#ncoName').focus(); }
-    if(!fed){ toast('Answer: is this a federal job?'); return; }
     const j = normalizeJob({id:'job-'+Date.now(), sv:$('#ncoSv').value.trim(), name, priority:$('#ncoPri').value, estStatus:'In Progress', startDate:today(), bidStatus:'Estimating',
-      federal: fed.value==='yes', parentId: P.id, recapLocation: P.recapLocation||'', recapDesc:($('#ncoDesc').value||'').trim()});
+      federal: !!P.federal, parentId: P.id, recapLocation: P.recapLocation||'', recapDesc:($('#ncoDesc').value||'').trim()});
     Store.jobs.unshift(j); Store.save();
     $('#newCO').classList.remove('open'); bidTab='bq'; render(); openJob(j.id);
     toast(`Change order ${childrenOf(P.id).length} added to ${P.name}`);
@@ -3336,8 +3322,8 @@ $('#btnSettings').onclick = ()=>{
       <div class="f"><label>Hotel rate / night</label><input data-s="hotelRate" type="number" step="any" value="${s.hotelRate}"></div>
       <div class="f"><label>Per diem / day</label><input data-s="perDiem" type="number" step="any" value="${s.perDiem}"></div>
     </div>
-    <h4 style="margin:16px 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase">Payment &amp; performance bond (federal jobs)</h4>
-    <div class="note">Same formula as the CALCULATION sheet in your 2026 RECAP: 2.5% on the first $100,000, 1.5% from $100,000 to $500,000, 1.0% above $500,000. Only added on federal jobs over $150,000, and figured from each bid's own total.</div>
+    <h4 style="margin:16px 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase">Payment &amp; performance bond</h4>
+    <div class="note">Same formula as the CALCULATION sheet in your 2026 RECAP: 2.5% on the first $100,000, 1.5% from $100,000 to $500,000, 1.0% above $500,000. Only added on jobs where Bid information has P&amp;P bond set to Add bond, over $150,000, figured from each bid's own total.</div>
     <h4 style="margin:16px 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase">Labor rates</h4>
     <table><thead><tr><th>Classification</th><th class="num">ST rate</th><th class="num">OT rate</th><th class="num">H&amp;W</th></tr></thead><tbody>
     ${s.laborRates.map((r,i)=>{const x=rateFor(r.cls); return `<tr><td>${esc(r.cls)}${r.pctJ?` <span class="note">(${Math.round(r.pctJ*1000)/10}% of Journeyman)</span>`:''}</td>
@@ -3826,7 +3812,7 @@ function recapPlan(j, book){
   rent.forEach((x,i)=>{ need((x.equip||'').trim() || (x.vendor||'').trim(), `Equipment Rentals line ${i+1}: enter the equipment.`); need(rentalLine(x)>0, `Equipment Rentals line ${i+1}: enter the rate and how long.`); });
   if(rentUsed){ rc.F82 = r2(b.rentals); const rq = rent.map(x=>x.quote).filter(Boolean); if(rq.length) rc.D82 = rq.join(', '); }
   rc.D88 = (+m.subOP||0)/100;
-  // bond: only on federal jobs over $150,000
+  // bond: only when the job's bond is turned on, over $150,000
   if(b.bond.total) rc.G93 = r2(b.bond.total);
   // double-check: fill a copy of your form and run its own formulas (every tab), then compare with the bid builder
   let total = null, parts = null;
@@ -4866,7 +4852,7 @@ function riDiff(j, x){
     if(!riNear(p.st,q.st)) out.push({t:'rate', s:`${c} rate: ${f2(p.st)} → ${f2(q.st)}`});
     if(!riNear(p.hw,q.hw)) out.push({t:'rate', s:`${c} H&W: ${f2(p.hw)} → ${f2(q.hw)}`}); });
   if(Math.abs(ra.ins-rb.ins) > 1e-9) out.push({t:'rate', s:`Insurance & taxes: ${+(ra.ins*100).toFixed(4)}% → ${+(rb.ins*100).toFixed(4)}%`});
-  if(!!j.federal !== !!x.federal) out.push({t:'mk', s:`Federal job: ${j.federal?'Yes':'No'} → ${x.federal?'Yes':'No'}`});
+  if(!!j.federal !== !!x.federal) out.push({t:'mk', s:`P&P bond: ${j.federal?'On':'Off'} → ${x.federal?'On':'Off'}`});
   return out;
 }
 const riHasBuilder = j => !!(j.quotes.length || j.subs.length || j.rentals.length || j.estLabor.length || j.estOther.length || +j.bidTotal);
@@ -4884,14 +4870,14 @@ function importRecap(j){
 function riReview(j0, P){
   const isNew = !j0;
   const j = j0 || normalizeJob({id:'job-'+Date.now(), sv:P.hdr.sv, name:P.hdr.name || (P.hdr.file.replace(/\.xls[xm]$/i,'').replace(/\b(recap|rev\.?\s*\d+)\b/ig,'').replace(/\s{2,}/g,' ').trim().toUpperCase()), priority:'Normal', estStatus:'Complete', startDate:today(), bidStatus:'Estimating', recapLocation:P.hdr.loc, recapDesc:P.hdr.desc});
-  const st = {fed: isNew ? null : !!j.federal, adj:{mat:false, lab:false, sub:false}, useTotal: j.bidStatus!=='Awarded', saveRev: true,
+  const st = {fed: isNew ? !!(+P.bondRecap>0) : !!j.federal, adj:{mat:false, lab:false, sub:false}, useTotal: j.bidStatus!=='Awarded', saveRev: true,
     note: `Imported from recap "${P.hdr.file}"`, name: j.name, sv: j.sv, open:{}};
   const draw = ()=>{
     // manual mapping choices made on this screen
     P.maps.forEach(mp=>{ const arr = mp.kind==='sub' ? P.builder.subs : P.builder.estOther, line = arr[mp.idx];
       if(mp.kind==='sub' && mp.pick) line.trade = mp.pick; if(mp.kind==='exp' && mp.pick) line.desc = mp.pick; });
     const f2 = n => money(n,2);
-    const fedKnown = st.fed!==null, x = riApplied(j, P, !!st.fed, st.adj), {L, b} = riCompare(P, x);
+    const fedKnown = true, x = riApplied(j, P, !!st.fed, st.adj), {L, b} = riCompare(P, x);
     const bad = L.filter(l=>!l.ok), totOk = riNear(P.recap.G95, b.suggested);
     const secBad = {mat: !riNear(P.recap.G16, b.matPrice), lab: !riNear(P.recap.G66, b.labExpPrice), sub: !riNear(P.recap.G89, b.subPrice)};
     const diffs = !isNew && riHasBuilder(j) ? riDiff(j, x) : null;
@@ -4908,15 +4894,12 @@ function riReview(j0, P){
       <div class="note">📄 <b>${esc(P.hdr.file)}</b>${P.hdr.rev?` · ${esc(P.hdr.rev)}`:''}${P.hdr.date?` · dated ${esc(P.hdr.date)}`:''}. Read only: the recap file is not changed.${JobDocs.avail()?' A copy is saved to the job\'s Documents.':''}${isNew?'':` Goes into <b>${esc(j.sv||'no SV #')} · ${esc(j.name)}</b>.`}</div>
       ${svWarn?`<div class="rccheck bad">⚠ This recap says <b>${esc(P.hdr.sv)}</b> but the job is <b>${esc(j.sv)}</b>. Make sure it's the right job.</div>`:''}
       ${isNew?`<div class="form" style="margin-top:10px"><div class="f"><label>Job name</label><input id="riName" value="${esc(st.name)}"></div><div class="f"><label>SV number</label><input id="riSv" value="${esc(st.sv)}" placeholder="SV26-____"></div></div>`:''}
-      <div class="fedq" style="margin-top:10px"><b>Is this a federal job?</b>
-        <div class="note">${P.bondRecap?`The recap carries a bond of ${f2(P.bondRecap)}.`:'The recap has no bond on it.'} Federal jobs get the bond by your tiered formula, only over $150,000.</div>
-        <div class="yn"><label><input type="radio" name="riFed" value="yes" ${st.fed===true?'checked':''}> Yes, federal</label><label><input type="radio" name="riFed" value="no" ${st.fed===false?'checked':''}> No</label></div></div>
-      ${!fedKnown?`<div class="rccheck bad">Answer the federal question to finish the check.</div>`
-        : `<div class="rccheck ${bad.length?'bad':'ok'}">${!bad.length
+      <div class="note" style="margin-top:10px"><label><input type="checkbox" id="riBond" ${st.fed?'checked':''}> Add the payment &amp; performance bond</label> · ${P.bondRecap?`The recap carries a bond of ${f2(P.bondRecap)}.`:'The recap has no bond on it.'} Tiered formula, none at $150,000 or less.</div>
+      ${`<div class="rccheck ${bad.length?'bad':'ok'}">${!bad.length
           ? `✓ Every line matches to the penny. The recap and the app both come to <b>${f2(b.suggested)}</b> (material ${f2(b.matPrice)}, labor &amp; expenses ${f2(b.labExpPrice)}, subs ${f2(b.subPrice)}${b.bond.total?`, bond ${f2(b.bond.total)}`:''}).`
           : `<b>${totOk?'The totals match':'The totals don\'t match yet'}:</b> recap ${f2(P.recap.G95)}, app ${f2(b.suggested)}${totOk?'':` (${f2(b.suggested-P.recap.G95)})`}. ${bad.length} line${bad.length>1?'s are':' is'} marked ✗ below.
             ${(secBad.mat||secBad.lab||secBad.sub||st.adj.mat||st.adj.lab||st.adj.sub)?`<div style="margin-top:6px">${[['mat','material'],['lab','labor & expenses'],['sub','subcontracts']].filter(([k])=>secBad[k]||st.adj[k]).map(([k,l])=>`<label style="display:block"><input type="checkbox" data-riadj="${k}" ${st.adj[k]?'checked':''}> Add a "Recap adjustment" line so ${l} matches the recap</label>`).join('')}</div>`:''}
-            ${!riNear(P.recap.G93, b.bond.total)?`<div style="margin-top:6px">Bond: the recap has ${f2(P.recap.G93)}, the app works out ${f2(b.bond.total)} (${st.fed?(b.price>MILLER_ACT?'tiered formula':'no bond at $150,000 or less'):'not federal'}).</div>`:''}`}</div>`}
+            ${!riNear(P.recap.G93, b.bond.total)?`<div style="margin-top:6px">Bond: the recap has ${f2(P.recap.G93)}, the app works out ${f2(b.bond.total)} (${st.fed?(b.price>MILLER_ACT?'tiered formula':'no bond at $150,000 or less'):'bond off'}).</div>`:''}`}</div>`}
       ${P.flags.length?`<div class="riflags"><b>Worth a look</b><ul>${P.flags.map(f=>`<li class="ri-${f.kind}">${esc(f.msg)}</li>`).join('')}</ul></div>`:''}
       ${mapRows?`<div class="riflags"><b>Renamed lines</b><div class="note">Pick where each one goes. The amount and its O&amp;P stay the same.</div>${mapRows}</div>`:''}
       ${diffs?`<div class="riflags"><b>What changed from the working copy (${revName(j.revisions.length)})</b>${diffs.length?`<ul>${diffs.map(d=>`<li class="ri-${d.t}">${esc(d.s)}</li>`).join('')}</ul>`:'<div class="note">Nothing changed. The recap matches what the job already has.</div>'}</div>`:''}
@@ -4930,7 +4913,7 @@ function riReview(j0, P){
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap"><button class="btn" id="riCancel">Cancel</button><button class="btn primary" id="riGo" ${fedKnown?'':'disabled'}>${isNew?'Create bid':'Import into bid builder'}</button></div>`;
     $('#pickBox').parentElement.style.width = 'min(760px,96%)';
-    document.querySelectorAll('input[name=riFed]').forEach(r=>r.onchange = ()=>{ st.fed = r.value==='yes'; draw(); });
+    $('#riBond').onchange = e=>{ st.fed = e.target.checked; draw(); };
     $('#pickBox').querySelectorAll('[data-riadj]').forEach(c=>c.onchange = ()=>{ st.adj[c.dataset.riadj] = c.checked; draw(); });
     $('#pickBox').querySelectorAll('[data-rimap]').forEach(c=>c.onchange = ()=>{ P.maps[+c.dataset.rimap].pick = c.value; draw(); });
     $('#riCmp').ontoggle = e=>{ st.open.cmp = e.target.open; };
@@ -4941,7 +4924,6 @@ function riReview(j0, P){
     if($('#riSv')) $('#riSv').oninput = e=>{ st.sv = e.target.value; };
     $('#riCancel').onclick = ()=>$('#pick').classList.remove('open');
     $('#riGo').onclick = ()=>{
-      if(st.fed===null) return toast('Answer: is this a federal job?');
       if(isNew && !st.name.trim()) return toast('Enter a job name');
       const x = riApplied(j, P, st.fed, st.adj);
       if(isNew){ j.name = st.name.trim(); j.sv = st.sv.trim(); }
@@ -6616,7 +6598,7 @@ html.dark .njchk .ok{color:#6fd69a}
 /* v0.56 new job layout (v0.58: for every account; view-only users get the copy items only):
    1 Files card: one list for quote PDFs, saved documents (letters, recaps, warehouse forms) and recaps in Documents.
    2 Actions menu in the job header: job #, New change order, Quote letter, Import recap, Warehouse forms, Mark completed, Add as CO, Delete.
-   3 Guided New bid: Details (federal question) -> Import recap -> Review (the recap check) -> Quote letter, plus a Bid steps strip with Continue.
+   3 Guided New bid: Details -> Import recap -> Review (the recap check) -> Quote letter, plus a Bid steps strip with Continue.
    Everyone else keeps the old layout. Nothing here changes how data is stored. */
 (function(){
 const root = document.documentElement;
@@ -6871,10 +6853,6 @@ const Guided = NJ.Guided = {
           <div class="f"><label>Job location</label><input id="nLoc" placeholder="City, State"></div>
           <div class="f"><label>Priority</label><select id="nPri">${opts(['Low','Normal','High'],'Normal')}</select></div>
         </div>
-        <div class="fedq" id="njFed"><b>Is this a federal job?</b>
-          <div class="note">Federal jobs get the payment &amp; performance bond added automatically with the tiered formula. No bond at $150,000 or less.</div>
-          <div class="yn"><label><input type="radio" name="nFed" value="yes"> Yes, federal</label><label><input type="radio" name="nFed" value="no"> No</label></div>
-        </div>
         <details class="svreq" id="svReq"><summary>✉ Need an SV #? Email a request</summary>
           <div class="form">
             <div class="f"><label>Send to (name)</label><input id="svTo" placeholder="e.g. Sarah"></div>
@@ -6891,12 +6869,10 @@ const Guided = NJ.Guided = {
     svRequestWire('newBox');
     $('#njCancel').onclick = ()=>this.close();
     $('#newBid').onclick = e=>{ if(e.target.id==='newBid') this.close(); };
-    document.querySelectorAll('input[name=nFed]').forEach(r=>r.onchange = ()=>$('#njFed').classList.remove('njneed'));
     $('#njNext').onclick = ev=>{ ev.stopPropagation();
-      const name = $('#nName').value.trim(), fed = document.querySelector('input[name=nFed]:checked'), err = $('#njErr');
+      const name = $('#nName').value.trim(), err = $('#njErr');
       if(!name){ err.textContent = 'Type the job name.'; $('#nName').focus(); return; }
-      if(!fed){ err.textContent = 'Answer: is this a federal job?'; $('#njFed').classList.add('njneed'); return; }
-      const j = normalizeJob({id:'job-'+Date.now(), sv:$('#nSv').value.trim(), name, priority:$('#nPri').value, estStatus:'In Progress', startDate:today(), bidStatus:'Estimating', federal: fed.value==='yes',
+      const j = normalizeJob({id:'job-'+Date.now(), sv:$('#nSv').value.trim(), name, priority:$('#nPri').value, estStatus:'In Progress', startDate:today(), bidStatus:'Estimating', federal: false,
         recapLocation:($('#nLoc').value||'').trim(), recapDesc:($('#svDesc').value||'').trim()});
       Store.jobs.unshift(j); Store.save(); filter = 'Active'; bidTab = 'bq'; render(); openJob(j.id);
       this.recapStep(j);
@@ -7406,7 +7382,7 @@ const PM = window.PM = {
     const pc = Math.min(100, s.pct), rp = c.total ? Math.min(pc, s.retain/c.total*100) : 0;
     const head = `<div class="pmcard">
       <div class="pmjh"><div><button type="button" class="btn sm pmback" id="pmBack">‹ All jobs</button>
-        <div class="id" style="margin-top:6px">${esc(jidLabel(j)||'No SV #')}${j.federal?' · <span class="pill fed">Federal</span>':''}${j.completedDate?' · Completed '+fdate(j.completedDate):''}</div>
+        <div class="id" style="margin-top:6px">${esc(jidLabel(j)||'No SV #')}${j.federal?' · <span class="pill fed">Bond</span>':''}${j.completedDate?' · Completed '+fdate(j.completedDate):''}</div>
         <h2>${esc(j.name)}</h2></div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${this.has(j)?this.dueTag(s.next):''}<button type="button" class="btn sm" id="pmOpenJob">Open job</button></div></div>
       <div class="pmsum">
@@ -7584,7 +7560,7 @@ const PM = window.PM = {
       ['Inspections','Underground, rough-in, top-out, gas test, final: requested date, inspector, pass or fail, re-inspection.','A failed or missed inspection holds up the next trade and the next billing.',''],
       ['Daily reports','Crew on site, hours, weather, work done, delays and who caused them, photos.','Delay claims and back-charges are won or lost on daily reports.','Hours can fill the job\'s Labor tab.'],
       ['Lien waivers','Per pay app: conditional for this payment, unconditional for the last one paid, final at closeout. Also waivers collected from our subs and suppliers.','GCs hold payment until the right waiver is in.','Ties to each pay app on this page.'],
-      ['Certified payroll (federal jobs)','Weekly WH-347 checklist for Davis-Bacon jobs: week ending, submitted, wage decision number, apprentices.','Federal jobs hold pay apps when certified payroll is late.','Only shows on jobs marked federal.'],
+      ['Certified payroll','Weekly WH-347 checklist for prevailing-wage jobs: week ending, submitted, wage decision number, apprentices.','Pay apps get held when certified payroll is late.','Turned on per job when the contract calls for it.'],
       ['Closeout checklist','Punch list, O&M manuals, as-builts, warranties, attic stock, owner training, final lien waiver, retainage release.','Retainage isn\'t released until closeout documents are in.','Last step before Mark job completed.'],
       ['Cost vs billed (over / under billing)','Compares % of cost spent (material, labor, travel already on the job) to % billed, so you see if a job is over-billed or under-billed each month.','This is what the office and bonding company look at on the monthly WIP report.','Uses Job financials you already track.'],
       ['Buyout tracker','Each supplier quote and sub as a purchase: budget from the bid, actual PO, savings or overrun, PO sent and signed.','Locks in material prices early and shows buyout savings.','Uses Supplier quotes and Subcontractors from the bid.'],
@@ -9467,7 +9443,7 @@ const AA_GUIDE = [
 Click a card to open the job window. Close it with Close.`},
 {id:'newbid', t:'Start a new bid', k:'create add new bid job estimate begin sv number request',
  x:`Press **+ New bid** (top of the menu). A guided window walks through 4 steps:
-1. Details: job name, location, description, and the required question "Is this a federal job?".
+1. Details: job name, location and description.
 2. Recap: drop the recap spreadsheet (.xlsx) to fill the bid builder, or press Skip for now.
 3. Review: check the imported lines, then import them into the bid builder.
 4. Quote letter: make the Word + PDF letter.
@@ -9475,12 +9451,12 @@ No SV # yet? Use **✉ Email for SV #** in the New bid window to email a request
 After it is created, a "Bid steps" strip on the job shows which step is next with a Continue button.`},
 {id:'jobwin', t:'Inside a job (job window layout)', k:'open job window drawer cards sections layout header tabs fold collapse expand hide minimize drop down',
  x:`Opening a job shows, top to bottom:
-- Header: the SV # / job # button (menu with copy and job number options), a Federal pill on federal jobs, the status drop-down, **Actions** and Close.
+- Header: the SV # / job # button (menu with copy and job number options), a Bond pill on jobs with the bond turned on, the status drop-down, **Actions** and Close.
 - Change order tabs (Main job, CO 1, CO 2...) with the Revised total, when the job has change orders.
 - Cards: Bid information, Job chat, Files, Build the bid (bid builder), and Job financials on awarded jobs (awarded jobs open on Job financials first).
 - Tracking tabs: Material (sub tabs Orders, On job, Quotes), Labor, Hotel & Per Diem, 🧰 Tools.
 Every card can fold: tap its title (or the small arrow) to fold it to one line with a short summary, tap again to open it. **Expand all** / **Collapse all** sit above the first card. Which cards are open is remembered for your sign-in on this device. Key cards (Bid steps, Files, Job financials, Job tracking, and Build the bid on bids) start open; Bid information and Job chat start folded.
-Bid information holds SV number, job number, job name, location, description, Federal job?, priority, estimate status, start date, sent date, % complete, bid total and notes. Changes save by themselves and show live to the team.`},
+Bid information holds SV number, job number, job name, location, description, P&P bond, priority, estimate status, start date, sent date, % complete, bid total and notes. Changes save by themselves and show live to the team.`},
 {id:'status', t:'Job status (Estimating, Bid Sent, Awarded, Lost, No Bid)', k:'status award awarded won lost sent no bid change status mark',
  x:`Every job has one status, set with the drop-down in the job header:
 - Estimating: working up the number.
@@ -9514,8 +9490,8 @@ The totals box shows Material, Labor & expenses, Subcontracts, Bond, and **Total
 {id:'recap', t:'Import a recap / Fill recap sheet', k:'recap xlsx excel spreadsheet import fill recap sheet install recap material list template',
  x:`**📥 Import a recap (.xlsx)** (in the bid builder or Actions) reads a company RECAP workbook: labor, material, subs, rentals, expenses and markups. A review window lists every line and, for a later revision, what changed; press **Import into bid builder**. A copy of the recap is saved to the job's Files.
 **📄 Fill recap sheet** does the opposite: it writes the bid builder into the blank company RECAP form (uploaded once under Rates & settings > Recap form), checks that the recap total matches the app, and saves the filled workbook to Files.`},
-{id:'federal', t:'Federal jobs and the bond', k:'federal bond payment performance miller act government 150000',
- x:`Set "Federal job?" to Yes in Bid information (every new bid asks). Federal jobs over $150,000 get a payment & performance bond added to the price: 2.5% on the first $100,000, 1.5% from $100,000 to $500,000, and 1.0% above $500,000, figured from that bid's own total. Federal jobs of $150,000 or less, and non-federal jobs, get no bond. The bond also counts as a cost in Job financials.`},
+{id:'federal', t:'Payment & performance bond', k:'bond payment performance p&p 150000 tiered',
+ x:`The app never asks about the bond. When a job needs one, set "P&P bond" to Add bond in Bid information. It adds a payment & performance bond to the price over $150,000: 2.5% on the first $100,000, 1.5% from $100,000 to $500,000, and 1.0% above $500,000, figured from that bid's own total. Jobs of $150,000 or less, and jobs with the bond off, get no bond. The bond also counts as a cost in Job financials.`},
 {id:'letter', t:'Quote letter', k:'quote letter proposal word pdf docx clarifications scope letter table make letter',
  x:`Press **✉️ Quote letter** (bid builder) or Actions > Quote letter. Fill the form: addressee, project, scope of work lines, price, and clarifications. Clarifications come from a drop-down with check boxes; **Manage list** edits the shared list for everyone. A letter can include a table. Press **Preview** to see the pages, then **Make Word + PDF**: both files download and are saved to the job's Files. The company's blank letter is uploaded once under Rates & settings > Quote letter form. Saved letters open as pages with Download PDF and Download Word.`},
 {id:'files', t:'Files card (job files)', k:'files documents pdf upload attach open download rename print zip letters recaps quotes forms where saved',
@@ -9531,7 +9507,7 @@ Tick the check boxes (or select all) to delete several lines at once; an Undo to
 **Hotel & Per Diem**: date, employee, hotel nights, per diem days. Cost uses the hotel rate and per diem in Rates & settings.
 Both totals feed Job financials.`},
 {id:'financials', t:'Job financials', k:'financials profit remaining cost budget revised total spent margin money',
- x:`Awarded jobs show **Job financials**: bid total + change orders = revised total, minus material, labor, hotel & per diem and (federal jobs) bond = remaining. Costs logged on linked change orders count against the main job too.`},
+ x:`Awarded jobs show **Job financials**: bid total + change orders = revised total, minus material, labor, hotel & per diem and (if turned on) bond = remaining. Costs logged on linked change orders count against the main job too.`},
 {id:'co', t:'Change orders', k:'change order co cor add change order new change order price extra work linked',
  x:`A change order is priced as its own linked bid. Press **+ New change order** (top menu) or open an awarded job and choose Actions > New change order. It gets its own bid builder, recap and quote letter, and shows as a CO tab (CO 1, CO 2...) on the main job with the Revised total. Mark it Awarded when approved. To link an existing bid to a job as a change order use Actions > Add as change order to another job; Make this its own job again undoes that. Old change orders typed in before v0.38 are under the Earlier COs tab.`},
 {id:'tools', t:'Tools tab and warehouse forms', k:'tools tool request gang box cmod warehouse truck trip shop stock forms equipment',
@@ -9552,7 +9528,7 @@ Project manager accounts can edit this page; view-only accounts can look.`},
 {id:'intake', t:'PDF intake (supplier PDFs from email)', k:'pdf intake email outlook supplier quotes order acknowledgement folder documents action projects auto file',
  x:`**📥 PDF intake** works on a Windows PC in Chrome or Edge (not phones). Press Connect Action Projects folder once and pick the folder in Documents. A small Outlook script (Get Email PDFs) saves supplier PDFs from email into the intake folder; the app reads each PDF, matches it to a job by SV # or job #, files it into the job's folder and adds material lines. Use ↻ Check folder now to look again and ⇪ Add PDFs from job folder for files already in a job folder. Filed items show under Recently filed.`},
 {id:'settings', t:'Rates & settings', k:'settings rates labor rates overtime insurance hotel per diem contacts templates people appearance export import backup',
- x:`**Rates & settings** holds: Contacts (used by the SV request, tools and warehouse forms), Rates (OT multiplier, insurance & taxes %, hotel rate per night, per diem per day), the federal bond formula, standard labor rates by classification, saved locals (rate sets for other states), and the blank company forms (Recap form, Quote letter form, RFI form). The owner also manages People who can sign in there. Export backup saves everything to a file; Import backup loads one.`},
+ x:`**Rates & settings** holds: Contacts (used by the SV request, tools and warehouse forms), Rates (OT multiplier, insurance & taxes %, hotel rate per night, per diem per day), the payment & performance bond formula, standard labor rates by classification, saved locals (rate sets for other states), and the blank company forms (Recap form, Quote letter form, RFI form). The owner also manages People who can sign in there. Export backup saves everything to a file; Import backup loads one.`},
 {id:'access', t:'Sign-in titles and view-only access', k:'access permission role title view only boss edit cannot change manager estimator department invite people password sign in',
  x:`Each person who signs in has a title:
 - Plumbing manager and Plumbing estimator: can edit everything.
@@ -9798,7 +9774,7 @@ const AA = window.AA = {
     if(!this.msgs.length){
       const j = this.job();
       const sug = j ? ['Summarize the files on this job', 'What material quotes are on this job, and their totals?', 'How do I make a quote letter?', 'How do I add a change order?']
-                    : ['How do I start a new bid?', 'How do I turn an SV # into a job number?', 'How does the federal bond work?', 'What can a view-only login do?'];
+                    : ['How do I start a new bid?', 'How do I turn an SV # into a job number?', 'How does the bond work?', 'What can a view-only login do?'];
       B.innerHTML = `<div class="aaempty"><p>Ask in plain words. ${j ? `Questions about files read <b>${this.h(this.jobLabel(j))}</b>.` : 'Pick a job above to ask about its files.'}</p>
         <div class="aasug">${sug.map(s=>`<button type="button" class="aachip">${this.h(s)}</button>`).join('')}</div></div>`;
       B.querySelectorAll('.aachip').forEach(b=>b.onclick=()=>{ this.el.querySelector('#aaQ').value = b.textContent; this.submit(); });
@@ -10039,7 +10015,7 @@ const AA = window.AA = {
     const m = n => typeof money==='function' ? money(n) : '$' + Math.round(+n||0).toLocaleString();
     const t = typeof totals==='function' ? totals(j) : null, P = j.parentId ? Store.get(j.parentId) : null, kids = Store.jobs.filter(x=>x.parentId===j.id);
     const L = [`Job: ${j.name || 'Untitled'}`, `SV #: ${j.sv || 'none yet'}${j.jobNo ? ` · Job #: ${j.jobNo}` : ''}`,
-      `Status: ${j.bidStatus}${j.completedDate ? ' (completed ' + j.completedDate + ')' : ''} · Federal: ${j.federal ? 'yes' : 'no'} · Priority: ${j.priority} · Estimate status: ${j.estStatus}`,
+      `Status: ${j.bidStatus}${j.completedDate ? ' (completed ' + j.completedDate + ')' : ''} · P&P bond: ${j.federal ? 'on' : 'off'} · Priority: ${j.priority} · Estimate status: ${j.estStatus}`,
       `Bid total: ${m(j.bidTotal)}`];
     if(P) L.push(`This is a change order on: ${P.name} (${jid(P)})`);
     if(j.recapLocation) L.push(`Location: ${j.recapLocation}`);
@@ -11842,7 +11818,6 @@ WK.picker = function(){
         <label class="w">Job name<input class="wkin" id="wkNName" placeholder="e.g. KROGER STORE 412 RESTROOMS"></label>
         <label class="w">Address<input class="wkin" id="wkNAddr" placeholder="Street, city"></label>
         <label>SV number (optional)<input class="wkin" id="wkNSv" placeholder="SV26-____"></label>
-        <fieldset class="wkfed"><legend>Is this a federal job?</legend><label><input type="radio" name="wkNFed" value="yes"> Yes, federal</label><label><input type="radio" name="wkNFed" value="no"> No</label></fieldset>
       </div>
       <div class="wkrow"><span class="note" style="flex:1;min-width:200px">Adds it to the job list as a bid (Estimating), then opens its walkthrough.</span><button type="button" class="btn primary" id="wkNGo">Start walkthrough</button></div>
     </details>` : ''}
@@ -11862,11 +11837,10 @@ WK.picker = function(){
   $1('#walkBox').querySelectorAll('[data-wkclose]').forEach(b=>b.onclick = ()=>WK.close());
   const nw = $1('#wkNew'); if(nw) nw.ontoggle = ()=>{ WK.newOpen = nw.open; if(nw.open) setTimeout(()=>$1('#wkNName').focus(), 30); };
   const go = $1('#wkNGo'); if(go) go.onclick = ()=>{
-    const name = $1('#wkNName').value.trim(), fed = document.querySelector('input[name=wkNFed]:checked');
+    const name = $1('#wkNName').value.trim();
     if(!name){ toast('Enter the job name'); return $1('#wkNName').focus(); }
-    if(!fed){ toast('Answer: is this a federal job?'); return; }
     const j = normalizeJob({id:'job-'+Date.now(), sv:$1('#wkNSv').value.trim(), name: name.toUpperCase(), priority:'Normal', estStatus:'Not Started', startDate:today(), bidStatus:'Estimating',
-      federal: fed.value==='yes', recapLocation: $1('#wkNAddr').value.trim()});
+      federal: false, recapLocation: $1('#wkNAddr').value.trim()});
     Store.jobs.unshift(j); Store.save(); if(typeof render==='function') render();
     WK.newOpen = false; WK.q = ''; WK.open(j.id); toast('Added ' + j.name + ' to the job list');
   };
