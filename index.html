@@ -1408,7 +1408,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.87</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.88</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -9215,7 +9215,7 @@ html.dark .njk-foreman{--k:#fdba74}
 html.dark .rfst-up{--k:#8fb4ff}
 @media (max-width:640px){ .frg3{grid-template-columns:minmax(0,1fr)} }
 </style>
-<script id="frJs">/* v0.82 Foreman's weekly report.
+<script id="frJs">/* v0.82 Foreman's weekly report. v0.88: PDF restyled to the look of the company's Foreman's Daily Job Report sheet (same weekly fields).
    j.foremanReports = [{id, week, date, foreman, done, next, holds, outages, made:{at,name}|null, src:'app'|'upload', files:[docFile id]}]
    - The PDF is drawn with pdf-lib (standard Helvetica) and keeps real form fields, so it can still be filled in Acrobat / Edge / Chrome.
    - "Blank PDF to send": job name + job # filled, everything else empty, downloaded (not saved to Files).
@@ -9223,13 +9223,15 @@ html.dark .rfst-up{--k:#8fb4ff}
    - Section titles and the outage note are the person's words, kept verbatim. Field names must stay the same, or old PDFs can't be read back. */
 const FR = window.FR = {
   SEC: [
-    {k:'done', field:'Completed this week', t:'What was complete this week:', h:130},
-    {k:'next', field:'Going next', t:'Where are we going next:', h:130},
-    {k:'holds', field:'Hold-ups and delays', t:'Any hold-ups/ Delays encountered:', h:105},
-    {k:'outages', field:'Scheduled downtimes and outages', t:'Scheduled downtimes/ outages.', note:'(Remember all outages must be submitted a min. of 10 working days in advance) earlier if possible.', h:105}
+    {k:'done', field:'Completed this week', t:'What was complete this week:', h:134},
+    {k:'next', field:'Going next', t:'Where are we going next:', h:134},
+    {k:'holds', field:'Hold-ups and delays', t:'Any hold-ups/ Delays encountered:', h:116},
+    {k:'outages', field:'Scheduled downtimes and outages', t:'Scheduled downtimes/ outages.', note:'(Remember all outages must be submitted a min. of 10 working days in advance) earlier if possible.', h:116}
   ],
   HEAD: {name:'Job name', id:'Job # / SV #', foreman:'Foreman', week:'Week ending', date:'Date'},
-  P: {w:612, h:792, m:40},
+  P: {w:612, h:792, m:30},
+  /* company logo, from the Foreman's Daily Job Report sheet (BLACK ACTION LOGO NO ADDRESS.png) */
+  LOGO: 'data:image/png;base64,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',
   lib: null,
   async load(){
     if(!window.PDFLib) await LetterPdf.loadScript('sdk/pdf-lib.min.js').catch(()=>LetterPdf.loadScript('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'));
@@ -9271,46 +9273,63 @@ const FR = window.FR = {
     for(let s = 10; s >= 6; s -= 0.5){ const n = this.wrap(font, text, s, w - 6).length; if(n * lh(s) + 4 <= h) return {size:s, ok:true, lines:n}; }
     const n = this.wrap(font, text, 6, w - 6).length; return {size:6, ok:false, over: Math.ceil((n*lh(6) + 4 - h) / lh(6))};
   },
-  fitOf(r, k){ const L = this.lib; if(!L) return null; const s = this.SEC.find(x=>x.k===k); return this.fit(L.reg, this.clean(L.reg, r[k]), this.P.w - 2*this.P.m, s.h); },
-  /* the PDF: one Letter page with live form fields */
+  fitOf(r, k){ const L = this.lib; if(!L) return null; const s = this.SEC.find(x=>x.k===k); return this.fit(L.reg, this.clean(L.reg, r[k]), this.P.w - 2*this.P.m - 4, s.h - 4); },
+  /* the PDF: one Letter page with live form fields, in the look of the company's Foreman's Daily Job Report sheet (v0.88):
+     logo top left, title top right, underlined header fields, bold section titles over black boxes, ruled lines in empty boxes */
   async make(j, r, blank){
     await this.load();
-    const {PDFDocument, StandardFonts, rgb} = window.PDFLib, hex = h => rgb(parseInt(h.slice(1,3),16)/255, parseInt(h.slice(3,5),16)/255, parseInt(h.slice(5,7),16)/255);
+    const {PDFDocument, StandardFonts, rgb} = window.PDFLib;
     const pdf = await PDFDocument.create(), page = pdf.addPage([this.P.w, this.P.h]);
     const reg = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold), ital = await pdf.embedFont(StandardFonts.HelveticaOblique);
-    const ink = hex('#1c2430'), mute = hex('#5b6573'), line = hex('#c9ced6'), fill = hex('#f6f7f9'), acc = hex('#1f3a5f'), warn = hex('#9a3412');
+    const ink = rgb(0,0,0), rule = rgb(.72,.72,.72), none = undefined;
     pdf.setTitle("Foreman's Weekly Report" + (j && j.name ? ' - ' + this.clean(reg, j.name) : '')); pdf.setAuthor('Action Electrical & Mechanical'); pdf.setCreator('Action Project PRO');
-    const M = this.P.m, gw = this.P.w - 2*M, form = pdf.getForm();
+    const M = this.P.m, W = this.P.w, gw = W - 2*M, form = pdf.getForm();
     const field = (name, x, y, w, h, val, multi) => {
       const tf = form.createTextField(name); if(multi) tf.enableMultiline();
       const v = this.clean(reg, val||'');
-      tf.addToPage(page, {x, y, width:w, height:h, borderColor:line, backgroundColor:fill, borderWidth:0.75, textColor:ink, font:reg});
+      tf.addToPage(page, {x, y, width:w, height:h, borderWidth:0, borderColor:none, backgroundColor:none, textColor:ink, font:reg});
       if(v) tf.setText(v);
       tf.setFontSize(multi ? (v ? this.fit(reg, v, w, h).size : 10) : 10);
+      return v;
     };
-    const lab = (t, x, y) => page.drawText(t.toUpperCase(), {x, y, size:7.5, font:bold, color:mute});
-    let y = this.P.h - M;
-    page.drawRectangle({x:M, y:y-4, width:4, height:30, color:acc});
-    page.drawText("FOREMAN'S WEEKLY REPORT", {x:M+14, y:y+8, size:19, font:bold, color:ink});
-    page.drawText('Action Electrical & Mechanical', {x:M+14, y:y-4, size:9, font:reg, color:mute});
-    y -= 30; page.drawLine({start:{x:M, y}, end:{x:M+gw, y}, thickness:0.75, color:line});
-    y -= 16;
-    const H = this.HEAD, idv = j ? String(jid(j)||'').toUpperCase() : '';
-    lab(H.name, M, y); field(H.name, M, y-24, gw*.62 - 10, 20, j ? j.name : '');
-    lab(H.id, M + gw*.62, y); field(H.id, M + gw*.62, y-24, gw*.38, 20, idv);
-    y -= 40;
-    const w3 = (gw - 20) / 3;
-    [[H.foreman, blank ? '' : r.foreman], [H.week, blank ? '' : this.mdy(r.week)], [H.date, blank ? '' : this.mdy(r.date)]].forEach(([t, v], i)=>{
-      const x = M + i*(w3 + 10); lab(t, x, y); field(t, x, y-24, w3, 20, v); });
-    y -= 48;
+    /* logo + title */
+    let y = this.P.h - 26;
+    try{ const logo = await pdf.embedPng(this.LOGO), lh = 38, lw = lh * logo.width / logo.height; page.drawImage(logo, {x:M, y:y-lh, width:lw, height:lh}); }catch(_){}
+    const T = "FOREMAN'S WEEKLY REPORT", ts = 16;
+    page.drawText(T, {x:W - M - bold.widthOfTextAtSize(T, ts), y:y-34, size:ts, font:bold, color:ink});
+    y -= 62;
+    /* header: "Label: ______" pairs, left and right, like the daily sheet */
+    const H = this.HEAD, idv = j ? String(jid(j)||'').toUpperCase() : '', half = gw/2, gap = 24;
+    const pair = (label, name, x, w, val) => {
+      const lw = bold.widthOfTextAtSize(label, 10);
+      page.drawText(label, {x, y, size:10, font:bold, color:ink});
+      page.drawLine({start:{x:x+lw+4, y:y-2}, end:{x:x+w, y:y-2}, thickness:.75, color:ink});
+      field(name, x+lw+5, y-3, w-lw-6, 15, val);
+    };
+    pair('Foreman:', H.foreman, M, half - gap, blank ? '' : r.foreman);
+    pair('Week Ending:', H.week, M + half + gap, half - gap, blank ? '' : this.mdy(r.week));
+    y -= 24;
+    pair('Project Name:', H.name, M, half - gap, j ? j.name : '');
+    pair('Job Number:', H.id, M + half + gap, half - gap, idv);
+    y -= 24;
+    pair('Date:', H.date, M + half + gap, half - gap, blank ? '' : this.mdy(r.date));
+    y -= 26;
+    /* the four sections: bold title, note, black box; empty boxes get ruled lines to write on */
     this.SEC.forEach(s=>{
       page.drawText(s.t, {x:M, y, size:11, font:bold, color:ink});
-      let yy = y - 6;
-      if(s.note){ page.drawText(s.note, {x:M, y:y-12, size:8.5, font:ital, color:warn}); yy = y - 18; }
-      field(s.field, M, yy - s.h, gw, s.h, blank ? '' : r[s.k], true);
-      y = yy - s.h - 20;
+      let top = y - 5;
+      if(s.note){ page.drawText(s.note, {x:M, y:y-13, size:8.5, font:ital, color:ink}); top = y - 17; }
+      const v = blank ? '' : this.clean(reg, r[s.k]||'');
+      if(!v) for(let ly = top - 20; ly > top - s.h + 6; ly -= 20) page.drawLine({start:{x:M+6, y:ly}, end:{x:M+gw-6, y:ly}, thickness:.5, color:rule});
+      page.drawRectangle({x:M, y:top - s.h, width:gw, height:s.h, borderColor:ink, borderWidth:1.2});
+      field(s.field, M+2, top - s.h + 2, gw-4, s.h-4, v, true);
+      y = top - s.h - 18;
     });
-    page.drawText('Fill in, save, and upload to the job in Action Project PRO.', {x:M, y:M-14, size:7.5, font:reg, color:mute});
+    /* footer, like the daily sheet */
+    page.drawText('REV 0 - 12/10/2026', {x:M, y:22, size:7, font:reg, color:ink});
+    const fc = 'Fill in, save, and upload to the job in Action Project PRO.';
+    page.drawText(fc, {x:(W - reg.widthOfTextAtSize(fc, 7))/2, y:22, size:7, font:reg, color:ink});
+    page.drawText('PAGE 1 OF 1', {x:W - M - reg.widthOfTextAtSize('PAGE 1 OF 1', 7), y:22, size:7, font:reg, color:ink});
     form.updateFieldAppearances(reg);
     return new Blob([await pdf.save()], {type:'application/pdf'});
   },
