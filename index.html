@@ -9326,11 +9326,7 @@ const FR = window.FR = {
       field(s.field, M+2, top - s.h + 2, gw-4, s.h-4, v, true);
       y = top - s.h - 18;
     });
-    /* footer, like the daily sheet */
-    page.drawText('REV 0 - 12/10/2026', {x:M, y:22, size:7, font:reg, color:ink});
-    const fc = 'Fill in, save, and upload to the job in Action Project PRO.';
-    page.drawText(fc, {x:(W - reg.widthOfTextAtSize(fc, 7))/2, y:22, size:7, font:reg, color:ink});
-    page.drawText('PAGE 1 OF 1', {x:W - M - reg.widthOfTextAtSize('PAGE 1 OF 1', 7), y:22, size:7, font:reg, color:ink});
+    /* v0.89: no footer line (the person asked for nothing at the bottom of the page) */
     form.updateFieldAppearances(reg);
     return new Blob([await pdf.save()], {type:'application/pdf'});
   },
