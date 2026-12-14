@@ -1408,7 +1408,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.88</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.89</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -9289,7 +9289,8 @@ const FR = window.FR = {
       const v = this.clean(reg, val||'');
       tf.addToPage(page, {x, y, width:w, height:h, borderWidth:0, borderColor:none, backgroundColor:none, textColor:ink, font:reg});
       if(v) tf.setText(v);
-      tf.setFontSize(multi ? (v ? this.fit(reg, v, w, h).size : 10) : 10);
+      /* v0.89: a long one-line value (job name) prints smaller to fit its line instead of being cut off */
+      tf.setFontSize(multi ? (v ? this.fit(reg, v, w, h).size : 10) : Math.max(6, Math.min(10, Math.floor(2*10*(w-4)/Math.max(1, reg.widthOfTextAtSize(v, 10)))/2)));
       return v;
     };
     /* logo + title */
@@ -9325,11 +9326,7 @@ const FR = window.FR = {
       field(s.field, M+2, top - s.h + 2, gw-4, s.h-4, v, true);
       y = top - s.h - 18;
     });
-    /* footer, like the daily sheet */
-    page.drawText('REV 0 - 12/10/2026', {x:M, y:22, size:7, font:reg, color:ink});
-    const fc = 'Fill in, save, and upload to the job in Action Project PRO.';
-    page.drawText(fc, {x:(W - reg.widthOfTextAtSize(fc, 7))/2, y:22, size:7, font:reg, color:ink});
-    page.drawText('PAGE 1 OF 1', {x:W - M - reg.widthOfTextAtSize('PAGE 1 OF 1', 7), y:22, size:7, font:reg, color:ink});
+    /* v0.89: no footer line (the person asked for nothing at the bottom of the page) */
     form.updateFieldAppearances(reg);
     return new Blob([await pdf.save()], {type:'application/pdf'});
   },
