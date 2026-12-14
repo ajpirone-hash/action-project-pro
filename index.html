@@ -1408,7 +1408,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.89</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.90</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -5465,7 +5465,7 @@ const JobDocs = {
   },
   why(err){ return (err && err.code==='storage/unauthorized') ? "Firebase Storage rules need the Documents update (or your login can't add files)." : QuotePdfs.why(err); }
 };
-const DOC_LBL = {letter:'Quote letter', recap:'Recap', rfi:'RFI', foreman:"Foreman's report", file:'File'};
+const DOC_LBL = {letter:'Quote letter', recap:'Recap', rfi:'RFI', foreman:"Foreman's report", kickoff:'Kickoff checklist', file:'File'};
 /* a job's saved files, plus any the Claude login added that an editor's app hasn't filed yet (v0.63) */
 function docsOf(j){ const L = j.docFiles||[]; return (typeof Cloud!=='undefined' && Cloud.ready && Cloud.uploads.size) ? L.concat(Cloud.pendingFor(j)) : L; }
 function docTag(name){ const x = JobDocs.ext(name); const c = x==='docx'||x==='doc' ? 'w' : x==='xlsx'||x==='xlsm' ? 'x' : x==='pdf' ? 'p' : '';
@@ -6831,6 +6831,7 @@ function openActions(j, btn){
     if(window.Walk) h += it('walk','✓','Site walkthrough', esc(Walk.sum(j)));
     h += it('letter','✉','Quote letter','Word + PDF, saved to Files');
     h += it('rfi','?','RFI (request for information)', (j.rfis||[]).length ? (j.rfis.length+' on this job · new one or the log') : 'Company RFI form, Word + PDF, saved to Files');
+    if(window.KO) h += it('kickoff','☑','Job kickoff checklist', esc(KO.sum(j)));
     if(window.FR) h += it('foreman','▦',"Foreman's report", esc(FR.sum(j)));
     h += it('recap','⬇','Import a recap (.xlsx)','Fills the bid builder, copy saved to Files');
     if(awarded) h += it('forms','▤','Warehouse forms','Truck Trip, Tool Request, Shop Stock from a tool list');
@@ -6867,6 +6868,7 @@ function openActions(j, btn){
     if(a==='letter') return openLetter(j);
     if(a==='rfi') return openRfi(j);
     if(a==='foreman') return openForemanReport(j);
+    if(a==='kickoff') return openKickoff(j);
     if(a==='recap') return importRecap(j);
     if(a==='forms'){ openTab = 'tools'; renderDrawer(); const t = $('#drawer .tabs.jt'); if(t) t.scrollIntoView({block:'start', behavior:'smooth'}); return toast('Press Warehouse forms on the returned tool list'); }
     if(a==='complete') return completeJob(j);
@@ -9491,6 +9493,214 @@ async function openForemanReport(j, startId){
 }
 window.openForemanReport = openForemanReport;
 </script>
+<style id="koCss">/* v0.90 Job kickoff checklist: filled on screen per job (Actions > Job kickoff checklist), makes a one-page fillable PDF */
+.kochips{display:flex;flex-wrap:wrap;gap:6px 6px;align-items:center}
+.ltform label.kochk{display:inline-flex!important;align-items:center;gap:7px;margin:0!important;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--field,transparent);font-size:13.5px!important;font-weight:500!important;color:var(--ink)!important;text-transform:none!important;letter-spacing:0!important;cursor:pointer;user-select:none;transition:background .15s,border-color .15s}
+.ltform label.kochk input{margin:0;width:15px;height:15px;accent-color:var(--accent)}
+.ltform label.kochk:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.ltform label.kochk:has(input:disabled){cursor:default;opacity:.75}
+.ltform label.kochk:focus-within{outline:2px solid var(--focus,var(--accent));outline-offset:1px}
+.kochips input.kotxt{flex:1 1 160px;min-width:140px}
+.kohint{font-weight:500;font-size:12px;color:var(--muted);margin-left:8px;font-style:italic}
+.kota{min-height:84px;font-size:14px;line-height:1.5}
+.kog{grid-template-columns:repeat(2,minmax(0,1fr))}
+.kog .f.wide{grid-column:1/-1}
+@media (max-width:640px){ .kog{grid-template-columns:minmax(0,1fr)} .ltform label.kochk{padding:9px 13px} }
+</style>
+<script id="koJs">/* v0.90 Job kickoff checklist. One per job: j.kickoff = {gc, folder, goal:[], goalOther, fixed:'Y'|'N'|'', amount, days:[], daysText, start,
+     pkg:[], furnish:'', notOurs, decisions, watch, made:{at,name}|null, files:[docFile id], at, by}
+   - Labels on screen and in the PDF are the person's words, kept as written. PDF field names match forms/Job Kickoff Checklist.pdf (REV 0).
+   - The PDF is drawn with pdf-lib, look of the Foreman's report (logo, title top right, underlined header lines, black boxes with ruled lines),
+     and keeps real form fields so it can still be filled in Acrobat / Edge / Chrome. Uses FR's helpers (logo, clean, fit). */
+const KO = window.KO = {
+  GOAL: ['budget','fill GC form','material list','quote letter','RFI','other'],
+  DAYS: ['as GC states','5x8 straight'],
+  PKG: ['drawings','scope','qty table','specs','GC form','photos'],
+  FURN: ['Furnish and install','Install only'],
+  BOX: [
+    {k:'notOurs', t:'Not ours:', note:'(insulation, heat trace, demo, electrical, etc.)', h:86},
+    {k:'decisions', t:'Known decisions already made:', h:154},
+    {k:'watch', t:'Anything to watch out for:', h:137}
+  ],
+  FIELD: {notOurs:'Not ours', decisions:'Known decisions already made', watch:'Anything to watch out for'},
+  gcOf(j){ const L = j.letter || {}, a = Array.isArray(L.address) ? L.address : String(L.address||'').split('\n'); return String(a.find(x=>String(x||'').trim())||'').trim(); },
+  folderOf(j){ try{ const home = (typeof parentOf==='function' && parentOf(j)) || j; const n = FileLayer.folderName(home); return n ? 'Documents\\' + n : ''; }catch(_){ return ''; } },
+  amt(v){ const n = +String(v||'').replace(/[^0-9.\-]/g,''); return n ? n.toLocaleString('en-US',{minimumFractionDigits:0, maximumFractionDigits:2}) : String(v||'').trim(); },
+  fresh(j){
+    return {gc:this.gcOf(j), folder:this.folderOf(j), goal:[], goalOther:'', fixed:'', amount: +j.bidTotal ? this.amt(j.bidTotal) : '',
+      days:[], daysText:'', start:j.startDate||'', pkg:[], furnish:'', notOurs:'', decisions:'', watch:'', made:null, files:[], at:new Date().toISOString(), by:(typeof Cloud!=='undefined' && Cloud.email)||''};
+  },
+  fitOf(k, v){ const L = FR.lib; if(!L) return null; const b = this.BOX.find(x=>x.k===k); return FR.fit(L.reg, FR.clean(L.reg, v), FR.P.w - 2*FR.P.m - 6, b.h - 6); },
+  async make(j, r, blank){
+    await FR.load();
+    const {PDFDocument, StandardFonts, rgb} = window.PDFLib;
+    const pdf = await PDFDocument.create(), page = pdf.addPage([612, 792]);
+    const reg = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold), ital = await pdf.embedFont(StandardFonts.HelveticaOblique);
+    const ink = rgb(0,0,0), rule = rgb(.72,.72,.72), white = rgb(1,1,1), none = undefined, L = 30, R = 582, form = pdf.getForm();
+    const cl = s => FR.clean(reg, s||'');
+    pdf.setTitle('Job Kickoff Checklist' + (j && j.name ? ' - ' + cl(j.name) : '')); pdf.setAuthor('Action Electrical & Mechanical'); pdf.setCreator('Action Project PRO');
+    r = blank ? {} : (r||{});
+    const tf = (name, x, y, w, h, val, multi) => {
+      const f = form.createTextField(name); if(multi) f.enableMultiline();
+      const v = cl(val);
+      f.addToPage(page, {x, y, width:w, height:h, borderWidth:0, borderColor:none, backgroundColor:none, textColor:ink, font:reg});
+      if(v) f.setText(v);
+      f.setFontSize(multi ? (v ? FR.fit(reg, v, w, h).size : 10) : Math.max(6, Math.min(10, Math.floor(2*10*(w-4)/Math.max(1, reg.widthOfTextAtSize(v, 10)))/2)));
+    };
+    const line = (label, x, y, x2, name, val) => {
+      page.drawText(label, {x, y:y+2, size:10, font:bold, color:ink});
+      const x1 = x + bold.widthOfTextAtSize(label, 10) + 6;
+      page.drawLine({start:{x:x1, y}, end:{x:x2, y}, thickness:.75, color:ink});
+      tf(name, x1+1, y+1, x2-x1-2, 13, val);
+    };
+    const head = (label, y, note) => {
+      page.drawText(label, {x:L, y, size:11, font:bold, color:ink});
+      if(note) page.drawText(note, {x:L + bold.widthOfTextAtSize(label, 11) + 6, y, size:7.5, font:ital, color:ink});
+    };
+    const checks = (items, x, y, prefix, gap, on) => {
+      items.forEach(it=>{
+        const cb = form.createCheckBox(prefix + ' - ' + it);
+        cb.addToPage(page, {x, y:y-2, width:10, height:10, borderWidth:1, borderColor:ink, backgroundColor:white, textColor:ink});
+        if(on && on(it)) cb.check();
+        page.drawText(it, {x:x+14, y, size:10, font:reg, color:ink});
+        x += 14 + reg.widthOfTextAtSize(it, 10) + gap;
+      });
+      return x;
+    };
+    const box = (top, h, name, val) => {
+      const v = cl(val);
+      if(!v){ page.drawRectangle({x:L, y:top-h, width:R-L, height:h, borderColor:ink, borderWidth:1});
+        for(let yy = top - 17; yy > top - h + 4; yy -= 17) page.drawLine({start:{x:L+6, y:yy}, end:{x:R-6, y:yy}, thickness:.5, color:rule}); }
+      else page.drawRectangle({x:L, y:top-h, width:R-L, height:h, borderColor:ink, borderWidth:1});
+      tf(name, L+3, top-h+3, R-L-6, h-6, v, true);
+    };
+    /* logo + title */
+    try{ const logo = await pdf.embedPng(FR.LOGO); page.drawImage(logo, {x:L, y:728, width:38*logo.width/logo.height, height:38}); }catch(_){}
+    const T = 'JOB KICKOFF CHECKLIST'; page.drawText(T, {x:R - bold.widthOfTextAtSize(T, 16), y:732, size:16, font:bold, color:ink});
+    /* header */
+    line('Job name:', L, 702, 400, 'Job name', j ? j.name : '');
+    line('SV #:', 412, 702, R, 'SV #', j ? String(j.sv||'').toUpperCase() : '');
+    line('GC or owner:', L, 678, 400, 'GC or owner', r.gc);
+    line('Job #:', 412, 678, R, 'Job #', j ? jnum(j) : '');
+    line('Folder path:', L, 654, R, 'Folder path', r.folder);
+    const has = a => it => (a||[]).includes(it);
+    let y = 626, x;
+    head('Goal:', y);
+    x = checks(this.GOAL, L+46, y, 'Goal', 12, has(r.goal));
+    page.drawLine({start:{x:x-8, y:y-2}, end:{x:R, y:y-2}, thickness:.75, color:ink});
+    tf('Goal - other text', x-7, y-1, R-x+6, 13, r.goalOther);
+    y = 600; head('Price fixed?', y);
+    x = checks(['Y','N'], L+90, y, 'Price fixed', 14, it=>r.fixed===it);
+    line('Amount: $', x+10, y-2, 330, 'Price amount', r.amount);
+    line('Start date:', 346, y-2, R, 'Start date', FR.mdy(r.start));
+    y = 574; head('Work days / hours:', y);
+    x = checks(this.DAYS, L+128, y, 'Work days', 12, has(r.days));
+    page.drawLine({start:{x:x-4, y:y-2}, end:{x:R, y:y-2}, thickness:.75, color:ink});
+    tf('Work days / hours', x-3, y-1, R-x+2, 13, r.daysText);
+    y = 548; head('In the package:', y);
+    checks(this.PKG, L+110, y, 'In the package', 14, has(r.pkg));
+    y = 522; head('Furnish or install only:', y);
+    checks(this.FURN, L+146, y, 'Furnish or install', 18, it=>r.furnish===it);
+    let top = 494;
+    this.BOX.forEach(b=>{ head(b.t, top, b.note); box(top-6, b.h, this.FIELD[b.k], r[b.k]); top = top - 6 - b.h - 22; });
+    page.drawText('REV 0 - 12/14/2026', {x:L, y:30, size:6.5, font:reg, color:ink});
+    const P1 = 'PAGE 1 OF 1'; page.drawText(P1, {x:R - reg.widthOfTextAtSize(P1, 6.5), y:30, size:6.5, font:reg, color:ink});
+    form.updateFieldAppearances(reg);
+    return new Blob([await pdf.save()], {type:'application/pdf'});
+  },
+  fileName(j, blank){ return [String(jid(j)||'').toUpperCase(), 'Job Kickoff Checklist', blank ? 'blank' : ''].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g,'-') + '.pdf'; },
+  files(j){ const ids = new Set((j.kickoff && j.kickoff.files)||[]); return docsOf(j).filter(e=>ids.has(e.id)); },
+  sum(j){ const r = j.kickoff; if(!r) return 'Fill in on screen, makes the PDF'; return r.made ? 'Made ' + fdate(String(r.made.at).slice(0,10)) : 'Started, PDF not made yet'; }
+};
+
+async function openKickoff(j){
+  const ed = !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canEdit());
+  const canSave = () => JobDocs.avail() && typeof Cloud!=='undefined' && Cloud.canEdit();
+  try{ await FR.load(); }catch(_){}
+  if(!j.kickoff && ed){ j.kickoff = KO.fresh(j); Store.save(); }
+  const r = j.kickoff || KO.fresh(j);
+  const box = () => $('#pickBox');
+  const close = () => { $('#pick').classList.remove('open'); box().style.width = 'min(520px,94%)'; box().classList.remove('rfwin'); render(); renderDrawer(); };
+  const ro = ed ? '' : 'disabled', v = k => esc(r[k]||'');
+  const chips = (items, group, multi, sel) => `<div class="kochips" role="group">${items.map((it,i)=>`<label class="kochk"><input type="${multi?'checkbox':'radio'}" name="ko-${group}" data-kog="${group}" value="${esc(it)}" ${sel(it)?'checked':''} ${ro}>${esc(it)}</label>`).join('')}`;
+  const fitTa = t => { if(!t || !t.offsetWidth) return; t.style.height = 'auto'; t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px'; };
+  const fitHint = k => { const el = $('#koFit-'+k); if(!el) return; const s = String(r[k]||'').trim(), f = s ? KO.fitOf(k, s) : null;
+    el.classList.toggle('bad', !!(f && !f.ok)); el.classList.toggle('frfit', true);
+    el.textContent = !f ? '' : f.ok ? (f.size < 10 ? `prints in smaller text (${f.size} pt) to fit` : '') : `too long for the page by about ${f.over} line${f.over>1?'s':''}`; };
+  const draw = () => {
+    const keepTop = box().scrollTop, fs = KO.files(j);
+    box().innerHTML = `<div class="rfhd"><div><div class="rfkick">Job kickoff checklist</div><h3>${esc(j.name)}</h3><div class="rfmeta">${esc([jnum(j) ? 'Job '+jnum(j) : '', String(j.sv||'').toUpperCase()].filter(Boolean).join(' · '))}</div></div><button type="button" class="btn ghost sm" id="koX" aria-label="Close">✕</button></div>
+      <div class="rfstrip"><span class="rfst rfst-${r.made?'ans':'draft'}">${r.made?'Made':'Draft'}</span><span>${r.made ? 'Made ' + esc(fdate(String(r.made.at).slice(0,10))) : 'Not made yet'}</span>${fs.some(e=>JobDocs.ext(e.name)==='pdf') ? `<button type="button" class="linkbtn" id="koSee">View PDF</button>` : ''}</div>
+      <div class="form ltform rfgrid kog">
+        <div class="f"><label for="koGc">GC or owner</label><input id="koGc" value="${v('gc')}" placeholder="Who the bid goes to" ${ro}></div>
+        <div class="f"><label for="koStart">Start date</label><input type="date" id="koStart" value="${v('start')}" ${ro}></div>
+        <div class="f wide"><label for="koFolder">Folder path</label><input id="koFolder" value="${v('folder')}" placeholder="Documents\\SV26-0000 - Job name" ${ro}></div>
+        <div class="f wide"><label class="frsec">Goal</label>${chips(KO.GOAL, 'goal', true, it=>(r.goal||[]).includes(it))}<input class="kotxt" id="koGoalOther" value="${v('goalOther')}" placeholder="Other: what?" aria-label="Other goal" ${ro}></div></div>
+        <div class="f"><label class="frsec">Price fixed?</label>${chips(['Y','N'], 'fixed', false, it=>r.fixed===it)}</div></div>
+        <div class="f"><label for="koAmt">Amount ($)</label><input id="koAmt" inputmode="decimal" value="${v('amount')}" placeholder="0" ${ro}></div>
+        <div class="f wide"><label class="frsec">Work days / hours</label>${chips(KO.DAYS, 'days', true, it=>(r.days||[]).includes(it))}<input class="kotxt" id="koDaysText" value="${v('daysText')}" placeholder="What the GC states, e.g. 4x10, nights" aria-label="Work days and hours" ${ro}></div></div>
+        <div class="f wide"><label class="frsec">In the package</label>${chips(KO.PKG, 'pkg', true, it=>(r.pkg||[]).includes(it))}</div></div>
+        <div class="f wide"><label class="frsec">Furnish or install only</label>${chips(KO.FURN, 'furnish', false, it=>r.furnish===it)}</div></div>
+        ${KO.BOX.map(b=>`<div class="f wide"><label class="frsec" for="koT-${b.k}">${esc(b.t.replace(/:$/,''))}${b.note?`<span class="kohint">${esc(b.note)}</span>`:''}<span class="frfit" id="koFit-${b.k}" aria-live="polite"></span></label><textarea id="koT-${b.k}" class="kota" rows="3" ${ro}>${v(b.k)}</textarea></div>`).join('')}
+      </div>
+      <div class="rffoot"><button class="btn" id="koClose" style="margin-right:auto">Close</button>
+        <button class="btn" id="koBlank" title="Job name, SV # and job # filled in, the rest blank">Blank PDF</button>
+        <button class="btn" id="koPrev">Preview</button>${ed ? `<button class="btn primary" id="koGo">${r.made ? 'Make PDF again' : 'Make PDF'}</button>` : ''}</div>`;
+    box().style.width = 'min(720px,96%)'; box().classList.add('rfwin'); box().scrollTop = keepTop;
+    requestAnimationFrame(()=>KO.BOX.forEach(b=>{ fitTa($('#koT-'+b.k)); fitHint(b.k); }));
+    $('#koX').onclick = close; $('#koClose').onclick = close;
+    if($('#koSee')) $('#koSee').onclick = ()=>{ const e = KO.files(j).find(x=>JobDocs.ext(x.name)==='pdf'); if(e) LetterView.openFile(j, e); };
+    const subLine = extra => [String(jid(j)||'').toUpperCase(), j.name, extra].filter(Boolean).join(' · ');
+    $('#koBlank').onclick = async ()=>{ const b = $('#koBlank'); b.disabled = true;
+      try{ const name = KO.fileName(j, true); FR.download(await KO.make(j, null, true), name); toast('Downloaded ' + name); }
+      catch(e){ toast('Could not make the blank: ' + (e.message||e)); } b.disabled = false; };
+    $('#koPrev').onclick = async ()=>{ const b = $('#koPrev'); b.disabled = true; b.textContent = 'Making…';
+      try{ const name = KO.fileName(j); LetterView.openMade({title: name.replace(/\.pdf$/,''), sub: subLine('Preview, not saved yet'), pdf: {blob: await KO.make(j, r), name}, word: null}); }
+      catch(e){ toast('Could not make the preview: ' + (e.message||e)); } b.disabled = false; b.textContent = 'Preview'; };
+    if(!ed) return;
+    const bind = (id, k) => { const el = $('#'+id); if(!el) return;
+      el.oninput = ()=>{ r[k] = el.value; if(el.tagName==='TEXTAREA'){ fitTa(el); fitHint(k); } };
+      el.onchange = ()=>{ r[k] = el.tagName==='TEXTAREA' ? el.value.replace(/\s+$/,'') : el.value.trim(); Store.save(); }; };
+    bind('koGc','gc'); bind('koStart','start'); bind('koFolder','folder'); bind('koGoalOther','goalOther'); bind('koAmt','amount'); bind('koDaysText','daysText');
+    KO.BOX.forEach(b=>bind('koT-'+b.k, b.k));
+    $('#koAmt').addEventListener('change', ()=>{ r.amount = KO.amt(r.amount); $('#koAmt').value = r.amount; Store.save(); });
+    $('#koGoalOther').addEventListener('input', ()=>{ const c = box().querySelector('[data-kog="goal"][value="other"]'); if(c && r.goalOther.trim() && !c.checked){ c.checked = true; r.goal = (r.goal||[]).concat('other'); } });
+    box().querySelectorAll('[data-kog]').forEach(c=>c.onchange = ()=>{
+      const g = c.dataset.kog, all = Array.from(box().querySelectorAll(`[data-kog="${g}"]`));
+      if(c.type==='checkbox') r[g] = all.filter(x=>x.checked).map(x=>x.value);
+      else r[g] = c.checked ? c.value : '';
+      Store.save();
+    });
+    /* tapping a picked Y/N or furnish choice again clears it */
+    box().querySelectorAll('input[type=radio][data-kog]').forEach(c=>{ c.onclick = ()=>{ const g = c.dataset.kog; if(c.dataset.was==='1'){ c.checked = false; r[g] = ''; Store.save(); } box().querySelectorAll(`[data-kog="${g}"]`).forEach(x=>x.dataset.was = x.checked ? '1' : ''); }; c.dataset.was = c.checked ? '1' : ''; });
+    $('#koGo').onclick = async ()=>{
+      const b = $('#koGo'), label = b.textContent; b.disabled = true; b.textContent = 'Making…';
+      try{
+        const name = KO.fileName(j), blob = await KO.make(j, r);
+        r.made = {at:new Date().toISOString(), name}; Store.save();
+        let where = 'Made';
+        const home = parentOf(j) || j, sub = '01 Bid Documents';
+        if(FileLayer.connected && home.folder && home.folder.status==='created'){ try{ await FileLayer.writeFile([FileLayer.folderName(home), sub, name], blob); where += ` and saved to ${FileLayer.folderName(home)}\\${sub}`; }catch(_){} }
+        if(canSave()){
+          try{
+            const old = KO.files(j).filter(e=>e.from==='generated');
+            const e = await JobDocs.upload(j, new File([blob], name, {type:'application/pdf'}), 'kickoff', 'generated');
+            r.files = (r.files||[]).filter(id=>!old.some(o=>o.id===id)).concat(e.id);
+            for(const o of old){ try{ await QuotePdfs.remove(o); j.docFiles = j.docFiles.filter(x=>x!==o); }catch(_){} }
+            changed(); where += ', saved to Files';
+          }catch(err){ toast('Checklist made, but its copy was not saved to Files: ' + JobDocs.why(err)); }
+        }
+        toast(where + ': ' + name);
+        LetterView.openMade({title: name.replace(/\.pdf$/,''), sub: subLine('Made ' + fdate(FR.today())), pdf: {blob, name}, word: null});
+        draw();
+      }catch(e){ toast('Could not make the checklist: ' + (e.message||e)); b.disabled = false; b.textContent = label; }
+    };
+  };
+  draw();
+  $('#pick').classList.add('open');
+}
+window.openKickoff = openKickoff;
+</script>
 <script>
 /* The app guide the assistant answers how-to questions from. Keep it in step with the app:
    when a feature changes, change its section here. One section = one topic; keys = extra words people use. */
@@ -9576,6 +9786,8 @@ Both totals feed Job financials.`},
  x:`Actions > RFI (or **＋ New RFI** in Files) fills the company Request for Information / Clarification form for the job with the next RFI number. Write the question (it can run to 2 pages) and the answer when it comes back. It makes Word + PDF and saves both to Files; the RFIs chip and the RFI log list them. The blank RFI form is uploaded once in Rates & settings > RFI form.`},
 {id:'foreman', t:"Foreman's weekly report", k:'foreman report weekly field report complete next hold ups delays downtime outage shutdown',
  x:`Actions > **Foreman's report** keeps a weekly report per job: Foreman, Week ending, Date and four sections (What was complete this week, Where are we going next, Any hold-ups/ Delays encountered, Scheduled downtimes/ outages; outages must be submitted a min. of 10 working days in advance). **Make PDF** makes a one-page fillable PDF and saves it to Files (Foreman reports chip). **Blank PDF to send** downloads the form with the job name and number filled in for the foreman to fill out. **Upload a filled report** saves the foreman's PDF to Files and reads what they typed into the log.`},
+{id:'kickoff', t:'Job kickoff checklist', k:'kickoff kick off checklist start job intake goal price fixed work days package not ours furnish install decisions watch out',
+ x:`Actions > **Job kickoff checklist** fills the kickoff checklist for the job on screen: GC or owner, Folder path, Goal (budget / fill GC form / material list / quote letter / RFI / other), Price fixed? (Y/N and amount), Work days / hours (as GC states or 5x8 straight), Start date, In the package (drawings / scope / qty table / specs / GC form / photos), Furnish or install only, and boxes for Not ours, Known decisions already made and Anything to watch out for. Job name, SV # and job # come from the job. GC, folder, amount and start date start filled from the job. **Make PDF** makes the one-page fillable PDF and saves it to Files (and to 01 Bid Documents when the PC folder is connected). **Blank PDF** downloads an empty one. One checklist per job; open it again to change it and press Make PDF again.`},
 {id:'chat', t:'Job chat', k:'chat message team talk comment note badge',
  x:`Every job has a **Job chat** card for team messages about that job. A badge on the job card shows new messages since you last opened it. Messages are shared live with everyone who can sign in. View-only accounts can read the chat.`},
 {id:'pm', t:'Project Manager page (billing, pay apps)', k:'project manager pm billing pay app application for payment g702 g703 schedule of values sov retainage invoice billing plan',
