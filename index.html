@@ -1408,7 +1408,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.91</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.92</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -5963,7 +5963,7 @@ const ROLES = {
   estimator: {label:'Plumbing estimator',       short:'Estimator',       edit:'all',  what:'Can edit everything'},
   pm:        {label:'Plumbing project manager', short:'Project manager', edit:'pm',   what:'Edits the Project Manager page, views jobs'},
   dept:      {label:'Plumbing department',      short:'View only',       edit:'none', what:'Views everything, changes nothing'},
-  reader:    {label:'Read only (Claude)',       short:'Read only',       edit:'none', what:'Opens jobs and files, and can add new files to a job. Can\'t change or delete anything'}
+  reader:    {label:'Read only (Claude)',       short:'Read only',       edit:'none', what:'Opens jobs and files, can add new files to a job, and can edit the Estimating page. Can\'t change or delete jobs'}
 };
 const roleKey = r => ROLES[r] ? r : r==='editor' ? 'manager' : 'dept';
 
@@ -12081,7 +12081,7 @@ header .btn#btnEst.on{background:rgba(255,255,255,.1);color:#fff}
 </style>
 <script>
 /* ==========================================================================
-   v0.91 ESTIMATING (estimators and the owner only; the Claude login can read)
+   v0.91 ESTIMATING (estimators, the owner and the Claude login)
    Data lives in its own Firestore area, est/<ws>/..., which the security rules
    close to everyone else. Nothing here goes into the job docs, the backup file,
    settings or the Action Assistant.
@@ -12097,7 +12097,9 @@ const E = {
   asm: new Map(), prices: new Map(), started:false, loaded:{a:false,p:false},
   tab:'asm', q:'', cat:'', sel:null, open:null, showHidden:false,
   allowed(){ return typeof Cloud!=='undefined' && Cloud.on && Cloud.ready && ['owner','estimator','reader'].includes(Cloud.role); },
-  canEdit(){ return typeof Cloud!=='undefined' && Cloud.on && Cloud.ready && ['owner','estimator'].includes(Cloud.role); },
+  // v0.92: the Claude login (reader) can also change assemblies and the price book (not jobs)
+  canEdit(){ return typeof Cloud!=='undefined' && Cloud.on && Cloud.ready && ['owner','estimator','reader'].includes(Cloud.role); },
+  canBid(){ return typeof Cloud!=='undefined' && Cloud.on && Cloud.ready && ['owner','estimator'].includes(Cloud.role); },
   col(c){ return Cloud.db.collection('est').doc(CLOUD_CONFIG.workspace || 'main').collection(c); },
   rid(){ return 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); },
   stamp(){ return {by: Cloud.email, at: firebase.firestore.FieldValue.serverTimestamp()}; }
@@ -12255,7 +12257,7 @@ E.render = function(){
   const ro = !E.canEdit();
   el.innerHTML = `<div class="pm est">
     <div class="pmhead"><div><h1>Estimating</h1><p>Assemblies and the price book${ro?' · read only':''}</p>
-      <span class="lock">🔒 Only the owner and Plumbing estimators can see this page</span></div>
+      <span class="lock">🔒 Only the owner, Plumbing estimators and the Claude login can see this page</span></div>
       <div class="seg2" role="tablist"><button class="${E.tab==='asm'?'on':''}" data-etab="asm">Assemblies<span class="n">${E.asm.size}</span></button><button class="${E.tab==='book'?'on':''}" data-etab="book">Price book<span class="n">${vis.length}</span></button></div></div>
     <div class="pmstats">
       <div class="pmstat"><span>Assemblies</span><b class="num">${E.asm.size}</b><small>${[...E.asm.values()].filter(a=>a.starter && !a.edited).length} still at starting averages</small></div>
@@ -12453,7 +12455,7 @@ E.addPrice = function(){
 
 /* ---------- bid builder: Add assembly × qty ---------- */
 E.addToBid = function(j){
-  if(!E.canEdit() || !j) return;
+  if(!E.canBid() || !j) return;
   const A = [...E.asm.entries()].map(([id,a])=>Object.assign({id}, a)).sort((x,y)=>CATS.indexOf(x.cat)-CATS.indexOf(y.cat) || x.name.localeCompare(y.name));
   let pick = null;
   const draw = q => { q = (q||'').toLowerCase();
@@ -12480,7 +12482,7 @@ E.addToBid = function(j){
   };
 };
 E.decorateDrawer = function(){
-  if(!E.canEdit() || typeof openId==='undefined' || !openId) return;
+  if(!E.canBid() || typeof openId==='undefined' || !openId) return;
   const row = document.querySelector('#drawer .bbtns'); if(!row || row.querySelector('#estAddBtn')) return;
   const b = document.createElement('button'); b.className = 'btn'; b.id = 'estAddBtn'; b.type = 'button'; b.textContent = '🧩 Add assembly';
   b.title = 'Add an assembly from the Estimating page (labor hours + material)';
