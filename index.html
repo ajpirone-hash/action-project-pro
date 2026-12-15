@@ -533,7 +533,7 @@ html.dark .njk-rfi{--k:#5eead4}
   .rffoot .btn{flex:1 1 auto;justify-content:center}
   .rffoot #rfClose{margin-right:0!important}
 }
-.viewonly .rfdel{display:none!important}
+.viewonly:not(.pmrole) .rfdel{display:none!important}
 .rfpv{margin-top:12px}
 .rfpvh{font:600 11px/1 "Geist Mono",ui-monospace,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
 .rfpv .rflist{max-height:320px;overflow:auto}
@@ -1408,7 +1408,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.94</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.95</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -5981,7 +5981,7 @@ const CLOUD_CONFIG = {"firebase": {"apiKey": "AIzaSyCGvTCBJVSUc-V6655Ukbqjomnv6d
 const ROLES = {
   manager:   {label:'Plumbing manager',         short:'Manager',         edit:'all',  what:'Can edit everything'},
   estimator: {label:'Plumbing estimator',       short:'Estimator',       edit:'all',  what:'Can edit everything'},
-  pm:        {label:'Plumbing project manager', short:'Project manager', edit:'pm',   what:'Edits the Project Manager page, views jobs'},
+  pm:        {label:'Plumbing project manager', short:'Project manager', edit:'pm',   what:'Edits the Project Manager page (billing, logs, RFIs, new change orders), views jobs'},
   dept:      {label:'Plumbing department',      short:'View only',       edit:'none', what:'Views everything, changes nothing'},
   reader:    {label:'Read only (Claude)',       short:'Read only',       edit:'none', what:'Opens jobs and files, can add new files to a job, and can edit the Estimating page. Can\'t change or delete jobs'}
 };
@@ -5995,6 +5995,16 @@ const Cloud = {
   enc: id => encodeURIComponent(String(id)).replace(/\./g,'%2E'),
   canEdit(){ return this.role==='owner' || (ROLES[this.role]||{}).edit==='all'; },
   canEditPM(){ return this.canEdit() || this.role==='pm'; },
+  /* v0.95: a Plumbing project manager can also keep a job's logs: submittals, RFIs (with their files) and start a change order.
+     PM_KEYS are the only parts of a job that account can change; everything else on the job stays as it is on the server. */
+  canLog(){ return this.canEditPM(); },
+  PM_KEYS: ['submittals','rfis','docFiles'],
+  pmJob(id, json){
+    const srv = this.synced.jobs.get(id), cur = JSON.parse(json);
+    if(srv==null) return cur.parentId && Store.jobs.some(x=>x.id===cur.parentId && x.bidStatus==='Awarded') ? json : null;   // new: only a change order on an awarded job
+    const o = JSON.parse(this.strip(srv)); this.PM_KEYS.forEach(k=>{ if(cur[k]!==undefined && !(o[k]===undefined && Array.isArray(cur[k]) && !cur[k].length)) o[k] = cur[k]; });
+    return JSON.stringify(o);
+  },
   /* v0.61: the read-only login for Claude. Like Plumbing department, plus no chat posts and no "seen" marks;
      the Firestore rules refuse every write from this title, so the app just doesn't try. */
   isReader(){ return this.role==='reader'; },
@@ -6216,7 +6226,13 @@ const Cloud = {
     diff('meta', new Map([['settings', JSON.stringify(Store.settings)], ['intake', JSON.stringify(Store.intake)]]), false);
     if(!this.canEdit()){
       // Plumbing project manager: only the Project Manager page saves. Anything else stays as it was on the server.
-      if(this.canEditPM()){ ops.splice(0, ops.length, ...ops.filter(o=>o.c==='pm')); }
+      if(this.canEditPM()){
+        const keep = [];
+        ops.forEach(o=>{ if(o.c==='pm') return keep.push(o);
+          if(o.c!=='jobs' || o.json===null) return;
+          const json = this.pmJob(o.id, o.json); if(json && json!==this.cmp.get(o.id)) keep.push({c:'jobs', id:o.id, json}); });
+        ops.splice(0, ops.length, ...keep);
+      }
       else if(ops.length){ this.revert(); toast('You have view-only access, so changes are not saved.'); return; }
     }
     if(!ops.length) return;
@@ -6232,7 +6248,7 @@ const Cloud = {
         if(o.c==='jobs'){ if(o.json===null) this.cmp.delete(o.id); else this.cmp.set(o.id, o.json); }
       });
       this.pending++; this.pill();
-      b.commit().then(()=>{ this.failed=false; }).catch(e=>{ this.failed=true; toast('Could not save: '+(e.code==='permission-denied'?(this.role==='pm'?'billing changes need the updated Firebase rules. Ask the owner to publish them.':'your login is not allowed to edit.'):e.message)); })
+      b.commit().then(()=>{ this.failed=false; }).catch(e=>{ this.failed=true; toast('Could not save: '+(e.code==='permission-denied'?(this.role==='pm'?'project manager changes need the updated Firebase rules. Ask the owner to publish them.':'your login is not allowed to edit.'):e.message)); })
         .finally(()=>{ this.pending--; this.pill(); });
     }
   },
@@ -6245,7 +6261,7 @@ const Cloud = {
   /* ---------- header bits ---------- */
   pill(){
     const p = $('#syncPill'); if(!p) return;
-    const [cls, txt] = !navigator.onLine ? ['off','Offline · will sync'] : this.pending ? ['busy','Saving…'] : this.failed ? ['off','Not saved'] : ['ok', this.canEdit()?'Saved · live':this.canEditPM()?'Live · billing edits':'Live · view only'];
+    const [cls, txt] = !navigator.onLine ? ['off','Offline · will sync'] : this.pending ? ['busy','Saving…'] : this.failed ? ['off','Not saved'] : ['ok', this.canEdit()?'Saved · live':this.canEditPM()?'Live · project manager edits':'Live · view only'];
     p.className = 'syncpill '+cls; p.textContent = txt;
   },
   header(){
@@ -6342,7 +6358,7 @@ const Cloud = {
   },
   appUrl(){ return location.origin + location.pathname; },
   accessText(role){ const e = ROLES[roleKey(role)].edit;
-    return e==='all' ? 'view and edit our bids and jobs' : e==='pm' ? 'view our bids and jobs and keep the billing on the Project Manager page' : 'view our bids and jobs'; },
+    return e==='all' ? 'view and edit our bids and jobs' : e==='pm' ? 'view our bids and jobs and keep the billing and job logs on the Project Manager page' : 'view our bids and jobs'; },
   inviteFrom(){ try{ return localStorage.getItem('apInviteFrom') || 'Action E&M'; }catch(_){ return 'Action E&M'; } },
   /* The invite email, styled like the app. Inline styles and tables so it looks right in Outlook and Gmail. */
   inviteHTML(em, role, temp){
@@ -7846,7 +7862,8 @@ const PMT = window.PMT = {
   INSP_ST: ['Requested','Scheduled','Passed','Failed','Partial pass','Cancelled'],
   INSP_TYPES: ['Underground plumbing','Rough-in','Top-out','Water pressure test','Sewer / DWV test','Gas pressure test','Above ceiling','Backflow test','Fire stopping','Final'],
   openMeet: null,
-  edJob(){ return !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canEdit()); },
+  edJob(){ return !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canLog()); },      // submittals, RFIs, new change order
+  edFull(){ return !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canEdit()); },   // foreman reports
   d(j){ const p = PM.data(j); p.pcos = p.pcos||[]; p.coLog = p.coLog||{}; p.subx = p.subx||{}; p.insp = p.insp||[]; p.meet = p.meet||[]; return p; },
   days(a, b){ if(!a) return null; const t = s => new Date(String(s).slice(0,10)+'T00:00:00'); const n = Math.round((t(b||today()) - t(a))/864e5); return isFinite(n) ? n : null; },
   short(s){ return s ? fdate(s).replace(/, \d{4}$/,'') : '—'; },
@@ -7969,7 +7986,7 @@ const PMT = window.PMT = {
       <div class="pmkpi"><span>Approved <b>${L.filter(ok).length}</b> of ${L.length}</span><span class="${out.some(s=>(this.days(s.sent)||0)>14)?'hot':''}">Out for review <b>${out.length}</b></span><span class="${L.some(s=>s.status==='Revise & resubmit')?'hot':''}">Revise &amp; resubmit <b>${L.filter(s=>s.status==='Revise & resubmit').length}</b></span><span class="${lead.length?'hot':''}">Long lead waiting <b>${lead.length}</b></span></div>
       <div><table class="pmtbl rows"><thead><tr><th>No.</th><th>Submittal</th><th>Spec</th><th>Status</th><th>Sent to GC</th><th>Returned</th><th>Needed on site</th><th>Long lead</th><th>Stamp / comments</th><th></th>${edJob?'<th></th>':''}</tr></thead>
         <tbody>${rows || `<tr><td class="full" colspan="11" style="color:var(--muted)">No submittals logged yet.</td></tr>`}</tbody></table></div>
-      <p class="pmnote">Same list as the Submittals tab in the job's Buyout &amp; field card, where each one's "Covers" words and PDF are set.${ed && !edJob ? ' Your account can fill in spec section, needed on site and long lead here; the other columns are changed by an account that can edit jobs.' : ''}</p>
+      <p class="pmnote">Same list as the Submittals tab in the job's Buyout &amp; field card, where each one's "Covers" words and PDF are set.</p>
     </div>`;
   },
 
@@ -8023,7 +8040,7 @@ const PMT = window.PMT = {
 
   /* ---------- 6 weekly foreman reports ---------- */
   frHTML(j){
-    const edJob = this.edJob(), L = this.reports(j), last = L[0], hasFR = !!window.FR;
+    const edJob = this.edFull(), L = this.reports(j), last = L[0], hasFR = !!window.FR;
     const secs = r => hasFR ? FR.secsOf(j, r) : [{k:'done',t:'What was complete this week:'},{k:'next',t:'Where are we going next:'},{k:'holds',t:'Any hold-ups/ Delays encountered:'},{k:'outages',t:'Scheduled downtimes/ outages.'}];
     const ago = last && last.week ? this.days(last.week) : null, late = ago!=null && ago>10 && !j.completedDate;
     const qs = hasFR ? FR.secs(j) : [], own = Array.isArray(j.frSecs) && j.frSecs.length;
@@ -9402,7 +9419,7 @@ async function openRfi(j, startId){
   if(!Array.isArray(j.rfis)) j.rfis = [];
   let tpl = await RfiTpl.get().catch(()=>null);
   const M = await RfiPdf.metrics();
-  const ed = !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canEdit());
+  const ed = !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canLog());
   let cur = startId ? j.rfis.find(r=>r.id===startId) : null, undo = null;
   if(!cur && !j.rfis.length && ed){ cur = rfiNew(j); j.rfis.push(cur); Store.save(); }
   const box = () => $('#pickBox');
@@ -9428,7 +9445,7 @@ async function openRfi(j, startId){
   };
   // copies on the job's Files card; a re-made RFI replaces its earlier copy of the same name
   const uploadFiles = async out => {
-    if(!(JobDocs.avail() && typeof Cloud!=='undefined' && Cloud.canEdit())) return;
+    if(!(JobDocs.avail() && typeof Cloud!=='undefined' && Cloud.canLog())) return;
     const old = (j.docFiles||[]).filter(e=>e.from==='generated' && out.some(o=>o.name===e.name));
     for(const o of out) await JobDocs.upload(j, new File([o.blob], o.name, {type:o.type}), 'rfi', 'generated');
     for(const e of old){ try{ await QuotePdfs.remove(e); j.docFiles = j.docFiles.filter(x=>x!==e); }catch(_){} }
@@ -10088,7 +10105,7 @@ Each job also has these tabs beside Billing (a number on a tab is what is still 
 - **Inspections**: each inspection (underground, rough-in, top-out, tests, final): asked for, inspection date, inspector, result, re-inspection, notes.
 - **Foreman reports**: the weekly foreman's reports for the job, newest first, with hold-ups and outages and the latest report's answers. Warns when no report has come in for more than 10 days.
 - **Meetings**: notes from each GC or owner meeting with action items (what, who owes it, due, done). Open action items from every meeting show at the top.
-Project manager accounts can edit this page (new change orders, RFIs, foreman reports and the main submittal columns need an account that can edit jobs); view-only accounts can look.`},
+Project manager accounts can edit this page, including submittals, RFIs (made in the RFI maker and saved to Files) and starting a change order (an estimator or manager prices it). Foreman reports need an account that can edit jobs. View-only accounts can look.`},
 {id:'intake', t:'PDF intake (supplier PDFs from email)', k:'pdf intake email outlook supplier quotes order acknowledgement folder documents action projects auto file',
  x:`**📥 PDF intake** works on a Windows PC in Chrome or Edge (not phones). Press Connect Action Projects folder once and pick the folder in Documents. A small Outlook script (Get Email PDFs) saves supplier PDFs from email into the intake folder; the app reads each PDF, matches it to a job by SV # or job #, files it into the job's folder and adds material lines. Use ↻ Check folder now to look again and ⇪ Add PDFs from job folder for files already in a job folder. Filed items show under Recently filed.`},
 {id:'settings', t:'Rates & settings', k:'settings rates labor rates overtime insurance hotel per diem contacts templates people appearance export import backup',
@@ -10096,7 +10113,7 @@ Project manager accounts can edit this page (new change orders, RFIs, foreman re
 {id:'access', t:'Sign-in titles and view-only access', k:'access permission role title view only boss edit cannot change manager estimator department invite people password sign in',
  x:`Each person who signs in has a title:
 - Plumbing manager and Plumbing estimator: can edit everything.
-- Plumbing project manager: edits the Project Manager page, views jobs.
+- Plumbing project manager: edits the Project Manager page (billing, change order / submittal / RFI logs, inspections, meetings), makes RFIs and starts change orders; views the rest of each job.
 - Plumbing department (View only): sees everything, changes nothing.
 - Read only login: opens jobs and files and can add new files, nothing else.
 The owner adds people under Rates & settings > People who can sign in, which makes an invite with a temporary password. Forgot your password? Use the link on the sign-in page.`},
