@@ -1408,7 +1408,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.95</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.96</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -1417,7 +1417,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
   <span id="syncPill" class="syncpill" hidden></span>
   <button class="btn" id="btnAccount" hidden></button>
   <button class="btn on" id="btnJobs">📋 Jobs</button>
-  <button class="btn" id="btnPM" title="Billing schedules and pay apps for awarded jobs">📐 Project Manager</button>
+  <button class="btn" id="btnPM" title="Change orders, submittals, RFIs, inspections, foreman reports and meetings for awarded jobs">📐 Project Manager</button>
   <button class="btn" id="btnIntake">📥 PDF intake</button>
   <button class="btn" id="btnSettings">Rates &amp; settings</button>
   <button class="btn" id="btnExport">Export backup</button>
@@ -5981,7 +5981,7 @@ const CLOUD_CONFIG = {"firebase": {"apiKey": "AIzaSyCGvTCBJVSUc-V6655Ukbqjomnv6d
 const ROLES = {
   manager:   {label:'Plumbing manager',         short:'Manager',         edit:'all',  what:'Can edit everything'},
   estimator: {label:'Plumbing estimator',       short:'Estimator',       edit:'all',  what:'Can edit everything'},
-  pm:        {label:'Plumbing project manager', short:'Project manager', edit:'pm',   what:'Edits the Project Manager page (billing, logs, RFIs, new change orders), views jobs'},
+  pm:        {label:'Plumbing project manager', short:'Project manager', edit:'pm',   what:'Edits the Project Manager page (logs, RFIs, new change orders), views jobs'},
   dept:      {label:'Plumbing department',      short:'View only',       edit:'none', what:'Views everything, changes nothing'},
   reader:    {label:'Read only (Claude)',       short:'Read only',       edit:'none', what:'Opens jobs and files, can add new files to a job, and can edit the Estimating page. Can\'t change or delete jobs'}
 };
@@ -6204,7 +6204,7 @@ const Cloud = {
     });
     render(); renderIntakeBtn();
     if(openId){ if(!Store.get(openId)) closeJob(); else if(this.typing()) this.holdDrawer = true; else renderDrawer(); }
-    if((c==='jobs'||c==='pm') && who && who!==this.email && changes.length===1) toast(`${this.nameOf(who)} updated ${what}${c==='pm'?' billing':''}`);
+    if((c==='jobs'||c==='pm') && who && who!==this.email && changes.length===1) toast(`${this.nameOf(who)} updated ${what}${c==='pm'?' project manager log':''}`);
   },
   typing(){ const a = document.activeElement; return !!(a && a.closest && a.closest('#drawer') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); },
   nameOf: e => String(e||'').split('@')[0],
@@ -6358,7 +6358,7 @@ const Cloud = {
   },
   appUrl(){ return location.origin + location.pathname; },
   accessText(role){ const e = ROLES[roleKey(role)].edit;
-    return e==='all' ? 'view and edit our bids and jobs' : e==='pm' ? 'view our bids and jobs and keep the billing and job logs on the Project Manager page' : 'view our bids and jobs'; },
+    return e==='all' ? 'view and edit our bids and jobs' : e==='pm' ? 'view our bids and jobs and keep the job logs on the Project Manager page' : 'view our bids and jobs'; },
   inviteFrom(){ try{ return localStorage.getItem('apInviteFrom') || 'Action E&M'; }catch(_){ return 'Action E&M'; } },
   /* The invite email, styled like the app. Inline styles and tables so it looks right in Outlook and Gmail. */
   inviteHTML(em, role, temp){
@@ -6878,7 +6878,7 @@ function openActions(j, btn){
   }
   if(!ed && window.Walk) h += `<div class="sep"></div><div class="grp">Field</div>` + it('walk','✓','Site walkthrough', esc(Walk.sum(j))) + (window.FR && (j.foremanReports||[]).length ? it('foreman','▦',"Foreman's reports", esc(FR.sum(j))) : '');
   if(window.PrintAll && QuotePdfs.avail() && ((j.quotePdfs||[]).length || docsOf(j).length)) h += `<div class="sep"></div><div class="grp">Files</div>` + it('printall','⎙','Print all files','One PDF with a cover list, or a zip of the originals');
-  if(F.bidStatus==='Awarded' && window.PM) h += `<div class="sep"></div><div class="grp">Project Manager</div>` + it('pm','$','Billing schedule & pay apps','Schedule of values, retainage, billing plan');
+  if(F.bidStatus==='Awarded' && window.PM) h += `<div class="sep"></div><div class="grp">Project Manager</div>` + it('pm','☰','Project manager logs','Change orders, submittals, RFIs, inspections, meetings');
   const m = document.createElement('div'); m.className = 'njmenu'; m.setAttribute('role','menu'); m.innerHTML = h;
   const phone = innerWidth<=640;
   if(phone){ const s = document.createElement('div'); s.className = 'njscrim'; document.body.appendChild(s); }
@@ -7142,6 +7142,8 @@ header .btn#btnJobs.on,header .btn#btnPM.on{background:rgba(255,255,255,.1);colo
 .pmsum span{display:block;font-size:12px;color:var(--muted)}
 .pmsum b{display:block;font-size:16px;font-weight:650;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pmsum .hl b{color:var(--won)}
+.pmsum.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:640px){.pmsum.c4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pmprog{margin-top:12px}
 .pmprog .pmbar{height:8px;border-radius:4px}
 .pmprog .lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
@@ -7315,7 +7317,9 @@ header .btn#btnJobs.on,header .btn#btnPM.on{background:rgba(255,255,255,.1);colo
    manager accounts edit this page (saved in pm/<job id>) but not the jobs.
    ========================================================================== */
 const PM = window.PM = {
-  sel: null, sec: 'bill', tab: 'sov', openApp: null, q: '', showDone: false,
+  /* v0.96: billing (schedule of values, pay apps, retainage, billing plan) is off the page. Saved j.pm billing data is left alone. */
+  BILLING: false,
+  sel: null, sec: 'co', tab: 'sov', openApp: null, q: '', showDone: false,
   ed(){ return !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canEditPM()); },
   rid(){ return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); },
   r2(n){ return Math.round((+n||0)*100)/100; },
@@ -7420,16 +7424,16 @@ const PM = window.PM = {
     const notSet = act.filter(j=>!this.has(j)).length;
     const listScroll = el.querySelector('.pmlist .lb') ? el.querySelector('.pmlist .lb').scrollTop : 0;
     el.innerHTML = `<div class="pm ${this.sel?'hassel':''}">
-      <div class="pmhead"><div><h1>Project Manager</h1><p>Billing, change orders, submittals, RFIs, inspections, foreman reports and meetings for awarded jobs${ed?'':' · view only'}</p></div></div>
-      <div class="pmstats">
+      <div class="pmhead"><div><h1>Project Manager</h1><p>Change orders, submittals, RFIs, inspections, foreman reports and meetings for awarded jobs${ed?'':' · view only'}</p></div></div>
+      ${!this.BILLING && window.PMT ? PMT.statsHTML(act) : `<div class="pmstats">
         <div class="pmstat"><span>Contract value</span><b class="num">${money(contract)}</b><small>${act.length} active awarded job${act.length===1?'':'s'}</small></div>
         <div class="pmstat"><span>Billed to date</span><b class="num">${money(sum('billed'))}</b><small>${contract?Math.round(sum('billed')/contract*100):0}% of contract value</small></div>
         <div class="pmstat"><span>Retainage held</span><b class="num">${money(sum('retain'))}</b><small>Comes back at closeout</small></div>
         <div class="pmstat"><span>Billed, not paid yet</span><b class="num">${money(sum('ar'))}</b><small>${late?`<span style="color:var(--lost)">${late} pay app${late>1?'s':''} late</span>`:soon?`${soon} due this week`:notSet?`${notSet} job${notSet>1?'s':''} not set up`:'Nothing late'}</small></div>
-      </div>
+      </div>`}
       <div class="pmwrap">
         <aside class="pmlist">${this.listHTML(J)}</aside>
-        <section class="pmmain">${this.sel && Store.get(this.sel) ? this.jobHTML(Store.get(this.sel)) : `<div class="pmcard pmempty"><b>Pick a job</b>Choose an awarded job on the left to set up or work its billing.</div>`}</section>
+        <section class="pmmain">${this.sel && Store.get(this.sel) ? this.jobHTML(Store.get(this.sel)) : `<div class="pmcard pmempty"><b>Pick a job</b>Choose an awarded job on the left to work its logs.</div>`}</section>
       </div>
       ${this.ideasHTML()}
     </div>`;
@@ -7440,6 +7444,7 @@ const PM = window.PM = {
     const q = this.q.toLowerCase();
     const m = J.filter(j=>!q || (j.name+' '+(j.sv||'')+' '+(j.jobNo||'')).toLowerCase().includes(q));
     const row = j=>{
+      if(!this.BILLING && window.PMT) return PMT.rowHTML(j, this.sel===j.id);
       const s = this.status(j), pc = Math.min(100, s.pct), rp = s.c.total ? Math.min(pc, s.retain/s.c.total*100) : 0;
       return `<button type="button" class="pmrow ${this.sel===j.id?'on':''}" data-pmjob="${esc(j.id)}">
         <div class="t"><span class="id">${esc(jidLabel(j)||'No SV #')}</span>${this.has(j)?this.dueTag(s.next):'<span class="pmtag">Not set up</span>'}</div>
@@ -7449,7 +7454,7 @@ const PM = window.PM = {
       </button>`;
     };
     const act = m.filter(j=>!j.completedDate), done = m.filter(j=>j.completedDate);
-    const order = (a,b)=>{ const x = this.status(a).next, y = this.status(b).next; const k = n=>!n?2:n.done?3:n.late?0:1; return k(x)-k(y) || ((x&&x.date)||'').localeCompare((y&&y.date)||''); };
+    const order = !this.BILLING && window.PMT ? (a,b)=>PMT.rank(b)-PMT.rank(a) || String(a.name).localeCompare(String(b.name)) : (a,b)=>{ const x = this.status(a).next, y = this.status(b).next; const k = n=>!n?2:n.done?3:n.late?0:1; return k(x)-k(y) || ((x&&x.date)||'').localeCompare((y&&y.date)||''); };
     act.sort(order);
     return `<div class="lh"><input type="search" id="pmQ" placeholder="Search awarded jobs" value="${esc(this.q)}" autocomplete="off"></div>
       <div class="lb">${J.length ? '' : `<div class="pmempty" style="padding:24px 12px"><b>No awarded jobs yet</b>Jobs show here once they are marked Awarded.</div>`}
@@ -7458,17 +7463,20 @@ const PM = window.PM = {
       ${J.length && !m.length ? `<div class="pmempty" style="padding:20px 12px">No match</div>`:''}</div>`;
   },
   jobHTML(j){
-    const p = this.data(j), s = this.status(j), c = s.c, ed = this.ed();
-    const pc = Math.min(100, s.pct), rp = c.total ? Math.min(pc, s.retain/c.total*100) : 0;
-    const head = `<div class="pmcard">
-      <div class="pmjh"><div><button type="button" class="btn sm pmback" id="pmBack">‹ All jobs</button>
+    const B = this.BILLING, c = this.contract(j), ed = this.ed();
+    const p = B ? this.data(j) : null, s = B ? this.status(j) : null;
+    const pc = B ? Math.min(100, s.pct) : 0, rp = B && c.total ? Math.min(pc, s.retain/c.total*100) : 0;
+    const top = `<div class="pmjh"><div><button type="button" class="btn sm pmback" id="pmBack">‹ All jobs</button>
         <div class="id" style="margin-top:6px">${esc(jidLabel(j)||'No SV #')}${j.federal?' · <span class="pill fed">Bond</span>':''}${j.completedDate?' · Completed '+fdate(j.completedDate):''}</div>
         <h2>${esc(j.name)}</h2></div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${this.has(j)?this.dueTag(s.next):''}<button type="button" class="btn sm" id="pmOpenJob">Open job</button></div></div>
-      <div class="pmsum">
-        <div><span>Original contract</span><b class="num">${money(c.base)}</b></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${B && this.has(j)?this.dueTag(s.next):''}<button type="button" class="btn sm" id="pmOpenJob">Open job</button></div></div>`;
+    const base = `<div><span>Original contract</span><b class="num">${money(c.base)}</b></div>
         <div><span>Approved COs</span><b class="num">${money(c.cos)}</b></div>
-        <div><span>Contract to date</span><b class="num">${money(c.total)}</b></div>
+        <div><span>Contract to date</span><b class="num">${money(c.total)}</b></div>`;
+    const secs = window.PMT ? PMT.segHTML(j) : '';
+    if(!B) return `<div class="pmcard">${top}<div class="pmsum c4">${base}<div><span>Pending COs</span><b class="num">${money(c.pending)}</b></div></div></div>` + (window.PMT ? secs + PMT.html(j, this.sec==='bill' ? 'co' : this.sec) : '');
+    const head = `<div class="pmcard">${top}
+      <div class="pmsum">${base}
         <div class="hl"><span>Billed to date</span><b class="num">${money(s.billed)}</b></div>
         <div><span>Retainage held</span><b class="num">${money(s.retain)}</b></div>
         <div><span>Left to bill</span><b class="num">${money(s.left)}</b></div>
@@ -7476,7 +7484,6 @@ const PM = window.PM = {
       <div class="pmprog"><div class="pmbar"><i style="width:${pc-rp}%"></i><i class="ret" style="width:${rp}%"></i></div>
         <div class="lg"><span><i></i>Earned ${money(s.earned)}</span><span><i class="ret"></i>Retainage ${money(s.retain)}</span><span><i class="left"></i>Left ${money(s.left)}</span>${s.paid?`<span>Paid ${money(s.paid)}</span>`:''}${s.ar?`<span style="color:var(--sent)">Not paid yet ${money(s.ar)}</span>`:''}${c.pending?`<span>Pending COs ${money(c.pending)} (not billable yet)</span>`:''}</div></div>
     </div>`;
-    const secs = window.PMT ? PMT.segHTML(j) : '';
     if(window.PMT && this.sec!=='bill') return head + secs + PMT.html(j, this.sec);
     if(!this.has(j)) return head + secs + this.startHTML(j);
     const T = [['sov','Schedule of values'],['apps','Pay apps'],['plan','Billing plan'],['setup','Billing setup']];
@@ -7635,11 +7642,9 @@ const PM = window.PM = {
   },
   ideasHTML(){
     const I = [
-      [4,'Schedule & 3-week look-ahead','Key dates (mobilize, underground, rough-in, top-out, trim, substantial completion) and a rolling 3-week look-ahead of crew and material needs.','The look-ahead is what the GC asks for at every weekly meeting.','Feeds the billing plan and the Labor tab.'],
-      [7,'Lien waivers','Per pay app: conditional for this payment, unconditional for the last one paid, final at closeout. Also waivers collected from our subs and suppliers.','GCs hold payment until the right waiver is in.','Ties to each pay app on this page.'],
+      [4,'Schedule & 3-week look-ahead','Key dates (mobilize, underground, rough-in, top-out, trim, substantial completion) and a rolling 3-week look-ahead of crew and material needs.','The look-ahead is what the GC asks for at every weekly meeting.','Feeds the Labor tab.'],
       [8,'Certified payroll','Weekly WH-347 checklist for prevailing-wage jobs: week ending, submitted, wage decision number, apprentices.','Pay apps get held when certified payroll is late.','Turned on per job when the contract calls for it.'],
       [9,'Closeout checklist','Punch list, O&M manuals, as-builts, warranties, attic stock, owner training, final lien waiver, retainage release.','Retainage isn\'t released until closeout documents are in.','Last step before Mark job completed.'],
-      [10,'Cost vs billed (over / under billing)','Compares % of cost spent (material, labor, travel already on the job) to % billed, so you see if a job is over-billed or under-billed each month.','This is what the office and bonding company look at on the monthly WIP report.','Uses Job financials you already track.'],
       [11,'Buyout tracker','Each supplier quote and sub as a purchase: budget from the bid, actual PO, savings or overrun, PO sent and signed.','Locks in material prices early and shows buyout savings.','Uses Supplier quotes and Subcontractors from the bid.']
     ];
     return `<section class="pmideas"><div class="ih"><div><h2>More tools for this page</h2><p class="s">Proposed, not built yet. Change orders, submittals, RFIs, inspections, weekly foreman reports and meetings are now on each job above. Tell me which of these you want next.</p></div><span class="pmtag prop">Proposed · ${I.length} ideas</span></div>
@@ -7902,9 +7907,31 @@ const PMT = window.PMT = {
       meet:{n: A.length, hot: A.some(x=>x.a.due && x.a.due<t)}
     };
   },
+  /* v0.96 (no billing): the page's top numbers, the job list rows and their order come from the logs */
+  att(j){ const n = this.counts(j); let open = 0, hot = 0; ['co','sub','rfi','insp','meet'].forEach(k=>{ open += n[k].n; if(n[k].hot) hot++; }); if(n.fr.hot) hot++; return {n, open, hot}; },
+  rank(j){ const a = this.att(j); return a.hot*1000 + a.open; },
+  rowHTML(j, on){
+    const a = this.att(j), c = PM.contract(j);
+    return `<button type="button" class="pmrow ${on?'on':''}" data-pmjob="${esc(j.id)}">
+      <div class="t"><span class="id">${esc(jidLabel(j)||'No SV #')}</span>${a.hot ? `<span class="pmtag late">${a.hot} late</span>` : a.open ? `<span class="pmtag due">${a.open} open</span>` : '<span class="pmtag ok">Nothing open</span>'}</div>
+      <div class="nm">${esc(j.name)}</div>
+      <div class="sub" style="margin-top:0"><span class="num">${money(c.total)}${c.pending?` · ${money(c.pending)} pending`:''}</span><span>${a.open ? a.open + ' open' : ''}</span></div>
+    </button>`;
+  },
+  statsHTML(J){
+    const A = J.map(j=>this.att(j)), sum = k => A.reduce((t,a)=>t+a.n[k].n,0), hot = k => A.filter(a=>a.n[k].hot).length;
+    const pend = J.reduce((t,j)=>t+PM.contract(j).pending,0), contract = J.reduce((t,j)=>t+PM.contract(j).total,0);
+    const late = (k, word) => hot(k) ? `<span style="color:var(--lost)">${word} on ${hot(k)} job${hot(k)>1?'s':''}</span>` : 'Nothing late';
+    return `<div class="pmstats">
+      <div class="pmstat"><span>Contract value</span><b class="num">${money(contract)}</b><small>${J.length} active awarded job${J.length===1?'':'s'}</small></div>
+      <div class="pmstat"><span>Pending change orders</span><b class="num">${money(pend)}</b><small>${late('co','Waiting over 14 days')}</small></div>
+      <div class="pmstat"><span>Submittals out · open RFIs</span><b class="num">${sum('sub')} · ${sum('rfi')}</b><small>${hot('sub')||hot('rfi') ? (n=>`<span style="color:var(--lost)">Late on ${n} job${n>1?'s':''}</span>`)(A.filter(a=>a.n.sub.hot||a.n.rfi.hot).length) : 'Nothing late'}</small></div>
+      <div class="pmstat"><span>Open action items</span><b class="num">${sum('meet')}</b><small>${late('meet','Past due')}</small></div>
+    </div>`;
+  },
   segHTML(j){
     const n = this.counts(j);
-    return `<div class="seg pmsec" role="tablist" aria-label="Job sections">${this.SECS.map(([k,l])=>`<button type="button" role="tab" aria-selected="${PM.sec===k}" class="${PM.sec===k?'on':''}" data-pmsec="${k}">${l}${n[k]&&n[k].n?` <span class="n ${n[k].hot?'hot':''}">${n[k].n}</span>`:''}</button>`).join('')}</div>`;
+    return `<div class="seg pmsec" role="tablist" aria-label="Job sections">${this.SECS.filter(x=>PM.BILLING || x[0]!=='bill').map(([k,l])=>`<button type="button" role="tab" aria-selected="${PM.sec===k}" class="${PM.sec===k?'on':''}" data-pmsec="${k}">${l}${n[k]&&n[k].n?` <span class="n ${n[k].hot?'hot':''}">${n[k].n}</span>`:''}</button>`).join('')}</div>`;
   },
   html(j, sec){ return ({co:this.coHTML, sub:this.subHTML, rfi:this.rfiHTML, insp:this.inspHTML, fr:this.frHTML, meet:this.meetHTML}[sec]||this.coHTML).call(this, j); },
 
@@ -7948,7 +7975,7 @@ const PMT = window.PMT = {
         <td class="nw act">${edJob && !off ? `<button type="button" class="btn sm" data-pmtmkco="${esc(p.id)}">Price it</button>` : ''}</td>
         ${ed?this.del('pco', p.id, 'Remove possible change'):''}
       </tr>`; };
-    const missing = PM.has(j) ? PM.approvedCOs(j).filter(x=>!d.sov.some(l=>l.src===x.key)) : [];
+    const missing = PM.BILLING && PM.has(j) ? PM.approvedCOs(j).filter(x=>!d.sov.some(l=>l.src===x.key)) : [];
     return `<div class="pmcard">${this.head('Change order log', 'Every change from first notice to approved. Priced change orders are the ones made with + New change order.', edJob ? `<button type="button" class="btn primary" id="pmtNewCO">+ New change order</button>` : '')}
       <div class="pmkpi"><span>Approved <b class="num">${money(sum('Approved'))}</b> · ${cnt('Approved')}</span><span class="${oldest>14?'hot':''}">Pending <b class="num">${money(sum('Pending'))}</b> · ${cnt('Pending')}${oldest?` · oldest ${oldest} days`:''}</span>${cnt('Rejected')?`<span>Rejected <b class="num">${money(sum('Rejected'))}</b> · ${cnt('Rejected')}</span>`:''}<span>Not priced yet <b class="num">${money(rom)}</b> · ${live.length}</span></div>
       <div class="pmscroll"><table class="pmtbl stack"><thead><tr><th>CO #</th><th>Change order</th><th class="r">Amount</th><th>Status</th><th>Sent</th><th>GC's CO # / note</th><th></th></tr></thead>
@@ -8115,7 +8142,7 @@ const PMT = window.PMT = {
   },
   wire(el, j){
     el.querySelectorAll('[data-pmsec]').forEach(b=>b.onclick=()=>{ PM.sec = b.dataset.pmsec; PM._force = true; PM.render(); });
-    if(!j || PM.sec==='bill') return;
+    if(!j || (PM.BILLING && PM.sec==='bill')) return;
     const d = this.d(j), ed = PM.ed(), edJob = this.edJob(), commit = ()=>{ PM._force = true; PM.save(); };
     const q = (s, fn) => el.querySelectorAll(s).forEach(fn), one = (s, fn) => { const b = el.querySelector(s); if(b) b.onclick = fn; };
     const focusLast = sel => setTimeout(()=>{ const ins = document.querySelectorAll('#pmPage ' + sel); if(ins.length) ins[ins.length-1].focus(); }, 30);
@@ -10034,7 +10061,7 @@ Bid information holds SV number, job number, job name, location, description, P&
  x:`Every job has one status, set with the drop-down in the job header:
 - Estimating: working up the number.
 - Bid Sent: submitted, waiting to hear back.
-- Awarded: approved; job tracking (material, labor, hotel & per diem, tools, job financials, Project Manager billing) unlocks.
+- Awarded: approved; job tracking (material, labor, hotel & per diem, tools, job financials, Project Manager logs) unlocks.
 - Lost: went to someone else.
 - No Bid: declined or deferred.
 - Completed: an awarded job whose work is finished. Picking it is the same as Actions > Mark job completed (it asks first, and removes the job's quote PDFs saved online). The job leaves Active and shows under the Completed chip. Pick Awarded to reopen it. Only awarded main jobs can be completed.
@@ -10048,7 +10075,7 @@ Actions > Mark as Awarded does the same as picking Awarded. On a change order, A
 - **Spec**: paste spec sections (saved on the job) or tick spec PDFs in Files, type an item (e.g. air vent) and press Find. The matching paragraphs show with their section, with **Copy exact text**. On a desktop computer, **Ask the Assistant** hands the paragraph to the Assistant.
 View-only accounts can read everything but not change it.`},
 {id:'actions', t:'Actions menu (job header)', k:'actions menu button options more delete job',
- x:`The **Actions** button in the job header holds: job number options (Change to job number..., Edit, Remove, copy), New change order, Quote letter, Import a recap (.xlsx), RFI, Warehouse forms, Print all files, Billing schedule & pay apps, Mark as Awarded, Mark job completed / Reopen job, Add as change order to another job / Make this its own job again, and Delete this job (it goes to Recently deleted for 30 days).
+ x:`The **Actions** button in the job header holds: job number options (Change to job number..., Edit, Remove, copy), New change order, Quote letter, Import a recap (.xlsx), RFI, Warehouse forms, Print all files, Project manager logs, Mark as Awarded, Mark job completed / Reopen job, Add as change order to another job / Make this its own job again, and Delete this job (it goes to Recently deleted for 30 days).
 View-only accounts only see the copy items.`},
 {id:'jobno', t:'Job number vs SV number', k:'job number sv number id rename change number',
  x:`New bids are known by their SV # (for example SV26-1545). When a job is awarded and the company gives it a job number, open the job, press the SV # button or Actions, choose **Change to job number...**, type it and press Save job number. The job number becomes the main ID; the SV # stays on the job and still works in search, PDF intake and links. Edit or remove it from the same menu ("Go back to SV number").`},
@@ -10092,13 +10119,8 @@ Both totals feed Job financials.`},
  x:`Actions > **Foreman's report** keeps a weekly report per job: Foreman, Week ending, Date and four sections (What was complete this week, Where are we going next, Any hold-ups/ Delays encountered, Scheduled downtimes/ outages; outages must be submitted a min. of 10 working days in advance). **Make PDF** makes a one-page fillable PDF and saves it to Files (Foreman reports chip). **Blank PDF to send** downloads the form with the job name and number filled in for the foreman to fill out. **Upload a filled report** saves the foreman's PDF to Files and reads what they typed into the log. **Questions** (in the report window) sets this job's own questions: add from the drop-down of common questions or type your own, move them up or down, remove them (up to 8, all on one page). Reports already made keep the questions they were made with.`},
 {id:'chat', t:'Job chat', k:'chat message team talk comment note badge',
  x:`Every job has a **Job chat** card for team messages about that job. A badge on the job card shows new messages since you last opened it. Messages are shared live with everyone who can sign in. View-only accounts can read the chat.`},
-{id:'pm', t:'Project Manager page (billing, pay apps, change order / submittal / RFI logs, inspections, foreman reports, meetings)', k:'project manager pm billing pay app application for payment g702 g703 schedule of values sov retainage invoice billing plan change order log pco possible change submittal log rfi log inspection inspections inspector failed re-inspection foreman weekly report meeting meetings action items minutes oac',
- x:`**📐 Project Manager** lists awarded jobs for billing. For a job:
-- Set up billing: bill to, contact, bill day, terms, retainage %, format, first month and months.
-- Schedule of values: lines that add up to the contract; approved change orders can be added as lines.
-- Pay applications (G702 / G703 style): enter % complete per line; it works out completed to date, retainage, earned less retainage, previous payments and current payment due. Helpers: Same as last pay app, Set every line to 100%, Bill the retainage.
-- Billing plan: planned billing by month (Spread evenly or S-curve).
-Each job also has these tabs beside Billing (a number on a tab is what is still open; red means something is late):
+{id:'pm', t:'Project Manager page (change order / submittal / RFI logs, inspections, foreman reports, meetings)', k:'project manager pm change order log pco possible change submittal log rfi log inspection inspections inspector failed re-inspection foreman weekly report meeting meetings action items minutes oac',
+ x:`**📐 Project Manager** lists awarded jobs with what is still open on each. Billing (schedule of values, pay apps, retainage, billing plan) was taken off this page in v0.96. For a job, the tabs are (a number on a tab is what is still open; red means something is late):
 - **Change orders**: the change order log. Lists the change orders made with + New change order (amount, Pricing / Sent with days waiting / Approved / Rejected, the GC's CO number or a note) and, under it, **Possible changes** not priced yet (what changed, where it came from, first noticed, rough amount). **Price it** starts a change order from one.
 - **Submittals**: the same submittals as the job's Buyout & field card, as a log: status, sent to GC, returned, days out, plus spec section, needed on site and long lead.
 - **RFIs**: every RFI made in the RFI maker for the job and its change orders: sent to, date, Draft / Open with days open / Answered, cost and schedule impact. Open goes to the RFI; Change order starts one from it.
@@ -10113,7 +10135,7 @@ Project manager accounts can edit this page, including submittals, RFIs (made in
 {id:'access', t:'Sign-in titles and view-only access', k:'access permission role title view only boss edit cannot change manager estimator department invite people password sign in',
  x:`Each person who signs in has a title:
 - Plumbing manager and Plumbing estimator: can edit everything.
-- Plumbing project manager: edits the Project Manager page (billing, change order / submittal / RFI logs, inspections, meetings), makes RFIs and starts change orders; views the rest of each job.
+- Plumbing project manager: edits the Project Manager page (change order / submittal / RFI logs, inspections, meetings), makes RFIs and starts change orders; views the rest of each job.
 - Plumbing department (View only): sees everything, changes nothing.
 - Read only login: opens jobs and files and can add new files, nothing else.
 The owner adds people under Rates & settings > People who can sign in, which makes an invite with a temporary password. Forgot your password? Use the link on the sign-in page.`},
