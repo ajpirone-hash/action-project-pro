@@ -1408,7 +1408,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.92</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.93</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -1727,7 +1727,16 @@ const STATUSES = [
   {k:'Lost',       c:'var(--lost)', d:'Went to someone else'},
   {k:'No Bid',     c:'var(--nobid)',d:'Declined / deferred'},
 ];
-const sColor = k => (STATUSES.find(s=>s.k===k)||{}).c || '#999';
+/* v0.93 "Completed" as a job choice. It is NOT a stored bidStatus: a completed job stays Awarded with
+   j.completedDate set (same field as "Mark job completed"), so job tracking, billing and CO roll-ups keep working. */
+const DONE_STATUS = {k:'Completed', c:'var(--done)', d:'Work finished – job closed out'};
+const isDone = j => !!j && j.bidStatus==='Awarded' && !!j.completedDate;
+const shownStatus = j => isDone(j) ? 'Completed' : j.bidStatus;
+const canComplete = j => !!j && j.bidStatus==='Awarded' && !j.parentId;
+const statusOpts = j => { const cur = shownStatus(j);
+  return STATUSES.map(s=>`<option ${s.k===cur?'selected':''}>${s.k}</option>`).join('')
+    + `<option ${cur==='Completed'?'selected':''} ${canComplete(j)?'':'disabled'}>Completed</option>`; };
+const sColor = k => k==='Completed' ? DONE_STATUS.c : (STATUSES.find(s=>s.k===k)||{}).c || '#999';
 const PRI = {High:'var(--hi)',Normal:'var(--norm)',Low:'var(--low)'};
 const $ = s => document.querySelector(s);
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1771,9 +1780,10 @@ function renderKPIs(){
 }
 
 function renderBar(){
-  const J = topJobs(), cnt = k => J.filter(j=>j.bidStatus===k).length;
-  const active = J.filter(j=>['Estimating','Bid Sent','Awarded'].includes(j.bidStatus)).length;
+  const J = topJobs(), cnt = k => J.filter(j=>shownStatus(j)===k).length;
+  const active = J.filter(j=>['Estimating','Bid Sent','Awarded'].includes(shownStatus(j))).length;
   const chips = [['Active',null,active],['All',null,J.length],...STATUSES.map(s=>[s.k,s.c,cnt(s.k)])];
+  chips.splice(5, 0, [DONE_STATUS.k, DONE_STATUS.c, cnt('Completed')]);   // right after Awarded
   $('#bar').innerHTML = chips.map(([k,c,n])=>`<button class="chip ${filter===k?'on':''}" data-f="${k}">${c?`<span class="dot" style="background:${c}"></span>`:''}${k}<span class="n">${n}</span></button>`).join('')
     + `<button class="chip trashchip ${filter==='Trash'?'on':''}" data-f="Trash">🗑 Recently deleted<span class="n">${Store.trash.length}</span></button>`
     + `<input class="search" id="q" placeholder="Search name, SV # or job #" value="${esc(query)}">`
@@ -1786,8 +1796,8 @@ function renderBar(){
 
 function visibleJobs(){
   let J = (query.trim() ? Store.jobs : topJobs()).slice();
-  if(filter==='Active') J = J.filter(j=>['Estimating','Bid Sent','Awarded'].includes(j.bidStatus));
-  else if(filter!=='All') J = J.filter(j=>j.bidStatus===filter);
+  if(filter==='Active') J = J.filter(j=>['Estimating','Bid Sent','Awarded'].includes(shownStatus(j)));
+  else if(filter!=='All') J = J.filter(j=>shownStatus(j)===filter);
   const q = query.trim().toLowerCase();
   if(q) J = J.filter(j=>(j.name+' '+j.sv+' '+jnum(j)).toLowerCase().includes(q));
   const pr = {High:0,Normal:1,Low:2};
@@ -1801,7 +1811,7 @@ function visibleJobs(){
 }
 
 function tileHTML(j){
-  const c = sColor(j.bidStatus), t = totals(j), awarded = j.bidStatus==='Awarded';
+  const c = sColor(shownStatus(j)), t = totals(j), awarded = j.bidStatus==='Awarded';
   return `<article class="tile" style="--c:${c}" data-id="${esc(j.id)}">
     <div class="top"><span class="sv">${idHTML(j)}${j.revisions.length?` · <span class="revtag">${revName(j.revisions.length-1)}</span>`:''}</span>
       <span style="display:flex;gap:4px">${j.federal?'<span class="pill fed">Bond</span>':''}<span class="pri" style="color:${PRI[j.priority]||'#888'}">${esc(j.priority)}</span></span></div>
@@ -1816,7 +1826,7 @@ function tileHTML(j){
     ${awarded ? `<div class="awardrow"><div>Revised total<b>${money(t.revised)}</b></div><div>Remaining<b style="color:${t.remaining<0?'var(--lost)':'var(--won)'}">${money(t.remaining)}</b></div></div>`
               : `<div class="locked-hint">🔒 Job tracking unlocks when Awarded</div>`}
     <select class="status-sel" data-status="${esc(j.id)}" title="Bid status">
-      ${STATUSES.map(s=>`<option ${s.k===j.bidStatus?'selected':''}>${s.k}</option>`).join('')}
+      ${statusOpts(j)}
     </select>
   </article>`;
 }
@@ -1858,6 +1868,16 @@ function render(){ renderKPIs(); renderBar(); renderGrid(); }
 
 async function setStatus(id, status){
   const j = Store.get(id), was = j.bidStatus;
+  const redraw = () => { render(); if(openId===id) renderDrawer(); };   // puts the drop-down back when a box is cancelled
+  if(status==='Completed'){
+    if(isDone(j)) return;
+    if(!canComplete(j)){ toast(j.parentId ? 'Mark the main job completed. Its change orders close with it.' : 'Mark the job Awarded first. Only awarded jobs can be completed.'); return redraw(); }
+    await completeJob(j); return redraw();
+  }
+  if(isDone(j)){                         // leaving Completed = reopen the job first (asks)
+    await reopenJob(j);
+    if(j.completedDate || status==='Awarded') return redraw();
+  }
   if(status==='Bid Sent' && !(+j.bidTotal>0)){
     toast('Enter the bid amount first. A job can\'t be marked Bid Sent without a bid total.');
     render(); openJob(id);
@@ -2365,13 +2385,13 @@ function familyTabs(j){
 }
 function renderDrawer(){
   const j = Store.get(openId); if(!j) return closeJob();
-  const c = sColor(j.bidStatus), t = totals(j), awarded = j.bidStatus==='Awarded';
+  const c = sColor(shownStatus(j)), t = totals(j), awarded = j.bidStatus==='Awarded';
   const folder = FileLayer.folderPath(j);
   const keepScroll = $('#drawer .db') ? $('#drawer .db').scrollTop : 0;
   $('#drawer').style.setProperty('--c', c);
   $('#drawer').innerHTML = `
   <div class="dh"><div><div class="sv"><button class="idbtn" id="dIdBtn" type="button" aria-haspopup="menu" title="${jnum(j)?'Job number':'SV number'}: tap for options">${idHTML(j)}<span class="idcaret">▾</span></button> ${j.federal?'<span class="pill fed">Federal</span>':''}</div><h2>${esc(j.name)}</h2></div>
-    <select class="status-sel" style="--c:${c};width:auto" id="dStatus">${STATUSES.map(s=>`<option ${s.k===j.bidStatus?'selected':''}>${s.k}</option>`).join('')}</select>
+    <select class="status-sel" style="--c:${c};width:auto" id="dStatus">${statusOpts(j)}</select>
     <button class="btn" id="dClose">Close</button></div>
   ${familyTabs(j)}
   <div class="db">
@@ -9583,7 +9603,7 @@ window.openForemanReport = openForemanReport;
 const AA_GUIDE = [
 {id:'jobs', t:'Jobs page (home screen)', k:'home main list cards tiles filter search sort find job kpi dashboard chips',
  x:`The Jobs page (📋 Jobs) lists every bid and job as cards. Each card shows the SV # or job #, name, status color and bid total. Above the list:
-- Filter chips: Active (Estimating + Bid Sent + Awarded), All, Estimating, Bid Sent, Awarded, Lost, No Bid, and 🗑 Recently deleted.
+- Filter chips: Active (Estimating + Bid Sent + Awarded, not completed), All, Estimating, Bid Sent, Awarded, Completed, Lost, No Bid, and 🗑 Recently deleted.
 - Search box: type a job name, SV # or job # ("Search name, SV # or job #"). Searching also finds change orders.
 - Sort: Newest first, Bid value, Job name, Priority.
 Click a card to open the job window. Close it with Close.`},
@@ -9610,6 +9630,7 @@ Bid information holds SV number, job number, job name, location, description, P&
 - Awarded: approved; job tracking (material, labor, hotel & per diem, tools, job financials, Project Manager billing) unlocks.
 - Lost: went to someone else.
 - No Bid: declined or deferred.
+- Completed: an awarded job whose work is finished. Picking it is the same as Actions > Mark job completed (it asks first, and removes the job's quote PDFs saved online). The job leaves Active and shows under the Completed chip. Pick Awarded to reopen it. Only awarded main jobs can be completed.
 Actions > Mark as Awarded does the same as picking Awarded. On a change order, Awarded counts as Approved and Lost / No Bid as Rejected.`},
 {id:'buyout', t:'Buyout & field card (material list, RFQ, quote compare, change request, open items, submittals, spec lookup)', k:'material list rfq request for quote revision rev quote compare compare quotes supplier best price missing short over odd price change request revision request open items field check punch verify submittal submittals approved stamp spec specification lookup paragraph',
  x:`Every job has a **Buyout & field** card (folded by default; tap its title). Five tabs:
@@ -12017,6 +12038,8 @@ WK.sum = function(j){ const s = stats(j); return s.a || s.p || (j.walk && j.walk
 WK.test = {sections, allItems, stats, payload, setAns, ans};
 })();
 </script>
+<style id="doneCss">/* v0.93 Completed status color */
+:root{--done:#2563eb} html.dark{--done:#60a5fa}</style>
 <style id="estCss">/* v0.91 Estimating page (estimators + owner only; the Claude login reads). Reuses the Project Manager page look (.pm*). */
 #estPage{display:none}
 body.eston main>:not(#estPage){display:none!important}
