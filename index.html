@@ -1408,7 +1408,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.93</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.94</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -7299,7 +7299,7 @@ header .btn#btnJobs.on,header .btn#btnPM.on{background:rgba(255,255,255,.1);colo
    manager accounts edit this page (saved in pm/<job id>) but not the jobs.
    ========================================================================== */
 const PM = window.PM = {
-  sel: null, tab: 'sov', openApp: null, q: '', showDone: false,
+  sel: null, sec: 'bill', tab: 'sov', openApp: null, q: '', showDone: false,
   ed(){ return !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canEditPM()); },
   rid(){ return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); },
   r2(n){ return Math.round((+n||0)*100)/100; },
@@ -7404,7 +7404,7 @@ const PM = window.PM = {
     const notSet = act.filter(j=>!this.has(j)).length;
     const listScroll = el.querySelector('.pmlist .lb') ? el.querySelector('.pmlist .lb').scrollTop : 0;
     el.innerHTML = `<div class="pm ${this.sel?'hassel':''}">
-      <div class="pmhead"><div><h1>Project Manager</h1><p>Billing schedules, pay apps and retainage for awarded jobs${ed?'':' · view only'}</p></div></div>
+      <div class="pmhead"><div><h1>Project Manager</h1><p>Billing, change orders, submittals, RFIs, inspections, foreman reports and meetings for awarded jobs${ed?'':' · view only'}</p></div></div>
       <div class="pmstats">
         <div class="pmstat"><span>Contract value</span><b class="num">${money(contract)}</b><small>${act.length} active awarded job${act.length===1?'':'s'}</small></div>
         <div class="pmstat"><span>Billed to date</span><b class="num">${money(sum('billed'))}</b><small>${contract?Math.round(sum('billed')/contract*100):0}% of contract value</small></div>
@@ -7460,9 +7460,11 @@ const PM = window.PM = {
       <div class="pmprog"><div class="pmbar"><i style="width:${pc-rp}%"></i><i class="ret" style="width:${rp}%"></i></div>
         <div class="lg"><span><i></i>Earned ${money(s.earned)}</span><span><i class="ret"></i>Retainage ${money(s.retain)}</span><span><i class="left"></i>Left ${money(s.left)}</span>${s.paid?`<span>Paid ${money(s.paid)}</span>`:''}${s.ar?`<span style="color:var(--sent)">Not paid yet ${money(s.ar)}</span>`:''}${c.pending?`<span>Pending COs ${money(c.pending)} (not billable yet)</span>`:''}</div></div>
     </div>`;
-    if(!this.has(j)) return head + this.startHTML(j);
+    const secs = window.PMT ? PMT.segHTML(j) : '';
+    if(window.PMT && this.sec!=='bill') return head + secs + PMT.html(j, this.sec);
+    if(!this.has(j)) return head + secs + this.startHTML(j);
     const T = [['sov','Schedule of values'],['apps','Pay apps'],['plan','Billing plan'],['setup','Billing setup']];
-    return head + `<div class="seg" role="tablist">${T.map(([k,l])=>`<button type="button" class="${this.tab===k?'on':''}" data-pmtab="${k}">${l}${k==='apps'&&p.apps.length?` <span class="n">${p.apps.length}</span>`:''}</button>`).join('')}</div>`
+    return head + secs + `<div class="seg" role="tablist">${T.map(([k,l])=>`<button type="button" class="${this.tab===k?'on':''}" data-pmtab="${k}">${l}${k==='apps'&&p.apps.length?` <span class="n">${p.apps.length}</span>`:''}</button>`).join('')}</div>`
       + (this.tab==='apps' ? this.appsHTML(j) : this.tab==='plan' ? this.planHTML(j) : this.tab==='setup' ? `<div class="pmcard">${this.setupHTML(j)}</div>` : this.sovHTML(j));
   },
   startHTML(j){
@@ -7617,21 +7619,15 @@ const PM = window.PM = {
   },
   ideasHTML(){
     const I = [
-      ['Change order log','Every possible change from first notice to approved: PCO number, what changed, priced amount, sent date, days waiting, approved or rejected. Approved ones drop straight onto the schedule of values.','Unpriced or unsigned changes are the most common place a contractor loses money on a job.','Uses the change orders you already make with + New change order.'],
-      ['Submittal log','Spec section, item (fixtures, valves, pipe, water heater), sent to GC, returned, status: Approved, Approved as noted, Revise & resubmit. Flags long-lead items waiting on approval.','Material can\'t be released until submittals come back approved, so this drives the order dates.','Links to the submittal PDFs in Files.'],
-      ['RFI log','Question, who it went to, date sent, answer needed by, answer, and whether it changes cost or schedule (one tap to start a change order from it).','Keeps a paper trail when the drawings are wrong or unclear.','Could pull RFIs that come in through PDF intake.'],
-      ['Schedule & 3-week look-ahead','Key dates (mobilize, underground, rough-in, top-out, trim, substantial completion) and a rolling 3-week look-ahead of crew and material needs.','The look-ahead is what the GC asks for at every weekly meeting.','Feeds the billing plan and the Labor tab.'],
-      ['Inspections','Underground, rough-in, top-out, gas test, final: requested date, inspector, pass or fail, re-inspection.','A failed or missed inspection holds up the next trade and the next billing.',''],
-      ['Daily reports','Crew on site, hours, weather, work done, delays and who caused them, photos.','Delay claims and back-charges are won or lost on daily reports.','Hours can fill the job\'s Labor tab.'],
-      ['Lien waivers','Per pay app: conditional for this payment, unconditional for the last one paid, final at closeout. Also waivers collected from our subs and suppliers.','GCs hold payment until the right waiver is in.','Ties to each pay app on this page.'],
-      ['Certified payroll','Weekly WH-347 checklist for prevailing-wage jobs: week ending, submitted, wage decision number, apprentices.','Pay apps get held when certified payroll is late.','Turned on per job when the contract calls for it.'],
-      ['Closeout checklist','Punch list, O&M manuals, as-builts, warranties, attic stock, owner training, final lien waiver, retainage release.','Retainage isn\'t released until closeout documents are in.','Last step before Mark job completed.'],
-      ['Cost vs billed (over / under billing)','Compares % of cost spent (material, labor, travel already on the job) to % billed, so you see if a job is over-billed or under-billed each month.','This is what the office and bonding company look at on the monthly WIP report.','Uses Job financials you already track.'],
-      ['Buyout tracker','Each supplier quote and sub as a purchase: budget from the bid, actual PO, savings or overrun, PO sent and signed.','Locks in material prices early and shows buyout savings.','Uses Supplier quotes and Subcontractors from the bid.'],
-      ['Meetings & action items','Weekly OAC / GC meeting notes with who owes what by when.','Stops items from being forgotten between meetings.','Could reuse the job chat.']
+      [4,'Schedule & 3-week look-ahead','Key dates (mobilize, underground, rough-in, top-out, trim, substantial completion) and a rolling 3-week look-ahead of crew and material needs.','The look-ahead is what the GC asks for at every weekly meeting.','Feeds the billing plan and the Labor tab.'],
+      [7,'Lien waivers','Per pay app: conditional for this payment, unconditional for the last one paid, final at closeout. Also waivers collected from our subs and suppliers.','GCs hold payment until the right waiver is in.','Ties to each pay app on this page.'],
+      [8,'Certified payroll','Weekly WH-347 checklist for prevailing-wage jobs: week ending, submitted, wage decision number, apprentices.','Pay apps get held when certified payroll is late.','Turned on per job when the contract calls for it.'],
+      [9,'Closeout checklist','Punch list, O&M manuals, as-builts, warranties, attic stock, owner training, final lien waiver, retainage release.','Retainage isn\'t released until closeout documents are in.','Last step before Mark job completed.'],
+      [10,'Cost vs billed (over / under billing)','Compares % of cost spent (material, labor, travel already on the job) to % billed, so you see if a job is over-billed or under-billed each month.','This is what the office and bonding company look at on the monthly WIP report.','Uses Job financials you already track.'],
+      [11,'Buyout tracker','Each supplier quote and sub as a purchase: budget from the bid, actual PO, savings or overrun, PO sent and signed.','Locks in material prices early and shows buyout savings.','Uses Supplier quotes and Subcontractors from the bid.']
     ];
-    return `<section class="pmideas"><div class="ih"><div><h2>More tools for this page</h2><p class="s">Proposed, not built yet. These are what commercial and industrial PMs track day to day. Tell me which ones you want and in what order.</p></div><span class="pmtag prop">Proposed · ${I.length} ideas</span></div>
-      <div class="pmgrid">${I.map((x,i)=>`<div class="pmidea"><div class="t"><span class="n">${i+1}</span><div><b>${x[0]}</b></div></div><p>${x[1]}</p><div class="why">Why: ${x[2]}</div>${x[3]?`<div class="ties">${x[3]}</div>`:''}</div>`).join('')}</div></section>`;
+    return `<section class="pmideas"><div class="ih"><div><h2>More tools for this page</h2><p class="s">Proposed, not built yet. Change orders, submittals, RFIs, inspections, weekly foreman reports and meetings are now on each job above. Tell me which of these you want next.</p></div><span class="pmtag prop">Proposed · ${I.length} ideas</span></div>
+      <div class="pmgrid">${I.map(x=>`<div class="pmidea"><div class="t"><span class="n">${x[0]}</span><div><b>${x[1]}</b></div></div><p>${x[2]}</p><div class="why">Why: ${x[3]}</div>${x[4]?`<div class="ties">${x[4]}</div>`:''}</div>`).join('')}</div></section>`;
   },
 
   /* ---------- actions ---------- */
@@ -7709,6 +7705,7 @@ const PM = window.PM = {
     const dn = el.querySelector('#pmDone'); if(dn) dn.onclick = ()=>{ this.showDone = !this.showDone; this._force = true; this.render(); };
     const bk = el.querySelector('#pmBack'); if(bk) bk.onclick = ()=>{ this.sel = null; this._force = true; this.show(); };
     if(!j) return;
+    if(window.PMT) PMT.wire(el, j);
     const oj = el.querySelector('#pmOpenJob'); if(oj) oj.onclick = ()=>openJob(j.id);
     el.querySelectorAll('[data-pmtab]').forEach(b=>b.onclick=()=>{ this.tab = b.dataset.pmtab; this._force = true; this.render(); });
     if(!this.ed()){ el.querySelectorAll('.pmapp').forEach(d=>d.ontoggle=()=>{ if(d.open) this.openApp = d.dataset.appid; }); el.querySelectorAll('[data-pmprint]').forEach(b=>b.onclick=()=>{ const a = this.data(j).apps.find(x=>x.id===b.dataset.pmprint); if(a) this.print(j,a); }); return; }
@@ -7763,6 +7760,399 @@ const PM = window.PM = {
   const m = /^#pm(?:\/(.+))?$/.exec(location.hash);
   if(m) PM.show(m[1] ? decodeURIComponent(m[1]) : null);
 })();
+</script>
+<style id="pmtCss">/* v0.94 Project Manager job logs: change orders, submittals, RFIs, inspections, weekly foreman reports, meetings & action items.
+   Tokens only. Logs reuse what the app already has (linked change order jobs, j.submittals, j.rfis, j.foremanReports). */
+.pm .seg.pmsec{display:flex;flex-wrap:wrap;margin:0}
+.pm .seg.pmsec button{padding:8px 14px}
+.pm .seg .n.hot{background:color-mix(in srgb,var(--lost) 16%,var(--panel));color:var(--lost)}
+.pmth{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.pmth h3{margin:0 0 2px}
+.pmth .hint{margin:0}
+.pmth .btns{display:flex;gap:8px;flex-wrap:wrap}
+.pmkpi{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.pmkpi span{background:var(--fill);border:1px solid var(--line);border-radius:var(--rs);padding:6px 10px;font-size:12.5px;color:var(--ink2)}
+.pmkpi b{font-weight:650;color:var(--ink)}
+.pmkpi .hot{border-color:color-mix(in srgb,var(--lost) 40%,transparent);color:var(--lost)}
+.pmkpi .hot b{color:var(--lost)}
+.pmtbl select,.pmtbl textarea{width:100%;min-width:0;background:var(--field);border:1px solid var(--line2);border-radius:var(--rs);padding:6px 8px;color:var(--ink);font:inherit;font-size:14px}
+.pmtbl select:focus,.pmtbl textarea:focus,.pmmt textarea:focus,.pmmt input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
+.pmtbl td.nw{white-space:nowrap}
+.pmtbl .w-date{width:150px}
+.pmtbl .w-st{width:170px}
+.pmtbl .w-sm{width:96px}
+.pmtbl td.full b.t{font-weight:600}
+.pmtbl tr.off td{opacity:.6}
+.pmtbl .chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);white-space:nowrap}
+.pmtbl .chk input{width:16px;height:16px;padding:0;accent-color:var(--accent)}
+.pmtbl.rows thead{display:none}
+.pmtbl.rows,.pmtbl.rows tbody,.pmtbl.rows td{display:block;width:100%}
+.pmtbl.rows tr{border:1px solid var(--line);border-radius:var(--rs);padding:10px 12px;margin-bottom:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px;position:relative;align-items:start;background:color-mix(in srgb,var(--fill) 45%,transparent)}
+.pmtbl.rows td{border:0;padding:0;text-align:left!important;width:auto;min-width:0}
+.pmtbl.rows td[data-l]::before{content:attr(data-l);display:block;font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:3px}
+.pmtbl.rows td.full{grid-column:1/-1}
+.pmtbl.rows td.full.hasx{padding-right:34px}
+.pmtbl.rows td.x{position:absolute;top:6px;right:6px;width:auto}
+.pmtbl.rows td:empty{display:none}
+.pmtbl.rows td.act{align-self:end}
+.pmtbl.rows td.w2{grid-column:span 2}
+.pmtbl.rows input.r{text-align:left}
+.pmsub{font-size:11.5px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 6px}
+.pmnote{font-size:12.5px;color:var(--muted);margin:10px 0 0;line-height:1.5}
+.pmlatest{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
+.pmlatest div{border:1px solid var(--line);border-radius:var(--rs);padding:10px 12px;background:var(--fill);min-width:0}
+.pmlatest b{display:block;font-size:12.5px;margin-bottom:4px}
+.pmlatest p{margin:0;font-size:13px;color:var(--ink2);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+.pmlatest p.none{color:var(--muted)}
+.pmmt{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.pmmt+.pmmt{margin-top:10px}
+.pmmt>summary{list-style:none;cursor:pointer;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--panel);flex-wrap:wrap}
+.pmmt>summary::-webkit-details-marker{display:none}
+.pmmt[open]>summary{border-bottom:1px solid var(--line);background:var(--fill)}
+.pmmt>summary b{font-weight:650}
+.pmmt>summary .when{font-size:13px;color:var(--muted)}
+.pmmt .body{padding:14px;display:flex;flex-direction:column;gap:12px}
+.pmmt textarea,.pmmt .pmf input{width:100%;background:var(--field);border:1px solid var(--line2);border-radius:var(--rs);padding:8px 10px;color:var(--ink);font:inherit;font-size:14px}
+.pmmt .notes{white-space:pre-wrap;font-size:13.5px;color:var(--ink2);line-height:1.5}
+.pmtbl tr.done td.full b.t,.pmtbl tr.done td.full input{text-decoration:line-through;color:var(--muted)}
+@media (max-width:640px){
+  .pmtbl select,.pmtbl textarea,.pmmt textarea,.pmmt .pmf input{font-size:16px}
+  .pmtbl.rows tr{grid-template-columns:1fr 1fr}
+  .pm .seg.pmsec{flex-wrap:nowrap}
+  .pmth .btns{width:100%}
+  .pmth .btns .btn{flex:1}
+}
+</style>
+<script id="pmtJs">/* ==========================================================================
+   v0.94 PROJECT MANAGER job logs (picked from the "More tools" list: 1, 2, 3, 5, 6 as weekly foreman reports, 12)
+   Each awarded job on the Project Manager page gets: Billing | Change orders | Submittals | RFIs | Inspections |
+   Foreman reports | Meetings. Nothing is kept twice:
+     Change orders   = the linked change order jobs made with + New change order (+ earlier typed lines), read live.
+                       Extra on j.pm: pcos [{id,no,desc,from,noticed,rom,status,note}] possible changes before they are priced,
+                       coLog {<co job id>: {ref, note}} the GC's number / note for a change order.
+     Submittals      = j.submittals (same list as the job's Buyout & field card). Extra on j.pm: subx {<id>: {spec, need, lead}}.
+     RFIs            = j.rfis of the job and its change orders (made in the RFI maker). Read only here; opens the RFI maker.
+     Inspections     = j.pm.insp [{id,type,req,date,by,result,re,note}]
+     Foreman reports = j.foremanReports (the weekly report, with this job's own questions). Read only here; opens the report window.
+     Meetings        = j.pm.meet [{id,date,title,who,notes,items:[{id,text,owner,due,done}]}]
+   Who can change what: everything saved on j.pm follows the Project Manager page (owner, manager, estimator, project manager).
+   Things saved on the job itself (submittal lines, RFIs, foreman reports, new change orders) need an account that can edit jobs.
+   View-only accounts see it all and change nothing.
+   ========================================================================== */
+const PMT = window.PMT = {
+  SECS: [['bill','Billing'],['co','Change orders'],['sub','Submittals'],['rfi','RFIs'],['insp','Inspections'],['fr','Foreman reports'],['meet','Meetings']],
+  SUB_ST: ['Not submitted','Submitted','Approved','Approved as noted','Revise & resubmit','Rejected'],
+  PCO_ST: ['Watching','Notice sent to GC','Pricing','Made a change order','Dropped'],
+  INSP_ST: ['Requested','Scheduled','Passed','Failed','Partial pass','Cancelled'],
+  INSP_TYPES: ['Underground plumbing','Rough-in','Top-out','Water pressure test','Sewer / DWV test','Gas pressure test','Above ceiling','Backflow test','Fire stopping','Final'],
+  openMeet: null,
+  edJob(){ return !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canEdit()); },
+  d(j){ const p = PM.data(j); p.pcos = p.pcos||[]; p.coLog = p.coLog||{}; p.subx = p.subx||{}; p.insp = p.insp||[]; p.meet = p.meet||[]; return p; },
+  days(a, b){ if(!a) return null; const t = s => new Date(String(s).slice(0,10)+'T00:00:00'); const n = Math.round((t(b||today()) - t(a))/864e5); return isFinite(n) ? n : null; },
+  short(s){ return s ? fdate(s).replace(/, \d{4}$/,'') : '—'; },
+  cut(s, n){ s = String(s||'').replace(/\s+/g,' ').trim(); return s.length>n ? s.slice(0,n-1)+'…' : s; },
+
+  /* ---------- what each log holds ---------- */
+  cos(j){
+    const d = this.d(j);
+    const kids = childrenOf(j.id).map(c=>{ const st = coStatus(c.bidStatus), wait = st==='Pending' && c.bidStatus==='Bid Sent' ? this.days(c.sentDate) : null;
+      return {kind:'job', id:c.id, c, no:jid(c)||'', desc:c.name||'Change order', amt:+c.bidTotal||0, st, stage: st==='Pending' ? (c.bidStatus==='Bid Sent' ? 'Sent, waiting' : 'Pricing') : st, started:c.startDate||'', sent:c.sentDate||'', decided: st==='Approved' ? (c.awardDate||'') : '', wait, x:d.coLog[c.id]||{}}; });
+    const typed = (j.changeOrders||[]).map((c,i)=>({kind:'typed', id:'t'+i, no:c.no||'', desc:c.desc||'Change order', amt:+c.amount||0, st:c.status||'Pending', stage:c.status||'Pending', started:c.date||'', sent:c.date||'', decided:'', wait:null, x:{}}));
+    return kids.concat(typed);
+  },
+  rfis(j){
+    const out = []; [j].concat(childrenOf(j.id)).forEach(o=>(o.rfis||[]).forEach(r=>{
+      const ans = !!(r.resp && String(r.resp.text||'').trim()), st = ans ? 'Answered' : r.made ? 'Open' : 'Draft';
+      out.push({o, r, st, open: st==='Open' ? this.days(r.date) : null}); }));
+    return out.sort((a,b)=>String(a.r.no||'').localeCompare(String(b.r.no||''), 'en', {numeric:true}));
+  },
+  reports(j){ return (j.foremanReports||[]).slice().sort((a,b)=>String(b.week||'').localeCompare(String(a.week||'')) || String(b.at||'').localeCompare(String(a.at||''))); },
+  actions(j){ const out = []; this.d(j).meet.forEach(m=>(m.items||[]).forEach(a=>out.push({m, a}))); return out; },
+  counts(j){
+    const d = this.d(j), t = today();
+    const C = this.cos(j).filter(x=>x.st==='Pending'), P = d.pcos.filter(p=>!/^(Made|Dropped)/.test(p.status||''));
+    const S = (j.submittals||[]).filter(s=>s.status==='Submitted' || s.status==='Revise & resubmit');
+    const R = this.rfis(j).filter(x=>x.st==='Open');
+    const I = d.insp.filter(x=>/^(Requested|Scheduled|Failed)/.test(x.result||'Requested') && !(x.result==='Failed' && x.reDone));
+    const A = this.actions(j).filter(x=>!x.a.done);
+    const F = this.reports(j), late = F.length && !j.completedDate ? this.days(F[0].week) : null;
+    return {
+      co:  {n: C.length + P.length, hot: C.some(x=>x.wait!=null && x.wait>14)},
+      sub: {n: S.length, hot: S.some(s=>s.status==='Revise & resubmit' || (this.days(s.sent)||0)>14)},
+      rfi: {n: R.length, hot: R.some(x=>(x.open||0)>7)},
+      insp:{n: I.length, hot: I.some(x=>x.result==='Failed')},
+      fr:  {n: F.length, hot: late!=null && late>10},
+      meet:{n: A.length, hot: A.some(x=>x.a.due && x.a.due<t)}
+    };
+  },
+  segHTML(j){
+    const n = this.counts(j);
+    return `<div class="seg pmsec" role="tablist" aria-label="Job sections">${this.SECS.map(([k,l])=>`<button type="button" role="tab" aria-selected="${PM.sec===k}" class="${PM.sec===k?'on':''}" data-pmsec="${k}">${l}${n[k]&&n[k].n?` <span class="n ${n[k].hot?'hot':''}">${n[k].n}</span>`:''}</button>`).join('')}</div>`;
+  },
+  html(j, sec){ return ({co:this.coHTML, sub:this.subHTML, rfi:this.rfiHTML, insp:this.inspHTML, fr:this.frHTML, meet:this.meetHTML}[sec]||this.coHTML).call(this, j); },
+
+  /* ---------- small builders ---------- */
+  inp(list, id, k, val, ed, o={}){
+    const a = `data-pmt="${list}" data-id="${esc(id)}" data-k="${k}"${o.mid?` data-mid="${esc(o.mid)}"`:''}`;
+    if(!ed) return o.type==='date' ? `<span class="num">${val?this.short(val):'—'}</span>` : o.type==='money' ? `<span class="num">${val!==''&&val!=null?money(val):'—'}</span>` : o.type==='check' ? (val?'Yes':'—') : `<span>${esc(val||'—')}</span>`;
+    if(o.type==='select') return `<select ${a} aria-label="${esc(o.label||k)}">${o.list.map(x=>`<option ${x===val?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+    if(o.type==='check') return `<label class="chk"><input type="checkbox" ${a} ${val?'checked':''}> ${esc(o.label||'')}</label>`;
+    if(o.type==='area') return `<textarea rows="${o.rows||3}" ${a} placeholder="${esc(o.ph||'')}" aria-label="${esc(o.label||k)}">${esc(val||'')}</textarea>`;
+    if(o.type==='money') return `<input class="r num" type="number" step="any" inputmode="decimal" ${a} value="${val!==''&&val!=null?esc(val):''}" placeholder="${esc(o.ph||'0')}" aria-label="${esc(o.label||k)}">`;
+    return `<input type="${o.type||'text'}" ${a} value="${esc(val||'')}" placeholder="${esc(o.ph||'')}" aria-label="${esc(o.label||k)}" ${o.dl?`list="${o.dl}"`:''}>`;
+  },
+  tag(cls, t){ return `<span class="pmtag ${cls}">${esc(t)}</span>`; },
+  del(list, id, label, mid){ return `<td class="x"><button type="button" class="pmx" data-pmtdel="${list}" data-id="${esc(id)}"${mid?` data-mid="${esc(mid)}"`:''} title="${esc(label)}" aria-label="${esc(label)}">✕</button></td>`; },
+  head(title, hint, btns){ return `<div class="pmth"><div><h3>${title}</h3><p class="hint">${hint}</p></div>${btns?`<div class="btns">${btns}</div>`:''}</div>`; },
+
+  /* ---------- 1 change order log ---------- */
+  coHTML(j){
+    const d = this.d(j), ed = PM.ed(), edJob = this.edJob(), L = this.cos(j);
+    const sum = st => L.filter(x=>x.st===st).reduce((a,x)=>a+x.amt,0), cnt = st => L.filter(x=>x.st===st).length;
+    const pend = L.filter(x=>x.st==='Pending'), oldest = Math.max(0, ...pend.map(x=>x.wait||0));
+    const live = d.pcos.filter(p=>!/^(Made|Dropped)/.test(p.status||'')), rom = live.reduce((a,p)=>a+(+p.rom||0),0);
+    const stTag = x => x.st==='Approved' ? this.tag('ok','Approved') : x.st==='Rejected' ? this.tag('late','Rejected') : x.stage==='Sent, waiting' ? this.tag('due', 'Sent' + (x.wait!=null ? ' · ' + x.wait + ' day' + (x.wait===1?'':'s') + ' waiting' : '')) : this.tag('draft','Pricing');
+    const rows = L.map(x=>`<tr>
+        <td class="nw num" data-l="CO #">${esc(x.no)||'—'}</td>
+        <td class="full"><b class="t">${esc(x.desc)}</b>${x.kind==='typed'?'<small class="sub">Earlier typed line</small>':''}</td>
+        <td class="r num" data-l="Amount">${money(x.amt)}</td>
+        <td class="nw" data-l="Status">${stTag(x)}</td>
+        <td class="nw num" data-l="Sent">${x.sent?this.short(x.sent):'—'}</td>
+        <td data-l="GC's CO # / note">${x.kind==='job' ? this.inp('colog', x.id, 'ref', x.x.ref, ed, {ph:"GC's number or note", label:"GC's change order number or note"}) : ''}</td>
+        <td class="nw">${x.kind==='job' ? `<button type="button" class="btn sm" data-pmtopen="${esc(x.id)}">Open</button>` : ''}</td>
+      </tr>`).join('');
+    const prow = p => { const off = /^(Made|Dropped)/.test(p.status||''); return `<tr class="${off?'off':''}">
+        <td class="full ${ed?'hasx':''}">${ed ? this.inp('pco', p.id, 'desc', p.desc, true, {ph:'What changed (e.g. owner added 2 hose bibs at dock)', label:'What changed'}) : `<b class="t">${esc(p.desc||'—')}</b>`}</td>
+        <td data-l="No.">${this.inp('pco', p.id, 'no', p.no, ed, {label:'Number'})}</td>
+        <td class="w2" data-l="Came from">${this.inp('pco', p.id, 'from', p.from, ed, {ph:'RFI 004, GC email, field', label:'Where it came from'})}</td>
+        <td class="w-date" data-l="First noticed">${this.inp('pco', p.id, 'noticed', p.noticed, ed, {type:'date', label:'First noticed'})}</td>
+        <td class="w-amt r" data-l="Rough amount">${this.inp('pco', p.id, 'rom', p.rom, ed, {type:'money', label:'Rough amount'})}</td>
+        <td class="w-st" data-l="Status">${ed ? this.inp('pco', p.id, 'status', p.status||'Watching', ed, {type:'select', list:this.PCO_ST, label:'Status'}) : this.tag(off?'':'due', p.status||'Watching')}</td>
+        <td class="nw act">${edJob && !off ? `<button type="button" class="btn sm" data-pmtmkco="${esc(p.id)}">Price it</button>` : ''}</td>
+        ${ed?this.del('pco', p.id, 'Remove possible change'):''}
+      </tr>`; };
+    const missing = PM.has(j) ? PM.approvedCOs(j).filter(x=>!d.sov.some(l=>l.src===x.key)) : [];
+    return `<div class="pmcard">${this.head('Change order log', 'Every change from first notice to approved. Priced change orders are the ones made with + New change order.', edJob ? `<button type="button" class="btn primary" id="pmtNewCO">+ New change order</button>` : '')}
+      <div class="pmkpi"><span>Approved <b class="num">${money(sum('Approved'))}</b> · ${cnt('Approved')}</span><span class="${oldest>14?'hot':''}">Pending <b class="num">${money(sum('Pending'))}</b> · ${cnt('Pending')}${oldest?` · oldest ${oldest} days`:''}</span>${cnt('Rejected')?`<span>Rejected <b class="num">${money(sum('Rejected'))}</b> · ${cnt('Rejected')}</span>`:''}<span>Not priced yet <b class="num">${money(rom)}</b> · ${live.length}</span></div>
+      <div class="pmscroll"><table class="pmtbl stack"><thead><tr><th>CO #</th><th>Change order</th><th class="r">Amount</th><th>Status</th><th>Sent</th><th>GC's CO # / note</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td class="full" colspan="7" style="color:var(--muted)">No change orders on this job yet.</td></tr>`}</tbody></table></div>
+      ${missing.length && ed ? `<div class="pmwarn">🔁 <span>${missing.length} approved change order${missing.length>1?'s are':' is'} not on the schedule of values yet. <button type="button" class="btn sm" id="pmtSyncCO" style="margin-left:6px">Add to schedule of values</button></span></div>` : ''}
+      <div class="pmsub">Possible changes, not priced yet</div>
+      <div><table class="pmtbl rows"><thead><tr><th>No.</th><th>What changed</th><th>Came from</th><th>First noticed</th><th class="r">Rough amount</th><th>Status</th><th></th>${ed?'<th></th>':''}</tr></thead>
+        <tbody>${d.pcos.map(prow).join('') || `<tr><td class="full" colspan="8" style="color:var(--muted)">Nothing waiting. Log a change here the day you hear about it, before it is priced.</td></tr>`}</tbody></table></div>
+      ${ed?`<div class="pmbtns pmedit"><button type="button" class="btn" id="pmtAddPco">+ Possible change</button></div>`:''}
+    </div>`;
+  },
+
+  /* ---------- 2 submittal log ---------- */
+  subHTML(j){
+    const d = this.d(j), ed = PM.ed(), edJob = this.edJob(), L = j.submittals||[];
+    const docs = (typeof docsOf==='function' ? docsOf(j) : []).concat(j.quotePdfs||[]);
+    const ok = s => /^Approved/.test(s.status||''), out = L.filter(s=>s.status==='Submitted');
+    const lead = L.filter(s=>(d.subx[s.id]||{}).lead && !ok(s));
+    const cls = s => ok(s) ? 'ok' : s.status==='Submitted' ? 'sent' : /^(Revise|Rejected)/.test(s.status||'') ? 'late' : 'draft';
+    const rows = L.map(s=>{ const x = d.subx[s.id]||{}, w = s.status==='Submitted' ? this.days(s.sent) : null, f = s.file && docs.find(e=>e.id===s.file);
+      return `<tr>
+        <td class="full ${edJob?'hasx':''}">${edJob ? this.inp('sub', s.id, 'item', s.item, true, {ph:'What it is (e.g. Fixtures, Valves, Water heater)', label:'Submittal'}) : `<b class="t">${esc(s.item||'—')}</b>`}${x.lead && !ok(s) ? '<div style="margin-top:5px"><span class="pmtag late">Long lead, not approved</span></div>' : ''}</td>
+        <td data-l="No.">${this.inp('sub', s.id, 'no', s.no, edJob, {label:'Submittal number'})}</td>
+        <td class="w-sm" data-l="Spec section">${this.inp('subx', s.id, 'spec', x.spec, ed, {ph:'22 40 00', label:'Spec section'})}</td>
+        <td class="w-st" data-l="Status">${edJob ? this.inp('sub', s.id, 'status', s.status||'Not submitted', true, {type:'select', list:this.SUB_ST, label:'Status'}) : this.tag(cls(s), s.status||'Not submitted')}</td>
+        <td class="w-date" data-l="Sent to GC">${this.inp('sub', s.id, 'sent', s.sent, edJob, {type:'date', label:'Sent to GC'})}${w!=null && w>0 ? `<small class="sub" style="${w>14?'color:var(--lost)':''}">${w} day${w===1?'':'s'} out</small>` : ''}</td>
+        <td class="w-date" data-l="Returned">${this.inp('sub', s.id, 'back', s.back, edJob, {type:'date', label:'Returned'})}</td>
+        <td class="w-date" data-l="Needed on site">${this.inp('subx', s.id, 'need', x.need, ed, {type:'date', label:'Needed on site'})}</td>
+        <td class="nw" data-l="Long lead">${this.inp('subx', s.id, 'lead', x.lead, ed, {type:'check', label:'Long lead'})}</td>
+        <td class="w2" data-l="Stamp / comments">${this.inp('sub', s.id, 'note', s.note, edJob, {ph:'e.g. Reviewed, 7 comments', label:'Stamp or comments'})}</td>
+        <td class="nw act">${f && f.url ? `<a class="btn sm" href="${esc(f.url)}" target="_blank" rel="noopener">File</a>` : ''}</td>
+        ${edJob?this.del('sub', s.id, 'Delete submittal'):''}
+      </tr>`; }).join('');
+    return `<div class="pmcard">${this.head('Submittal log', 'What has gone to the GC and what came back. Material is not released until it is approved.', (edJob?`<button type="button" class="btn primary" id="pmtAddSub">+ Submittal</button>`:'') + `<button type="button" class="btn" data-pmtjob="1">Open job</button>`)}
+      <div class="pmkpi"><span>Approved <b>${L.filter(ok).length}</b> of ${L.length}</span><span class="${out.some(s=>(this.days(s.sent)||0)>14)?'hot':''}">Out for review <b>${out.length}</b></span><span class="${L.some(s=>s.status==='Revise & resubmit')?'hot':''}">Revise &amp; resubmit <b>${L.filter(s=>s.status==='Revise & resubmit').length}</b></span><span class="${lead.length?'hot':''}">Long lead waiting <b>${lead.length}</b></span></div>
+      <div><table class="pmtbl rows"><thead><tr><th>No.</th><th>Submittal</th><th>Spec</th><th>Status</th><th>Sent to GC</th><th>Returned</th><th>Needed on site</th><th>Long lead</th><th>Stamp / comments</th><th></th>${edJob?'<th></th>':''}</tr></thead>
+        <tbody>${rows || `<tr><td class="full" colspan="11" style="color:var(--muted)">No submittals logged yet.</td></tr>`}</tbody></table></div>
+      <p class="pmnote">Same list as the Submittals tab in the job's Buyout &amp; field card, where each one's "Covers" words and PDF are set.${ed && !edJob ? ' Your account can fill in spec section, needed on site and long lead here; the other columns are changed by an account that can edit jobs.' : ''}</p>
+    </div>`;
+  },
+
+  /* ---------- 3 RFI log ---------- */
+  rfiHTML(j){
+    const edJob = this.edJob(), L = this.rfis(j);
+    const n = st => L.filter(x=>x.st===st).length, old = Math.max(0, ...L.map(x=>x.open||0));
+    const imp = r => { const c = r.costTbd ? 'Cost TBD' : String(r.cost||'').trim() ? 'Cost ' + String(r.cost).trim() : '', s = r.schedTbd ? 'Schedule TBD' : String(r.sched||'').trim() ? 'Schedule ' + String(r.sched).trim() : ''; return [c, s].filter(Boolean).join(' · '); };
+    const rows = L.map(x=>{ const r = x.r, id = x.o.id + '|' + r.id;
+      return `<tr>
+        <td class="nw num" data-l="RFI #">${esc(r.no||'—')}</td>
+        <td class="full"><b class="t">${esc(r.subject||'No subject yet')}</b>${x.o!==j?`<small class="sub">On ${esc(x.o.name||'change order')}</small>`:''}${x.st==='Answered' ? `<small class="sub">Answer: ${esc(this.cut(r.resp.text, 140))}</small>` : ''}</td>
+        <td data-l="Sent to">${esc(this.cut(r.to, 40))||'—'}</td>
+        <td class="nw num" data-l="Date">${r.date?this.short(r.date):'—'}</td>
+        <td class="nw" data-l="Status">${x.st==='Answered' ? this.tag('ok', 'Answered' + (r.resp.date ? ' ' + this.short(r.resp.date) : '')) : x.st==='Open' ? this.tag((x.open||0)>7?'late':'due', 'Open' + (x.open!=null ? ' · ' + x.open + ' day' + (x.open===1?'':'s') : '')) : this.tag('draft','Draft')}</td>
+        <td data-l="Cost / schedule">${esc(imp(r))||'—'}</td>
+        <td class="nw"><button type="button" class="btn sm" data-pmtrfi="${esc(id)}">Open</button>${edJob ? ` <button type="button" class="btn sm" data-pmtrfico="${esc(id)}" title="Start a change order from this RFI">Change order</button>` : ''}</td>
+      </tr>`; }).join('');
+    return `<div class="pmcard">${this.head('RFI log', 'Every question sent, who has it and how long it has been open. RFIs are written in the RFI maker.', `<button type="button" class="btn ${edJob?'primary':''}" id="pmtRfi">${edJob ? (L.length ? 'RFI maker' : '+ New RFI') : 'Open RFI log'}</button>`)}
+      <div class="pmkpi"><span class="${old>7?'hot':''}">Open <b>${n('Open')}</b>${old?` · oldest ${old} days`:''}</span><span>Answered <b>${n('Answered')}</b></span><span>Drafts <b>${n('Draft')}</b></span></div>
+      <div class="pmscroll"><table class="pmtbl stack"><thead><tr><th>RFI #</th><th>Subject</th><th>Sent to</th><th>Date</th><th>Status</th><th>Cost / schedule</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td class="full" colspan="7" style="color:var(--muted)">No RFIs on this job yet.</td></tr>`}</tbody></table></div>
+      <p class="pmnote">Open = the Word and PDF have been made and no answer is typed in yet. Type the answer in the RFI's Response section to close it.</p>
+    </div>`;
+  },
+
+  /* ---------- 5 inspections ---------- */
+  inspHTML(j){
+    const d = this.d(j), ed = PM.ed(), L = d.insp, t = today();
+    const cls = r => r==='Passed' ? 'ok' : r==='Failed' ? 'late' : r==='Scheduled' ? 'sent' : r==='Partial pass' ? 'due' : 'draft';
+    const up = L.filter(x=>/^(Requested|Scheduled)/.test(x.result||'Requested')), fail = L.filter(x=>x.result==='Failed' && !x.reDone);
+    const next = up.filter(x=>x.date && x.date>=t).sort((a,b)=>a.date.localeCompare(b.date))[0];
+    const rows = L.map(x=>`<tr>
+        <td class="full ${ed?'hasx':''}">${ed ? this.inp('insp', x.id, 'type', x.type, true, {ph:'Which inspection', dl:'pmtInspTypes', label:'Inspection'}) : `<b class="t">${esc(x.type||'—')}</b>`}</td>
+        <td class="w-date" data-l="Asked for">${this.inp('insp', x.id, 'req', x.req, ed, {type:'date', label:'Date asked for'})}</td>
+        <td class="w-date" data-l="Inspection date">${this.inp('insp', x.id, 'date', x.date, ed, {type:'date', label:'Inspection date'})}</td>
+        <td data-l="Inspector">${this.inp('insp', x.id, 'by', x.by, ed, {ph:'Name, city or county', label:'Inspector'})}</td>
+        <td class="w-st" data-l="Result">${ed ? this.inp('insp', x.id, 'result', x.result||'Requested', true, {type:'select', list:this.INSP_ST, label:'Result'}) : this.tag(cls(x.result), x.result||'Requested')}</td>
+        <td class="w-date" data-l="Re-inspection">${x.result==='Failed' || x.re ? this.inp('insp', x.id, 're', x.re, ed, {type:'date', label:'Re-inspection date'}) + (x.result==='Failed' ? `<div style="margin-top:4px">${this.inp('insp', x.id, 'reDone', x.reDone, ed, {type:'check', label:'Passed on re-inspection'})}</div>` : '') : ''}</td>
+        <td class="w2" data-l="Notes">${this.inp('insp', x.id, 'note', x.note, ed, {ph:'Permit #, what failed, who met the inspector', label:'Notes'})}</td>
+        ${ed?this.del('insp', x.id, 'Remove inspection'):''}
+      </tr>`).join('');
+    return `<div class="pmcard">${this.head('Inspections', 'Each inspection from the request to pass or fail, with re-inspections.', ed ? `<button type="button" class="btn primary pmedit" id="pmtAddInsp">+ Inspection</button>` : '')}
+      <div class="pmkpi"><span>Passed <b>${L.filter(x=>x.result==='Passed' || x.reDone).length}</b> of ${L.length}</span><span>Coming up <b>${up.length}</b>${next?` · next ${this.short(next.date)}`:''}</span><span class="${fail.length?'hot':''}">Failed, not cleared <b>${fail.length}</b></span></div>
+      <datalist id="pmtInspTypes">${this.INSP_TYPES.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+      <div><table class="pmtbl rows"><thead><tr><th>Inspection</th><th>Asked for</th><th>Inspection date</th><th>Inspector</th><th>Result</th><th>Re-inspection</th><th>Notes</th>${ed?'<th></th>':''}</tr></thead>
+        <tbody>${rows || `<tr><td class="full" colspan="8" style="color:var(--muted)">No inspections logged yet.</td></tr>`}</tbody></table></div>
+      ${ed && !L.length ? `<div class="pmbtns pmedit"><button type="button" class="btn" id="pmtInspStd">Add the usual plumbing inspections</button></div>` : ''}
+    </div>`;
+  },
+
+  /* ---------- 6 weekly foreman reports ---------- */
+  frHTML(j){
+    const edJob = this.edJob(), L = this.reports(j), last = L[0], hasFR = !!window.FR;
+    const secs = r => hasFR ? FR.secsOf(j, r) : [{k:'done',t:'What was complete this week:'},{k:'next',t:'Where are we going next:'},{k:'holds',t:'Any hold-ups/ Delays encountered:'},{k:'outages',t:'Scheduled downtimes/ outages.'}];
+    const ago = last && last.week ? this.days(last.week) : null, late = ago!=null && ago>10 && !j.completedDate;
+    const qs = hasFR ? FR.secs(j) : [], own = Array.isArray(j.frSecs) && j.frSecs.length;
+    const st = r => r.src==='upload' ? this.tag('sent','Uploaded') : r.made ? this.tag('ok','Made') : this.tag('draft','Draft');
+    const rows = L.map(r=>`<tr>
+        <td class="nw" data-l="Week ending"><b class="t num">${r.week?fdate(r.week):'—'}</b></td>
+        <td data-l="Foreman">${esc(r.foreman||'—')}</td>
+        <td class="nw" data-l="Status">${st(r)}</td>
+        <td class="full" data-l="Hold-ups / delays">${esc(this.cut(r.holds, 160))||'<span style="color:var(--muted)">None noted</span>'}</td>
+        <td data-l="Outages">${esc(this.cut(r.outages, 110))||'<span style="color:var(--muted)">None noted</span>'}</td>
+        <td class="nw"><button type="button" class="btn sm" data-pmtfr="${esc(r.id)}">Open</button></td>
+      </tr>`).join('');
+    return `<div class="pmcard">${this.head('Weekly foreman reports', "The foreman's weekly report for this job, newest first. Reports are made or uploaded in the Foreman's report window.", hasFR ? `<button type="button" class="btn ${edJob?'primary':''}" id="pmtFr">${edJob ? (L.length ? "Foreman's reports" : '+ New weekly report') : "Open foreman's reports"}</button>` : '')}
+      <div class="pmkpi"><span>Reports <b>${L.length}</b></span><span class="${late?'hot':''}">Last week ending <b>${last && last.week ? this.short(last.week) : '—'}</b>${ago!=null && ago>0 ? ` · ${ago} days ago` : ''}</span>${qs.length?`<span>${own?'This job\'s own questions':'Standard questions'} <b>${qs.length}</b></span>`:''}</div>
+      ${late ? `<div class="pmwarn" style="margin:0 0 12px">⚠️ <span>No report since the week ending ${fdate(last.week)}. Ask the foreman for this week's.</span></div>` : ''}
+      <div class="pmscroll"><table class="pmtbl stack"><thead><tr><th>Week ending</th><th>Foreman</th><th>Status</th><th>Hold-ups / delays</th><th>Outages</th><th></th></tr></thead>
+        <tbody>${rows || `<tr><td class="full" colspan="6" style="color:var(--muted)">No weekly reports on this job yet.</td></tr>`}</tbody></table></div>
+      ${last ? `<div class="pmsub">Latest report · week ending ${last.week?fdate(last.week):'—'}${last.foreman?' · '+esc(last.foreman):''}</div>
+        <div class="pmlatest">${secs(last).map(s=>{ const v = String(last[s.k]||'').trim(); return `<div><b>${esc(s.t)}</b><p class="${v?'':'none'}">${v?esc(v):'Nothing written'}</p></div>`; }).join('')}</div>` : ''}
+    </div>`;
+  },
+
+  /* ---------- 12 meetings & action items ---------- */
+  meetHTML(j){
+    const d = this.d(j), ed = PM.ed(), t = today();
+    const M = d.meet.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+    const A = this.actions(j), open = A.filter(x=>!x.a.done), late = open.filter(x=>x.a.due && x.a.due<t);
+    if(this.openMeet && !M.some(m=>m.id===this.openMeet)) this.openMeet = null;
+    const cur = this.openMeet || (M[0] && M[0].id);
+    const dueTag = a => a.done ? this.tag('ok','Done') : !a.due ? '' : a.due<t ? this.tag('late','Late · ' + this.short(a.due)) : this.tag(this.days(t, a.due)<=7?'due':'', 'Due ' + this.short(a.due));
+    const openRows = open.sort((x,y)=>String(x.a.due||'9999').localeCompare(String(y.a.due||'9999'))).map(({m,a})=>`<tr>
+        <td class="full"><b class="t">${esc(a.text||'Action item')}</b><small class="sub">From ${esc(m.title||'meeting')} ${m.date?this.short(m.date):''}</small></td>
+        <td data-l="Who owes it">${esc(a.owner||'—')}</td>
+        <td class="nw" data-l="Due">${dueTag(a) || '—'}</td>
+        <td class="nw">${ed ? this.inp('ai', a.id, 'done', a.done, true, {type:'check', label:'Done', mid:m.id}) : ''}</td>
+      </tr>`).join('');
+    const item = (m, a) => `<tr class="${a.done?'done':''}">
+        <td class="full ${ed?'hasx':''}">${ed ? this.inp('ai', a.id, 'text', a.text, true, {ph:'What has to happen', label:'Action item', mid:m.id}) : `<b class="t">${esc(a.text||'—')}</b>`}</td>
+        <td data-l="Who owes it">${this.inp('ai', a.id, 'owner', a.owner, ed, {ph:'Us, GC, engineer, name', label:'Who owes it', mid:m.id, dl:'ctList'})}</td>
+        <td class="w-date" data-l="Due">${this.inp('ai', a.id, 'due', a.due, ed, {type:'date', label:'Due', mid:m.id})}${!ed || a.done ? '' : a.due && a.due<t ? '<small class="sub" style="color:var(--lost)">Late</small>' : ''}</td>
+        <td class="nw act">${ed ? this.inp('ai', a.id, 'done', a.done, true, {type:'check', label:'Done', mid:m.id}) : a.done ? this.tag('ok','Done') : ''}</td>
+        ${ed?this.del('ai', a.id, 'Remove action item', m.id):''}
+      </tr>`;
+    const meet = m => { const its = m.items||[], op = its.filter(a=>!a.done).length;
+      return `<details class="pmmt" data-meet="${esc(m.id)}" ${m.id===cur?'open':''}>
+        <summary><span><b>${esc(m.title||'Meeting')}</b> <span class="when">· ${m.date?fdate(m.date):'No date'}</span></span><span>${op ? this.tag(its.some(a=>!a.done && a.due && a.due<t)?'late':'due', op + ' open') : its.length ? this.tag('ok','All done') : this.tag('', 'No action items')}</span></summary>
+        <div class="body">
+          <div class="pmf">
+            <div><label>Date</label>${ed ? this.inp('meet', m.id, 'date', m.date, true, {type:'date', label:'Meeting date'}) : `<div class="ro">${m.date?fdate(m.date):'—'}</div>`}</div>
+            <div><label>Meeting</label>${ed ? this.inp('meet', m.id, 'title', m.title, true, {ph:'Weekly GC meeting', label:'Meeting name'}) : `<div class="ro">${esc(m.title||'—')}</div>`}</div>
+            <div class="wide"><label>Who was there</label>${ed ? this.inp('meet', m.id, 'who', m.who, true, {ph:'Names, companies', label:'Who was there'}) : `<div class="ro">${esc(m.who||'—')}</div>`}</div>
+            <div class="wide"><label>Notes</label>${ed ? this.inp('meet', m.id, 'notes', m.notes, true, {type:'area', rows:4, ph:'What was said: schedule, coordination, problems, decisions', label:'Notes'}) : `<div class="notes">${esc(m.notes||'—')}</div>`}</div>
+          </div>
+          <div><div class="pmsub" style="margin-top:0">Action items</div>
+          <div><table class="pmtbl rows"><thead><tr><th>Done</th><th>What has to happen</th><th>Who owes it</th><th>Due</th>${ed?'<th></th>':''}</tr></thead>
+            <tbody>${its.map(a=>item(m,a)).join('') || `<tr><td class="full" colspan="5" style="color:var(--muted)">No action items from this meeting.</td></tr>`}</tbody></table></div>
+          ${ed?`<div class="pmbtns pmedit"><button type="button" class="btn" data-pmtaddai="${esc(m.id)}">+ Action item</button><button type="button" class="btn ghost" data-pmtdel="meet" data-id="${esc(m.id)}" style="margin-left:auto;color:var(--lost)">Delete meeting</button></div>`:''}</div>
+        </div></details>`; };
+    return `<div class="pmcard">${this.head('Meetings & action items', 'Notes from each GC or owner meeting, and who owes what by when.', `<button type="button" class="btn" data-pmtchat="1">Job chat</button>` + (ed ? `<button type="button" class="btn primary pmedit" id="pmtAddMeet">+ Meeting</button>` : ''))}
+      <div class="pmkpi"><span>Meetings <b>${M.length}</b></span><span>Open action items <b>${open.length}</b></span><span class="${late.length?'hot':''}">Late <b>${late.length}</b></span></div>
+      ${open.length ? `<div class="pmsub" style="margin-top:0">Open action items, all meetings</div><div class="pmscroll"><table class="pmtbl stack"><thead><tr><th>What has to happen</th><th>Who owes it</th><th>Due</th><th>${ed?'Done':''}</th></tr></thead><tbody>${openRows}</tbody></table></div>` : ''}
+    </div>
+    ${M.length ? `<div>${M.map(meet).join('')}</div>` : `<div class="pmcard pmempty"><b>No meetings logged yet</b>${ed?'Press + Meeting after the next GC meeting and type who owes what.':'Nothing has been logged for this job.'}</div>`}`;
+  },
+
+  /* ---------- actions ---------- */
+  startCO(j, name, desc){
+    if(typeof newChangeOrder!=='function') return;
+    newChangeOrder(j.id);
+    const m = document.getElementById('newCO'); if(m) m.classList.add('open');
+    setTimeout(()=>{ const n = document.getElementById('ncoName'), t = document.getElementById('ncoDesc'); if(n && name && !n.value) n.value = name; if(t && desc && !t.value) t.value = desc; if(n) n.dispatchEvent(new Event('input', {bubbles:true})); }, 40);
+  },
+  wire(el, j){
+    el.querySelectorAll('[data-pmsec]').forEach(b=>b.onclick=()=>{ PM.sec = b.dataset.pmsec; PM._force = true; PM.render(); });
+    if(!j || PM.sec==='bill') return;
+    const d = this.d(j), ed = PM.ed(), edJob = this.edJob(), commit = ()=>{ PM._force = true; PM.save(); };
+    const q = (s, fn) => el.querySelectorAll(s).forEach(fn), one = (s, fn) => { const b = el.querySelector(s); if(b) b.onclick = fn; };
+    const focusLast = sel => setTimeout(()=>{ const ins = document.querySelectorAll('#pmPage ' + sel); if(ins.length) ins[ins.length-1].focus(); }, 30);
+    /* things any account can do: open the windows that already exist */
+    q('[data-pmtopen]', b=>b.onclick=()=>openJob(b.dataset.pmtopen));
+    q('[data-pmtjob]', b=>b.onclick=()=>openJob(j.id));
+    q('[data-pmtchat]', b=>b.onclick=()=>{ try{ if(window.JobSections) JobSections.set('chat', true, true); if(typeof JobChat!=='undefined') JobChat.scrollTo = j.id; }catch(_){} openJob(j.id); });
+    const rfiOf = k => { const [oid, rid] = k.split('|'), o = Store.get(oid); return o ? {o, r:(o.rfis||[]).find(x=>x.id===rid)} : {}; };
+    one('#pmtRfi', ()=>window.openRfi && openRfi(j));
+    q('[data-pmtrfi]', b=>b.onclick=()=>{ const x = rfiOf(b.dataset.pmtrfi); if(x.o && window.openRfi) openRfi(x.o, x.r && x.r.id); });
+    one('#pmtFr', ()=>window.openForemanReport && openForemanReport(j));
+    q('[data-pmtfr]', b=>b.onclick=()=>window.openForemanReport && openForemanReport(j, b.dataset.pmtfr));
+    q('.pmmt', m=>m.ontoggle=()=>{ if(m.open) this.openMeet = m.dataset.meet; });
+    /* job edits (accounts that can edit jobs) */
+    if(edJob){
+      one('#pmtNewCO', ()=>this.startCO(j));
+      q('[data-pmtmkco]', b=>b.onclick=()=>{ const p = d.pcos.find(x=>x.id===b.dataset.pmtmkco); if(!p) return; if(ed){ p.status = 'Pricing'; Store.save(); } this.startCO(j, String(p.desc||'').toUpperCase().slice(0,80), [p.desc, p.from ? 'From: ' + p.from : ''].filter(Boolean).join('. ')); });
+      q('[data-pmtrfico]', b=>b.onclick=()=>{ const x = rfiOf(b.dataset.pmtrfico); if(!x.r) return; this.startCO(j, ('RFI ' + (x.r.no||'') + ' ' + (x.r.subject||'')).trim().toUpperCase().slice(0,80), 'Per RFI ' + (x.r.no||'') + (x.r.subject ? ': ' + x.r.subject : '') + (x.r.resp && x.r.resp.text ? '. Answer: ' + this.cut(x.r.resp.text, 300) : '')); });
+      one('#pmtAddSub', ()=>{ const L = j.submittals = j.submittals||[]; L.push({id:PM.rid(), no:String(L.length+1).padStart(2,'0'), item:'', covers:'', status:'Not submitted', sent:'', back:'', note:'', file:''}); commit(); focusLast('[data-pmt="sub"][data-k="item"]'); });
+    }
+    if(!ed && !edJob) return;
+    const lists = {pco:()=>d.pcos, insp:()=>d.insp, meet:()=>d.meet, sub:()=>j.submittals||[]};
+    const find = i => { const L = i.dataset.pmt;
+      if(L==='ai'){ const m = d.meet.find(x=>x.id===i.dataset.mid); return m ? (m.items||[]).find(a=>a.id===i.dataset.id) : null; }
+      if(L==='subx') return d.subx[i.dataset.id] = d.subx[i.dataset.id]||{};
+      if(L==='colog') return d.coLog[i.dataset.id] = d.coLog[i.dataset.id]||{};
+      return lists[L] ? lists[L]().find(x=>x.id===i.dataset.id) : null; };
+    q('[data-pmt]', i=>i.onchange=()=>{ const L = i.dataset.pmt, k = i.dataset.k;
+      if(L==='sub' ? !edJob : !ed) return;
+      const o = find(i); if(!o) return;
+      let v = i.type==='checkbox' ? i.checked : i.value; if(typeof v==='string' && i.tagName!=='TEXTAREA') v = v.trim();
+      if(k==='rom') v = v==='' ? '' : PM.r2(v);
+      o[k] = v;
+      if(L==='sub' && k==='status'){ if(v==='Submitted' && !o.sent) o.sent = today(); if(/^(Approved|Revise|Rejected)/.test(v) && !o.back) o.back = today(); }
+      if(L==='insp' && k==='result' && v!=='Failed'){ o.reDone = false; }
+      if(L==='meet') this.openMeet = o.id; if(L==='ai') this.openMeet = i.dataset.mid;
+      commit(); });
+    q('[data-pmtdel]', b=>b.onclick=async ()=>{ const L = b.dataset.pmtdel, id = b.dataset.id;
+      if(L==='sub' ? !edJob : !ed) return;
+      const back = (arr, set) => { const i = arr.findIndex(x=>x.id===id); if(i<0) return; const [g] = arr.splice(i,1); commit(); if(typeof undoToast==='function') undoToast('Removed', ()=>{ arr.splice(i,0,g); if(set) set(); commit(); }); };
+      if(L==='ai'){ const m = d.meet.find(x=>x.id===b.dataset.mid); if(m){ this.openMeet = m.id; back(m.items||[]); } return; }
+      if(L==='meet'){ const m = d.meet.find(x=>x.id===id); if(!m) return; if((m.items||[]).length || String(m.notes||'').trim()){ if(!await askSure('Delete this meeting?', 'Its notes and ' + (m.items||[]).length + ' action item' + ((m.items||[]).length===1?'':'s') + ' go away.', 'Delete meeting')) return; } back(d.meet); return; }
+      if(lists[L]) back(lists[L]()); });
+    if(!ed) return;
+    one('#pmtSyncCO', ()=>PM.syncCOs(j));
+    one('#pmtAddPco', ()=>{ d.pcos.push({id:PM.rid(), no:'PCO ' + String(d.pcos.length+1).padStart(2,'0'), desc:'', from:'', noticed:today(), rom:'', status:'Watching', note:''}); commit(); focusLast('[data-pmt="pco"][data-k="desc"]'); });
+    one('#pmtAddInsp', ()=>{ d.insp.push({id:PM.rid(), type:'', req:today(), date:'', by:'', result:'Requested', re:'', reDone:false, note:''}); commit(); focusLast('[data-pmt="insp"][data-k="type"]'); });
+    one('#pmtInspStd', ()=>{ ['Underground plumbing','Rough-in','Top-out','Water pressure test','Final'].forEach(t=>d.insp.push({id:PM.rid(), type:t, req:'', date:'', by:'', result:'Requested', re:'', reDone:false, note:''})); commit(); toast('5 inspections added'); });
+    one('#pmtAddMeet', ()=>{ const last = d.meet.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')))[0];
+      const m = {id:PM.rid(), date:today(), title: last ? last.title : 'Weekly GC meeting', who: last ? last.who : '', notes:'', items:[]}; d.meet.push(m); this.openMeet = m.id; commit(); focusLast('[data-pmt="meet"][data-k="notes"]'); });
+    q('[data-pmtaddai]', b=>b.onclick=()=>{ const m = d.meet.find(x=>x.id===b.dataset.pmtaddai); if(!m) return; (m.items = m.items||[]).push({id:PM.rid(), text:'', owner:'', due:'', done:false}); this.openMeet = m.id; commit(); focusLast('.pmmt[open] [data-pmt="ai"][data-k="text"]'); });
+  }
+};
+if(document.body.classList.contains('pmon')){ PM._force = true; PM.render(); }
 </script>
 <style>
 /* v0.62 quote letter viewer: the letter shown as its PDF pages, with Download PDF / Download Word */
@@ -9685,13 +10075,20 @@ Both totals feed Job financials.`},
  x:`Actions > **Foreman's report** keeps a weekly report per job: Foreman, Week ending, Date and four sections (What was complete this week, Where are we going next, Any hold-ups/ Delays encountered, Scheduled downtimes/ outages; outages must be submitted a min. of 10 working days in advance). **Make PDF** makes a one-page fillable PDF and saves it to Files (Foreman reports chip). **Blank PDF to send** downloads the form with the job name and number filled in for the foreman to fill out. **Upload a filled report** saves the foreman's PDF to Files and reads what they typed into the log. **Questions** (in the report window) sets this job's own questions: add from the drop-down of common questions or type your own, move them up or down, remove them (up to 8, all on one page). Reports already made keep the questions they were made with.`},
 {id:'chat', t:'Job chat', k:'chat message team talk comment note badge',
  x:`Every job has a **Job chat** card for team messages about that job. A badge on the job card shows new messages since you last opened it. Messages are shared live with everyone who can sign in. View-only accounts can read the chat.`},
-{id:'pm', t:'Project Manager page (billing, pay apps)', k:'project manager pm billing pay app application for payment g702 g703 schedule of values sov retainage invoice billing plan',
+{id:'pm', t:'Project Manager page (billing, pay apps, change order / submittal / RFI logs, inspections, foreman reports, meetings)', k:'project manager pm billing pay app application for payment g702 g703 schedule of values sov retainage invoice billing plan change order log pco possible change submittal log rfi log inspection inspections inspector failed re-inspection foreman weekly report meeting meetings action items minutes oac',
  x:`**📐 Project Manager** lists awarded jobs for billing. For a job:
 - Set up billing: bill to, contact, bill day, terms, retainage %, format, first month and months.
 - Schedule of values: lines that add up to the contract; approved change orders can be added as lines.
 - Pay applications (G702 / G703 style): enter % complete per line; it works out completed to date, retainage, earned less retainage, previous payments and current payment due. Helpers: Same as last pay app, Set every line to 100%, Bill the retainage.
 - Billing plan: planned billing by month (Spread evenly or S-curve).
-Project manager accounts can edit this page; view-only accounts can look.`},
+Each job also has these tabs beside Billing (a number on a tab is what is still open; red means something is late):
+- **Change orders**: the change order log. Lists the change orders made with + New change order (amount, Pricing / Sent with days waiting / Approved / Rejected, the GC's CO number or a note) and, under it, **Possible changes** not priced yet (what changed, where it came from, first noticed, rough amount). **Price it** starts a change order from one.
+- **Submittals**: the same submittals as the job's Buyout & field card, as a log: status, sent to GC, returned, days out, plus spec section, needed on site and long lead.
+- **RFIs**: every RFI made in the RFI maker for the job and its change orders: sent to, date, Draft / Open with days open / Answered, cost and schedule impact. Open goes to the RFI; Change order starts one from it.
+- **Inspections**: each inspection (underground, rough-in, top-out, tests, final): asked for, inspection date, inspector, result, re-inspection, notes.
+- **Foreman reports**: the weekly foreman's reports for the job, newest first, with hold-ups and outages and the latest report's answers. Warns when no report has come in for more than 10 days.
+- **Meetings**: notes from each GC or owner meeting with action items (what, who owes it, due, done). Open action items from every meeting show at the top.
+Project manager accounts can edit this page (new change orders, RFIs, foreman reports and the main submittal columns need an account that can edit jobs); view-only accounts can look.`},
 {id:'intake', t:'PDF intake (supplier PDFs from email)', k:'pdf intake email outlook supplier quotes order acknowledgement folder documents action projects auto file',
  x:`**📥 PDF intake** works on a Windows PC in Chrome or Edge (not phones). Press Connect Action Projects folder once and pick the folder in Documents. A small Outlook script (Get Email PDFs) saves supplier PDFs from email into the intake folder; the app reads each PDF, matches it to a job by SV # or job #, files it into the job's folder and adds material lines. Use ↻ Check folder now to look again and ⇪ Add PDFs from job folder for files already in a job folder. Filed items show under Recently filed.`},
 {id:'settings', t:'Rates & settings', k:'settings rates labor rates overtime insurance hotel per diem contacts templates people appearance export import backup',
