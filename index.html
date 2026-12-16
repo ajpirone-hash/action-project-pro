@@ -1426,7 +1426,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v1.02</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v1.03</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -11793,6 +11793,41 @@ async function readListFile(e){
   for(const c of XLCalc.cells(await Zip.text(first), sst).values()){ if(c.v==null || typeof c.v==='object') continue; (rows[c.row] = rows[c.row]||[])[c.col-1] = c.v; }
   return rowsToList(rows.filter(Boolean));
 }
+/* Our own list PDFs (Line / Qty / Unit / Size / Description, title "MATERIAL LIST - RETURN | ORDER | ON SITE"):
+   read by column position, so a size that wraps between two description lines still lands on its line. */
+async function pdfListRead(u8){
+  const lib = await LetterView.lib(), doc = await lib.getDocument({data:u8.slice()}).promise;
+  let grp = null, X = null, stop = false, sawHead = false; const out = [];
+  try{
+    for(let pn=1; pn<=Math.min(doc.numPages, 80) && !stop; pn++){
+      const tc = await (await doc.getPage(pn)).getTextContent();
+      const T = tc.items.filter(it=>'str' in it && it.str.trim()).map(it=>({x:it.transform[4], y:it.transform[5], s:it.str.replace(/\s+/g,' ').trim()})).sort((a,b)=>b.y-a.y || a.x-b.x);
+      T.forEach(t=>{ const m = /MATERIAL LIST\s*-\s*(RETURN|ORDER|ON[\s-]*SITE)/i.exec(t.s); if(m && !grp) grp = /^ret/i.test(m[1]) ? 'return' : /^on/i.test(m[1]) ? 'onsite' : 'order'; });
+      let top = Infinity;   // y of this page's heading row, if it has one
+      for(const t of T){ if(/^line$/i.test(t.s)){ const row = T.filter(u=>Math.abs(u.y-t.y)<=2.5), f = w=>row.find(u=>w.test(u.s));
+        if(f(/^qty$/i) && f(/^unit$/i) && f(/^size$/i) && f(/^desc/i)){ X = {line:t.x, qty:f(/^qty$/i).x, unit:f(/^unit$/i).x, size:f(/^size$/i).x, desc:f(/^desc/i).x}; top = t.y; sawHead = true; break; } } }
+      if(!X) continue;
+      const b = [(X.line+X.qty)/2, (X.qty+X.unit)/2, (X.unit+X.size)/2, (X.size+X.desc)/2];
+      const V = T.filter(t=>!(t.y>=top || t.y<45 || /^page\s*\d+/i.test(t.s)));
+      const cut = V.findIndex(t=>/^what changed/i.test(t.s)); if(cut>=0){ V.length = cut; stop = true; }
+      // a line starts at its Line-column text; the other columns hang under it until the next start (first text line may sit a hair above)
+      const starts = [];
+      V.forEach(t=>{ if(t.x >= b[0]) return;
+        if(/^\d{1,4}$/.test(t.s)){ const rec = {qty:'', unit:'', size:[], desc:[]}; starts.push({y:t.y, rec}); out.push(rec); }
+        else { starts.push({y:t.y, rec:null}); if(t.s.toUpperCase().replace(/[^A-Z]/g,'') !== (grp==='onsite' ? 'ONSITE' : String(grp||'').toUpperCase())) out.push({sec:t.s.toUpperCase()}); } });
+      starts.sort((a,c)=>c.y-a.y);
+      V.filter(t=>t.x >= b[0]).sort((a,c)=>c.y-a.y || a.x-c.x).forEach(t=>{
+        let st = null; for(const s0 of starts){ if(s0.y >= t.y - 4) st = s0; else break; }
+        const cur = st && st.rec; if(!cur) return;
+        if(t.x < b[1]) cur.qty += t.s; else if(t.x < b[2]) cur.unit += t.s; else if(t.x < b[3]) cur.size.push(t.s); else cur.desc.push(t.s); });
+    }
+  } finally { doc.destroy(); }
+  if(!sawHead) return null;
+  const L = out.map(r=> r.sec!=null ? {id:uid(), t:'sec', desc:r.sec, g:grp||undefined}
+    : {id:uid(), t:'item', desc:[r.size.join(' '), r.desc.join(' ')].filter(Boolean).join(' ').replace(/\s+/g,' ').trim(), unit:(r.unit||'ea').toLowerCase().replace(/^each$/,'ea'), qty:n2(r.qty), g:grp||undefined})
+    .filter(r=>r.t==='sec' || (r.desc && r.qty>0));
+  L.grp = grp; return L;
+}
 function stashList(j, why){
   const L = j.mlist||[]; if(!L.length) return null;
   const o = {id:uid(), at:nowIso(), by:me(), why, items:structuredClone(L)};
@@ -11818,7 +11853,7 @@ async function loadListFile(j, e){
     undo(`Loaded ${n} lines from ${e.name}`, ()=>{ j.mlist = prev; j.mlistFrom = prevFrom; if(kept) j.mlistOld = (j.mlistOld||[]).filter(x=>x!==kept); if(!j.mlistFrom) delete j.mlistFrom; save(j); redraw(j); });
   } finally { BF.loading = false; }
 }
-BF.isListFile = isListFile; BF.rowsToList = rowsToList;
+BF.isListFile = isListFile; BF.rowsToList = rowsToList; BF.pdfListRead = pdfListRead;
 /* the same button on the file's row in the Files card */
 document.addEventListener('click', ev=>{
   const b = ev.target.closest && ev.target.closest('[data-mlload]'); if(!b) return;
@@ -12027,14 +12062,21 @@ function wire(j){
   const addParsed = (L, from) => {
     const its = L.filter(r=>r.t==='item');
     if(!its.length){ $1('#bfImpMsg').textContent = 'No lines with a unit and qty were found in ' + from + '.'; return; }
-    const before = (j.mlist||[]).length, g = BF.ui.mlGrp||'order';
+    const g = L.grp || BF.ui.mlGrp || 'order';
     L.forEach(r=>{ r.g = g; });
-    j.mlist = (j.mlist||[]).concat(L); BF.ui.mlImport = false; save(j); redraw(j);
-    undo(`Added ${its.length} lines from ${from}`, ()=>{ j.mlist = j.mlist.slice(0, before); save(j); redraw(j); });
+    const before = j.mlist||[], had = before.filter(r=>gOf(r)===g);
+    j.mlist = before.concat(L); BF.ui.mlImport = false; save(j); redraw(j);
+    undo(`Added ${its.length} lines to ${(MLG.find(x=>x.k===g)||MLG[1]).t} from ${from}`, ()=>{ j.mlist = before; save(j); redraw(j); });
   };
   if($1('#bfPasteGo')) $1('#bfPasteGo').onclick = ()=>addParsed(parseList($1('#bfPaste').value.split('\n')), 'the pasted text');
   const fromPdf = async (u8, name) => { $1('#bfImpMsg').textContent = 'Reading ' + name + '…';
-    try{ const lines = await pdfLines(u8); let L = parseList(lines);
+    try{ const own = await pdfListRead(u8);
+      if(own && own.some(r=>r.t==='item')){
+        const g = own.grp || BF.ui.mlGrp || 'order', G = MLG.find(x=>x.k===g), had = (j.mlist||[]).filter(r=>gOf(r)===g && r.t!=='sec').length, n = own.filter(r=>r.t==='item').length;
+        if(had && !await askSure('Replace ' + G.t + '?', `${name} has ${n} line${n>1?'s':''} for ${G.t}. It replaces the ${had} line${had>1?'s':''} under ${G.t} now. Undo is offered right after.`, 'Replace')) return;
+        const before = j.mlist||[]; own.forEach(r=>{ r.g = g; }); j.mlist = before.filter(r=>gOf(r)!==g).concat(own); BF.ui.mlImport = false; save(j); redraw(j);
+        undo(`Read ${n} lines into ${G.t} from ${name}`, ()=>{ j.mlist = before; save(j); redraw(j); }); return; }
+      const lines = await pdfLines(u8); let L = parseList(lines);
       if(!L.filter(r=>r.t==='item').length){ const Q = parseQuote(lines); L = Q.map(l=>({id:uid(), t:'item', desc:l.d, unit:(l.u||'ea').toLowerCase(), qty:l.q})); }
       addParsed(L, name); }
     catch(e){ $1('#bfImpMsg').textContent = 'Could not read it: ' + (e.message||e); } };
