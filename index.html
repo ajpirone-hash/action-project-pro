@@ -1147,7 +1147,19 @@ html.lvopen .undotoast{z-index:70}
 .cthead{display:flex;align-items:center;gap:10px;margin:2px 0 6px}
 .cthead h4{margin:0;font-size:13px;color:var(--muted);text-transform:uppercase}
 .cthead .ctn{font:500 12px/1 var(--font);color:var(--muted);font-variant-numeric:tabular-nums}
-.cthead .btn{margin-left:auto}
+.cthead>.btn,.cthead .cthbtns{margin-left:auto}
+.cthbtns{display:flex;gap:6px}
+/* v0.98 Import list */
+#ctImpT{width:100%;box-sizing:border-box;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto;resize:vertical}
+#ctImpForm .form{margin-top:10px}
+.ctimpwrap{max-height:220px;overflow:auto;border:1px solid var(--line2);border-radius:var(--rs);background:var(--panel-solid,var(--panel))}
+.ctimp{width:100%;border-collapse:collapse;font-size:12.5px}
+.ctimp th,.ctimp td{text-align:left;padding:5px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ctimp th{position:sticky;top:0;background:var(--panel-solid,var(--panel));color:var(--muted);font-weight:600}
+.ctimp tr.dup td{color:var(--muted);text-decoration:line-through}
+.ctimp tr.dup td i{text-decoration:none;display:inline-block}
+.ctfoot{flex-wrap:wrap;align-items:center}
+.ctfile{cursor:pointer}
 #ctSec{margin-top:16px}
 .ctsearch{width:100%;box-sizing:border-box;background:var(--field,var(--panel));color:var(--ink);border:1px solid var(--line2);border-radius:var(--rs);padding:8px 11px;font:inherit;margin:8px 0 4px}
 .ctsearch:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
@@ -1414,7 +1426,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.97</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.98</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -3267,12 +3279,13 @@ function svRequestWire(boxId){
 }
 
 /* ---------------- Contacts (v0.53) ----------------
-   Store.settings.contacts = [{id, name, company, role, email, phone}], kept in Settings.
+   Store.settings.contacts = [{id, name, company, role, email, phone, empId}], kept in Settings.
+   v0.98: empId (employee ID) + Import list (paste or .csv, read by Contacts.parse).
    Starts from the older SV # request list (settings.svContacts) until the first edit.
    Name boxes elsewhere get a type-ahead (<datalist id="ctList">) plus a "Contacts" pick
    button; picking someone fills the email / phone boxes next to it. */
 const Contacts = {
-  q: '', edit: null,
+  q: '', edit: null, imp: null,
   all(){ const s = Store.settings;
     if(Array.isArray(s.contacts)) return s.contacts;
     return (s.svContacts||[]).map((x,i)=>({id:'sv'+i, name:x.name||'', company:'', role:'SV # requests', email:x.email||'', phone:''})); },
@@ -3280,12 +3293,37 @@ const Contacts = {
   newId(){ return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); },
   sorted(list){ return (list||this.all()).slice().sort((a,b)=>(a.name||'').localeCompare(b.name||'', undefined, {sensitivity:'base'})); },
   find(name){ const n = String(name||'').trim().toLowerCase(); return n ? this.all().find(x=>(x.name||'').trim().toLowerCase()===n) || null : null; },
-  sub(x){ return [x.role, x.company].filter(Boolean).join(' · '); },
+  sub(x){ return [x.role, x.company, x.empId ? 'ID ' + x.empId : ''].filter(Boolean).join(' · '); },
   initials(x){ const w = String(x.name||'?').trim().split(/\s+/); return ((w[0]||'?')[0] + (w.length>1 ? w[w.length-1][0] : '')).toUpperCase(); },
-  text(x){ return [x.name, x.company, x.role, x.email, x.phone, String(x.phone||'').replace(/\D/g,'')].join(' ').toLowerCase(); },
+  text(x){ return [x.name, x.company, x.role, x.empId, x.email, x.phone, String(x.phone||'').replace(/\D/g,'')].join(' ').toLowerCase(); },
   match(x, q){ q = String(q||'').trim().toLowerCase(); return !q || q.split(/\s+/).every(w=>this.text(x).includes(w)); },
   phone(v){ v = String(v||'').trim(); const d = v.replace(/\D/g,''), t = d.length===11 && d[0]==='1' ? d.slice(1) : d;
     return t.length===10 && /^[\d\s().+-]+$/.test(v) ? `(${t.slice(0,3)}) ${t.slice(3,6)}-${t.slice(6)}` : v; },
+  /* v0.98 Import list: one person per line, in any column order (pasted from an email, Excel or a .csv).
+     The email, phone and employee ID are picked out by their shape; what is left of the first column is the name.
+     Lines with nothing but a name (titles, column headings) are skipped. */
+  parse(txt){
+    const out = [], skipped = [];
+    String(txt||'').split(/\r?\n/).forEach(raw=>{
+      let line = raw.replace(/[—–]/g, ' ').replace(/"/g, '').trim(); if(!line) return;
+      let email = '', phone = '', empId = '';
+      line = line.replace(/[^\s,;<>()]+@[^\s,;<>()]+\.[A-Za-z]{2,}/, m=>{ email = m; return '\t'; });
+      line = line.replace(/(?<![A-Za-z0-9])(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)/, m=>{ phone = this.phone(m.replace(/^\+?1[\s.-]?(?=\(?\d{3})/, '')); return '\t'; });
+      const cells = line.split(/\t|,|;|\s{2,}/).map(c=>c.trim()).filter(Boolean);
+      const isId = t=>/^(?:[A-Za-z]{1,2}-?\d{3,8}|\d{3,8})$/.test(t);
+      let name = '';
+      cells.forEach(c=>{
+        if(!empId && isId(c)){ empId = c.toUpperCase(); return; }
+        if(name) return;
+        const w = c.split(/\s+/), i = w.findIndex(isId);
+        if(i > 0 && !empId){ empId = w[i].toUpperCase(); w.splice(i, 1); }
+        name = w.join(' ');
+      });
+      if(!name || !/[A-Za-z]/.test(name) || !(email || phone || empId)){ skipped.push(raw.trim()); return; }
+      out.push({name, empId, phone, email});
+    });
+    return {rows: out, skipped};
+  },
   /* the shared type-ahead list */
   datalist(){ let dl = document.getElementById('ctList');
     if(!dl){ dl = document.createElement('datalist'); dl.id = 'ctList'; document.body.appendChild(dl); }
@@ -3338,20 +3376,65 @@ const Contacts = {
     const all = this.sorted(), L = all.filter(x=>this.match(x, this.q)), e = this.edit;
     const ef = e ? (e==='new' ? {} : this.all().find(x=>x.id===e) || {}) : null;
     const inp = (k, label, type='text', ph='')=>`<div class="f"><label for="ctf_${k}">${label}</label><input id="ctf_${k}" type="${type}" value="${esc(ef[k]||'')}" placeholder="${esc(ph)}" autocomplete="off"${type==='tel'?' inputmode="tel"':''}></div>`;
-    return `<div class="cthead"><h4>Contacts</h4><span class="ctn">${all.length||''}</span>${e ? '' : '<button class="btn sm ctedit" id="ctNew">+ New contact</button>'}</div>
+    return `<div class="cthead"><h4>Contacts</h4><span class="ctn">${all.length||''}</span>${e || this.imp ? '' : '<span class="cthbtns ctedit"><button class="btn ghost sm" id="ctImp">Import list</button><button class="btn sm" id="ctNew">+ New contact</button></span>'}</div>
       <div class="note">People you email or call for jobs: office staff for SV numbers, crews, the warehouse, onsite contacts. They show up in the Send to list in New bid and New change order, and behind the <b>Contacts</b> button in the Tools tab and Warehouse forms.</div>
       ${ef ? `<div class="ctform ctedit" id="ctForm"><div class="form">
           ${inp('name','Name','text','First and last name')}${inp('company','Company','text','e.g. Action, GC, supplier')}
-          ${inp('role','Role','text','e.g. Foreman, Warehouse, PM')}${inp('phone','Phone','tel','(555) 555-5555')}
+          ${inp('role','Role','text','e.g. Foreman, Warehouse, PM')}${inp('empId','Employee ID','text','Action crew only')}${inp('phone','Phone','tel','(555) 555-5555')}
           <div class="f" style="grid-column:1/-1"><label for="ctf_email">Email</label><input id="ctf_email" type="email" value="${esc(ef.email||'')}" placeholder="name@actioncontractors.com" autocomplete="off"></div>
         </div><div class="ctfoot"><button class="btn" id="ctCancel">Cancel</button><button class="btn primary" id="ctSave">${e==='new'?'Add contact':'Save'}</button></div></div>` : ''}
+      ${this.imp ? this.impForm() : ''}
       ${all.length > 5 ? `<input class="ctsearch" id="ctQ" type="search" value="${esc(this.q)}" placeholder="Search name, company, phone or email" autocomplete="off">` : ''}
       ${all.length ? `<div class="ctl" id="ctl">${L.map(x=>this.row(x)).join('') || '<div class="ctempty">Nobody matches that.</div>'}</div>`
-        : (ef ? '' : '<div class="ctempty">No contacts yet. Add the people you email and call most.</div>')}`;
+        : (ef || this.imp ? '' : '<div class="ctempty">No contacts yet. Add the people you email and call most.</div>')}`;
+  },
+  impForm(){
+    const m = this.imp, P = this.parse(m.text), have = new Set(this.all().map(c=>(c.name||'').trim().toLowerCase())), seen = new Set();
+    const rows = P.rows.map(r=>{ const k = r.name.toLowerCase(), dup = have.has(k) || seen.has(k); seen.add(k); return Object.assign({dup}, r); });
+    const fresh = rows.filter(r=>!r.dup).length, dups = rows.length - fresh;
+    m.rows = rows;
+    return `<div class="ctform ctedit" id="ctImpForm">
+      <div class="f wide"><label for="ctImpT">Paste the list, one person per line</label>
+        <textarea id="ctImpT" rows="6" placeholder="Name, employee ID, phone, email. Any order. Paste it straight from an email or Excel." spellcheck="false">${esc(m.text)}</textarea></div>
+      <div class="form">
+        <div class="f"><label for="ctImpCo">Company for all of them</label><input id="ctImpCo" value="${esc(m.company)}" placeholder="e.g. Action" autocomplete="off"></div>
+        <div class="f"><label for="ctImpRole">Role for all of them</label><input id="ctImpRole" value="${esc(m.role)}" placeholder="e.g. Tech, Apprentice" autocomplete="off"></div>
+      </div>
+      <div id="ctImpPrev">${this.impPrev()}</div>
+      <div class="ctfoot"><label class="btn ghost sm ctfile">Open a .csv file<input type="file" id="ctImpFile" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden></label>
+        <span style="flex:1"></span><button class="btn" id="ctImpCancel">Cancel</button><button class="btn primary" id="ctImpGo"${fresh ? '' : ' disabled'}>${fresh ? `Add ${fresh} contact${fresh===1?'':'s'}` : 'Add contacts'}</button></div></div>`;
+  },
+  impPrev(){
+    const rows = (this.imp && this.imp.rows) || [], P = this.parse(this.imp.text);
+    if(!this.imp.text.trim()) return '';
+    const fresh = rows.filter(r=>!r.dup).length, dups = rows.length - fresh;
+    const say = [`${fresh} to add`, dups ? `${dups} already in your contacts (left alone)` : '', P.skipped.length ? `${P.skipped.length} line${P.skipped.length===1?'':'s'} skipped (no phone, email or ID)` : ''].filter(Boolean).join(' · ');
+    return `<div class="note" style="margin:8px 0 4px">${esc(say)}</div>
+      ${rows.length ? `<div class="ctimpwrap"><table class="ctimp"><thead><tr><th>Name</th><th>ID</th><th>Phone</th><th>Email</th></tr></thead><tbody>
+        ${rows.map(r=>`<tr class="${r.dup?'dup':''}"><td>${esc(r.name)}${r.dup?' <i>(already there)</i>':''}</td><td>${esc(r.empId)}</td><td>${esc(r.phone)}</td><td>${esc(r.email)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
   },
   wire(again){
     const box = $('#settingsBox');
     if($('#ctNew')) $('#ctNew').onclick = ()=>{ this.edit = 'new'; again(); const n = $('#ctf_name'); if(n){ n.focus(); n.scrollIntoView({block:'nearest'}); } };
+    if($('#ctImp')) $('#ctImp').onclick = ()=>{ this.imp = {text:'', company:'', role:''}; again(); const t = $('#ctImpT'); if(t){ t.focus(); t.scrollIntoView({block:'nearest'}); } };
+    if($('#ctImpForm')){
+      const m = this.imp, redo = ()=>{ const P = this.parse(m.text), have = new Set(this.all().map(c=>(c.name||'').trim().toLowerCase())), seen = new Set();
+        m.rows = P.rows.map(r=>{ const k = r.name.toLowerCase(), dup = have.has(k) || seen.has(k); seen.add(k); return Object.assign({dup}, r); });
+        const fresh = m.rows.filter(r=>!r.dup).length, go = $('#ctImpGo');
+        $('#ctImpPrev').innerHTML = this.impPrev(); go.disabled = !fresh; go.textContent = fresh ? `Add ${fresh} contact${fresh===1?'':'s'}` : 'Add contacts'; };
+      $('#ctImpT').oninput = e=>{ m.text = e.target.value; redo(); };
+      $('#ctImpCo').oninput = e=>{ m.company = e.target.value; };
+      $('#ctImpRole').oninput = e=>{ m.role = e.target.value; };
+      $('#ctImpFile').onchange = e=>{ const f = e.target.files[0]; if(!f) return;
+        const rd = new FileReader(); rd.onload = ()=>{ m.text = String(rd.result||''); $('#ctImpT').value = m.text; redo(); }; rd.readAsText(f); };
+      $('#ctImpCancel').onclick = ()=>{ this.imp = null; again(); };
+      $('#ctImpGo').onclick = ()=>{
+        const add = (m.rows||[]).filter(r=>!r.dup); if(!add.length) return;
+        const list = this.own(), co = m.company.trim(), role = m.role.trim();
+        add.forEach(r=>list.push({id: this.newId(), name: r.name, company: co, role, email: r.email, phone: r.phone, empId: r.empId}));
+        this.imp = null; Store.save(); this.datalist(); again(); toast(add.length + ' contact' + (add.length===1?'':'s') + ' added');
+      };
+    }
     if($('#ctQ')) $('#ctQ').oninput = e=>{ this.q = e.target.value;
       box.querySelectorAll('[data-ctrow]').forEach(r=>{ const x = this.all().find(c=>c.id===r.dataset.ctrow); r.hidden = !(x && this.match(x, this.q)); }); };
     box.querySelectorAll('[data-ctedit]').forEach(b=>b.onclick=()=>{ this.edit = b.dataset.ctedit; again(); const f = $('#ctForm'); if(f) f.scrollIntoView({block:'nearest'}); if($('#ctf_name')) $('#ctf_name').focus(); });
@@ -3364,7 +3447,7 @@ const Contacts = {
     if($('#ctForm')) $('#ctForm').onkeydown = e=>{ if(e.key==='Enter' && e.target.tagName==='INPUT'){ e.preventDefault(); $('#ctSave').click(); } };
     if($('#ctSave')) $('#ctSave').onclick = ()=>{
       const v = k=>$('#ctf_'+k).value.trim();
-      const x = {name: v('name'), company: v('company'), role: v('role'), email: v('email'), phone: this.phone(v('phone'))};
+      const x = {name: v('name'), company: v('company'), role: v('role'), email: v('email'), phone: this.phone(v('phone')), empId: v('empId')};
       if(!x.name){ toast('Type their name'); return $('#ctf_name').focus(); }
       if(x.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email)){ toast('That email doesn’t look right'); return $('#ctf_email').focus(); }
       const list = this.own(), idx = this.edit==='new' ? -1 : this.all().findIndex(c=>c.id===this.edit);
@@ -3420,10 +3503,10 @@ $('#btnSettings').onclick = ()=>{
   });
   $('#settingsBox').querySelectorAll('[data-rsdel]').forEach(b=>b.onclick=()=>{ s.rateSets.splice(+b.dataset.rsdel,1); Store.save(); render(); if(openId) renderDrawer(); $('#btnSettings').onclick(); });
   Contacts.wire(()=>{ const b = $('#settingsBox'), top = b.scrollTop; $('#btnSettings').onclick(); b.scrollTop = top; });
-  $('#sDone').onclick = ()=>{ $('#settings').classList.remove('open'); Contacts.edit = null; Contacts.q = ''; };
+  $('#sDone').onclick = ()=>{ $('#settings').classList.remove('open'); Contacts.edit = null; Contacts.imp = null; Contacts.q = ''; };
   $('#sReset').onclick = async ()=>{ if(await askSure('Reset all data?','Every job and change will be replaced with the original data from the spreadsheet, and Recently deleted will be emptied. This cannot be undone.','Reset')){ Store.settings=structuredClone(DEFAULT_SETTINGS); Store.jobs=structuredClone(SEED).map(normalizeJob); Store.trash=[]; Store.save(); $('#settings').classList.remove('open'); closeJob(); render(); toast('Demo data restored'); } };
 };
-$('#settings').onclick = e=>{ if(e.target.id==='settings'){ $('#settings').classList.remove('open'); Contacts.edit = null; Contacts.q = ''; } };
+$('#settings').onclick = e=>{ if(e.target.id==='settings'){ $('#settings').classList.remove('open'); Contacts.edit = null; Contacts.imp = null; Contacts.q = ''; } };
 
 /* ---------------- Backup ---------------- */
 $('#btnExport').onclick = ()=>{
