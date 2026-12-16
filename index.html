@@ -154,7 +154,13 @@ tfoot td{font-weight:650;border-top:1px solid var(--line)}
 .tile.trash{cursor:default}
 .tile.trash:hover{transform:none}
 .pill.warn{background:#fdeeee;color:var(--lost)}
-.trashnote{grid-column:1/-1;font-size:13px;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:8px;padding:8px 12px}
+.trashnote{grid-column:1/-1;font-size:13px;color:var(--muted);background:#fff;border:1px dashed var(--line);border-radius:8px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap}
+.trashnote span{flex:1 1 220px;min-width:0}
+.trashnote .trashall.trashall{flex:none;min-height:36px;padding:6px 14px;color:var(--lost)!important;border-color:color-mix(in srgb,var(--lost) 45%,var(--line));font-weight:600}
+.trashnote .trashall:hover{background:color-mix(in srgb,var(--lost) 10%,transparent)}
+.trashnote .trashall:disabled{opacity:.55;cursor:default}
+@media(max-width:520px){.trashnote .trashall{flex:1 1 100%;min-height:44px}}
+.viewonly .trashall,.viewonly [data-forget]{display:none!important}
 .pill.co{background:#fff1d6;color:#8a5a00}
 tr.linked td{background:#fffaf0}
 .jtabs{display:flex;gap:10px;align-items:flex-end;background:#fff;border-bottom:1px solid var(--line);padding:8px 20px 0}
@@ -1408,7 +1414,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.96</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.97</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -1599,6 +1605,32 @@ const Store = {
     this.trash = this.trash.filter(x=>x.tid!==tid); this.save(); return 'ok';
   },
   forget(tid){ this.trash = this.trash.filter(x=>x.tid!==tid); this.save(); },
+  /* v0.97: files saved online (quote PDFs, job documents) that only these deleted items still point to.
+     A file a live job or another deleted item still uses is left alone. */
+  trashFiles(items){
+    const grab = (o, set, seen=new Set()) => { if(!o || typeof o!=='object' || seen.has(o)) return set; seen.add(o);
+      if(typeof o.path==='string' && /^(quotes|docs)\//.test(o.path)) set.add(o.path);
+      for(const v of (Array.isArray(o) ? o : Object.values(o))) if(v && typeof v==='object') grab(v, set, seen);
+      return set; };
+    const mine = new Set(); items.forEach(it=>grab(it, mine));
+    if(!mine.size) return [];
+    const gone = new Set(items), used = new Set();
+    this.jobs.forEach(j=>grab(j, used)); this.trash.forEach(t=>{ if(!gone.has(t)) grab(t, used); });
+    return [...mine].filter(p=>!used.has(p));
+  },
+  /* Removes items for good, online files first. An item whose file could not be removed stays so it can be tried again. */
+  async forgetForGood(items){
+    const online = typeof Cloud!=='undefined' && Cloud.on && Cloud.storage, bad = new Set(); let files = 0;
+    for(const p of this.trashFiles(items)){
+      if(!online){ if(typeof Cloud!=='undefined' && Cloud.on) bad.add(p); continue; }   // not signed in to the shared app: no online files to reach
+      try{ await Cloud.storage.ref(p).delete(); files++; }
+      catch(err){ if(err && err.code==='storage/object-not-found') files++; else bad.add(p); }
+    }
+    const kept = bad.size ? new Set(items.filter(it=>this.trashFiles([it]).some(p=>bad.has(p)))) : new Set();
+    const out = new Set(items.filter(it=>!kept.has(it)));
+    this.trash = this.trash.filter(t=>!out.has(t)); this.save();
+    return {gone:out.size, kept:kept.size, files};
+  },
   get(id){ return this.jobs.find(j=>j.id===id); }
 };
 
@@ -1833,7 +1865,7 @@ function tileHTML(j){
 
 function trashHTML(){
   if(!Store.trash.length) return `<div class="empty">Nothing here. Deleted jobs and lines stay here for ${Store.TRASH_DAYS} days so you can restore them.</div>`;
-  return `<div class="trashnote">Deleted items stay here for ${Store.TRASH_DAYS} days, then they are removed for good.</div>` + Store.trash.map(it=>{
+  return `<div class="trashnote"><span>Deleted items stay here for ${Store.TRASH_DAYS} days, then they are removed for good.</span><button class="btn sm trashall" id="trashAll">Delete all (${Store.trash.length})</button></div>` + Store.trash.map(it=>{
     const d = Store.daysLeft(it), when = new Date(it.deletedAt).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
     const title = it.kind==='job' ? esc(it.job.name) : esc(it.label.replace(/s$/,'')) + ' line';
     const sub = it.kind==='job' ? `${esc(jidLabel(it.job))||'No SV #'} · ${esc(it.job.bidStatus)} · ${it.job.bidTotal?money(it.job.bidTotal):'no bid total'}`
@@ -1853,9 +1885,23 @@ function renderGrid(){
       render(); toast('Restored');
     });
     $('#grid').querySelectorAll('[data-forget]').forEach(b=>b.onclick=async ()=>{
-      if(!await askSure('Delete forever?','This item will be removed for good and cannot be restored.','Delete forever')) return;
-      Store.forget(b.dataset.forget); render(); toast('Deleted forever');
+      const it = Store.trash.find(x=>x.tid===b.dataset.forget); if(!it){ render(); return; }
+      const nf = Store.trashFiles([it]).length;
+      if(!await askSure('Delete forever?',`This item will be removed for good and cannot be restored.${nf?` Its ${nf} file${nf>1?'s':''} saved online will be deleted too.`:''}`,'Delete forever')) return;
+      b.disabled = true;
+      const r = await Store.forgetForGood([it]); render();
+      toast(r.kept ? 'Could not delete its online files. Check your connection and try again.' : 'Deleted forever');
     });
+    const all = $('#trashAll');
+    if(all) all.onclick = async ()=>{
+      const items = Store.trash.slice(), n = items.length; if(!n) return;
+      const jobs = items.filter(it=>it.kind==='job').length, lines = n - jobs, nf = Store.trashFiles(items).length;
+      const parts = [jobs ? `${jobs} job${jobs>1?'s':''}` : '', lines ? `${lines} line${lines>1?'s':''}` : ''].filter(Boolean).join(' and ');
+      if(!await askSure('Delete everything in Recently deleted?', `${n===1?'The 1 item':`All ${n} items`} here (${parts}) will be removed for good.${nf?` ${nf} file${nf>1?'s':''} saved online for ${nf>1?'them':'it'} will be deleted too.`:''} This cannot be undone and nothing can be restored after.`, `Delete all ${n}`)) return;
+      all.disabled = true; all.textContent = 'Deleting…';
+      const r = await Store.forgetForGood(items); render();
+      toast(r.kept ? `${r.gone} deleted. ${r.kept} could not be removed because ${r.kept>1?'their':'its'} online files did not delete. Try again.` : `Recently deleted emptied · ${r.gone} item${r.gone>1?'s':''} removed${r.files?` · ${r.files} online file${r.files>1?'s':''} deleted`:''}`);
+    };
     return;
   }
   const J = visibleJobs();
@@ -10140,7 +10186,7 @@ Project manager accounts can edit this page, including submittals, RFIs (made in
 - Read only login: opens jobs and files and can add new files, nothing else.
 The owner adds people under Rates & settings > People who can sign in, which makes an invite with a temporary password. Forgot your password? Use the link on the sign-in page.`},
 {id:'trash', t:'Recently deleted and undo', k:'delete deleted restore undo trash recover removed',
- x:`Deleted jobs and lines go to **🗑 Recently deleted** (a chip on the Jobs page) for 30 days. Press Restore to bring one back, or Delete forever. Deleting lines also shows an Undo toast for a few seconds.`},
+ x:`Deleted jobs and lines go to **🗑 Recently deleted** (a chip on the Jobs page) for 30 days. Press Restore to bring one back, or Delete forever. **Delete all** at the top empties the whole list at once, for good, along with any files saved online for those jobs. Deleting lines also shows an Undo toast for a few seconds.`},
 {id:'complete', t:'Mark a job completed', k:'complete completed finish close out reopen done',
  x:`When an awarded job is done, Actions > **Mark job completed**. It removes the material quote PDFs stored online (files on the PC stay) and marks the job completed. Reopen job brings it back.`},
 {id:'devices', t:'Phones, tablets, appearance', k:'phone iphone ipad tablet mobile dark mode light appearance home screen device',
