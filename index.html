@@ -1426,7 +1426,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v1.01</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v1.02</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -11095,6 +11095,22 @@ if(typeof JobChat!=='undefined' && JobChat.badgesChanged){ const bc = JobChat.ba
 #bfCard .bfadd.oi select,#bfCard .bfadd.oi input{width:100%;max-width:none}
 #bfCard textarea.bfin{resize:none;overflow:hidden;line-height:1.4;display:block}
 /* material list table */
+#bfCard .mlgs{display:flex;flex-direction:column;gap:10px}
+#bfCard .mlg{border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+#bfCard .mlg>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;min-height:44px;-webkit-tap-highlight-color:transparent}
+#bfCard .mlg>summary::-webkit-details-marker{display:none}
+#bfCard .mlg>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none;margin-right:2px}
+#bfCard .mlg[open]>summary::before{transform:rotate(45deg)}
+#bfCard .mlg .gt{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;flex:1;min-width:0}
+#bfCard .mlg .gt b{font-size:15px;letter-spacing:.01em}
+#bfCard .mlg .gs{font-size:12.5px;color:var(--muted)}
+#bfCard .mlg .gn{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#bfCard .mlg.g-return{border-left:3px solid #c2410c}
+#bfCard .mlg.g-order{border-left:3px solid var(--accent,#2563eb)}
+#bfCard .mlg.g-onsite{border-left:3px solid #15803d}
+#bfCard .mlgb{padding:0 10px 12px}
+#bfCard .mlgbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+#bfCard .bfempty.sm{padding:10px 4px;font-size:13px}
 #bfCard .bftable{border:1px solid var(--line);border-radius:var(--rs);overflow:hidden}
 #bfCard .bftable .bfr{display:grid;grid-template-columns:38px minmax(0,1fr) 62px 78px 32px;gap:4px;align-items:center;padding:3px 6px;border-top:1px solid var(--line)}
 #bfCard .bftable .bfr:first-child{border-top:0}
@@ -11654,9 +11670,18 @@ function covered(j){
   const keys = subs.flatMap(s=>String(s.covers||'').split(/[,;\n]/)).map(k=>norm(k).replace(/[^A-Z0-9 ]/g,'').trim()).filter(k=>k.length>=2);
   return it => { const d = norm(it.desc).replace(/[^A-Z0-9 ]/g,''); return keys.some(k=>d.includes(k)); };
 }
+/* Return / Order / On site: every row has g ('return' | 'order' | 'onsite'); rows saved before this have no g and are Order. */
+const MLG = [
+  {k:'return', t:'Return', s:'goes back to the supplier'},
+  {k:'order',  t:'Order',  s:'still to buy'},
+  {k:'onsite', t:'On site', s:'everything shipped, returns included'}];
+const gOf = r => r.g==='return' || r.g==='onsite' ? r.g : 'order';
+const ordL = j => (j.mlist||[]).filter(r=>gOf(r)==='order');
+const mlShut = () => { try{ return new Set(JSON.parse(localStorage.getItem('bf.mlShut.v1')||'[]')); }catch(_){ return new Set(); } };
+const mlShutSave = S => { try{ localStorage.setItem('bf.mlShut.v1', JSON.stringify([...S])); }catch(_){} };
 function mlView(j){
   const ed = canEdit(), L = j.mlist||[], revs = j.mrevs||[], cov = covered(j);
-  const pending = diffLists(revs.length ? revs[revs.length-1].items : [], L);
+  const pending = diffLists(revs.length ? revs[revs.length-1].items : [], ordL(j));
   const nextLbl = revs.length ? 'Rev ' + revs.length : 'first RFQ';
   const LF = listFiles(j), newest = LF[0], from = j.mlistFrom, olds = j.mlistOld||[];
   const waiting = newest && (!from || from.id!==newest.id) && !olds.some(o=>o.fromId===newest.id) ? newest : null;
@@ -11664,18 +11689,25 @@ function mlView(j){
       ${ed ? `<div class="bfrow2"><button type="button" class="btn sm primary qedit" data-mlload="${esc(waiting.id)}">Load into Material list</button><span class="note">${L.length ? 'Replaces the list below. The old one is kept under Earlier lists.' : 'Fills the list below.'}</span></div>` : '<div class="note">An estimator or manager can load it into this list.</div>'}</div>` : '';
   const fromNote = from ? `<div class="bffoot">Loaded from ${esc(from.name)} on ${fdate(String(from.at).slice(0,10))}${from.by?' by '+esc(who(from.by)):''}.</div>` : '';
   const oldH = olds.length ? `<details class="bfrevs"><summary>Earlier lists (${olds.length})</summary>${olds.slice().reverse().map(o=>`<div class="bfrev"><b>${o.items.filter(x=>x.t!=='sec').length} lines</b><span>${fdate(String(o.at).slice(0,10))} · ${esc(who(o.by))} · ${esc(o.why||'')}</span>${o.changes&&o.changes.length?`<ul>${o.changes.slice(0,12).map(c=>`<li class="k-${c.k}">${esc(c.t)}</li>`).join('')}${(o.nch||o.changes.length)>12?`<li>…and ${(o.nch||o.changes.length)-12} more</li>`:''}</ul>`:''}${ed?`<button type="button" class="btn sm qedit" data-mlback="${o.id}">Put back</button>`:'<span></span>'}</div>`).join('')}</details>` : '';
-  let no = 0;
-  const rowsH = L.map((r, i)=> r.t==='sec'
+  const rowsOf = g => { let no = 0; return L.filter(r=>gOf(r)===g).map((r, i)=> r.t==='sec'
     ? `<div class="bfr sec" data-row="${r.id}"><span class="no"></span><input class="bfin secin" data-f="desc" value="${esc(r.desc)}" ${ed?'':'disabled'} aria-label="Section name"><span></span><span></span>${ed?`<button type="button" class="bfx qedit" data-del="${r.id}" aria-label="Delete section">✕</button>`:'<span></span>'}</div>`
     : `<div class="bfr ${cov && !cov(r) ? 'nosub' : ''}" data-row="${r.id}"><span class="no">${++no}</span>
         <span class="dcell"><input class="bfin" data-f="desc" value="${esc(r.desc)}" ${ed?'':'disabled'} aria-label="Description">${cov && !cov(r) ? '<span class="bfwarn" title="No approved submittal covers this item">Not in an approved submittal</span>' : ''}</span>
         <input class="bfin unit" data-f="unit" value="${esc(r.unit||'')}" ${ed?'':'disabled'} aria-label="Unit">
         <input class="bfin qty" data-f="qty" inputmode="decimal" value="${esc(r.qty??'')}" ${ed?'':'disabled'} aria-label="Quantity">
-        ${ed?`<button type="button" class="bfx qedit" data-del="${r.id}" aria-label="Delete line">✕</button>`:'<span></span>'}</div>`).join('');
+        ${ed?`<button type="button" class="bfx qedit" data-del="${r.id}" aria-label="Delete line">✕</button>`:'<span></span>'}</div>`).join(''); };
+  const shut = mlShut();
+  const grpH = G => { const rs = L.filter(r=>gOf(r)===G.k), n = rs.filter(r=>r.t!=='sec').length;
+    return `<details class="mlg g-${G.k}" data-mlg="${G.k}" ${shut.has(G.k)?'':'open'}><summary><span class="gt"><b>${G.t}</b><span class="gs">${G.s}</span></span><span class="gn">${n} line${n===1?'':'s'}</span></summary>
+      <div class="mlgb">
+        <div class="mlgbar">${ed?`<button type="button" class="btn sm qedit" data-addline="${G.k}">+ Line</button><button type="button" class="btn sm qedit" data-addsec="${G.k}">+ Section</button><button type="button" class="btn sm qedit" data-impg="${G.k}">Paste / read a list</button>`:''}
+          ${n ? (G.k==='order' ? (ed?`<button type="button" class="btn sm primary qedit" id="bfRfq">Make ${nextLbl} PDF</button>`:'') : `<button type="button" class="btn sm" data-glpdf="${G.k}">PDF</button>`) : ''}</div>
+        ${rs.length ? `<div class="bftable ml"><div class="bfr hd"><span class="no">#</span><span>Description</span><span>Unit</span><span class="r">Qty</span><span></span></div>${rowsOf(G.k)}</div>` : `<div class="bfempty sm">Nothing in ${G.t.toLowerCase()} yet.</div>`}
+      </div></details>`; };
   const qOpts = (j.qcomp||[]).map((Q,i)=>`<option value="q${i}">Lines of ${esc(Q.sup||'quote '+(i+1))}</option>`).join('');
   const pdfOpts = pdfFiles(j).map(e=>`<option value="f:${esc(e.id)}">${esc(e.name)}</option>`).join('');
   const imp = BF.ui.mlImport ? `<div class="bfpanel">
-      <div class="bfph"><b>Add lines</b><span class="note">Paste rows (Description, Unit, Qty), or read an RFQ / material list PDF, or start from a quote's lines.</span></div>
+      <div class="bfph"><b>Add lines to ${(MLG.find(x=>x.k===(BF.ui.mlGrp||'order'))||MLG[1]).t}</b><span class="note">Paste rows (Description, Unit, Qty), or read an RFQ / material list PDF, or start from a quote's lines.</span></div>
       <textarea id="bfPaste" rows="6" placeholder="2-1/2 STD A53B BLACK STEEL PIPE, PLAIN END    ft    268&#10;GRUVLOK 7050 2-1/2 GROOVED 90 ELBOW    ea    32&#10;(a line with no qty becomes a section heading)"></textarea>
       <div class="bfrow2"><button type="button" class="btn sm primary" id="bfPasteGo">Add pasted lines</button>
         <span class="or">or</span><select id="bfFrom" aria-label="Read lines from"><option value="">Read from a file or quote…</option>${pdfOpts?`<optgroup label="PDFs in Files">${pdfOpts}</optgroup>`:''}${qOpts?`<optgroup label="Quotes already read">${qOpts}</optgroup>`:''}</select>
@@ -11684,11 +11716,11 @@ function mlView(j){
       <div class="note" id="bfImpMsg"></div></div>` : '';
   return `<div class="bftool">
     <div class="bfbar"><div class="bfstat"><b>${items(j).length}</b> line${items(j).length===1?'':'s'}${revs.length?` · last RFQ <b>${revs.length>1?'Rev '+(revs.length-1):'original'}</b> ${fdate(String(revs[revs.length-1].at).slice(0,10))}`:''}${pending.length && revs.length ? ` · <span class="hot">${pending.length} change${pending.length>1?'s':''} since</span>`:''}</div>
-      ${ed?`<div class="btns"><button type="button" class="btn sm qedit" id="bfAddLine">+ Line</button><button type="button" class="btn sm qedit" id="bfAddSec">+ Section</button><button type="button" class="btn sm qedit" id="bfImp">Paste / read a list</button>${items(j).length?`<button type="button" class="btn sm primary qedit" id="bfRfq">Make ${nextLbl} PDF</button>`:''}</div>`:''}</div>
+      <div class="btns"><button type="button" class="btn sm ghost" id="mlAll" data-mlall="${shut.size>=MLG.length?'open':'shut'}">${shut.size>=MLG.length?'Expand all':'Collapse all'}</button></div></div>
     ${loadBar}
     ${imp}
-    ${L.length ? `<div class="bftable ml"><div class="bfr hd"><span class="no">Item</span><span>Description</span><span>Unit</span><span class="r">Qty</span><span></span></div>${rowsH}</div>`
-      : `<div class="bfempty">No material list yet. ${ed?'Press <b>Paste / read a list</b> to bring in your RFQ, or add lines one at a time.':''}</div>`}
+    <div class="mlgs">${MLG.map(grpH).join('')}</div>
+    ${L.length ? '' : `<div class="bfempty">No material list yet. ${ed?'Press <b>Paste / read a list</b> under Order, or add lines one at a time.':''}</div>`}
     ${BF.ui.rfqPrev ? rfqPreview(j) : ''}
     ${revs.length ? `<details class="bfrevs"><summary>RFQ revisions (${revs.length})</summary>${revs.slice().reverse().map(r=>`<div class="bfrev"><b>${r.no?'Rev '+r.no:'Original'}</b><span>${fdate(String(r.at).slice(0,10))} · ${esc(who(r.by))} · ${r.items.filter(x=>x.t!=='sec').length} lines</span>${r.changes&&r.changes.length?`<ul>${r.changes.slice(0,12).map(c=>`<li class="k-${c.k}">${esc(c.t)}</li>`).join('')}${r.changes.length>12?`<li>…and ${r.changes.length-12} more</li>`:''}</ul>`:''}<button type="button" class="btn sm" data-revpdf="${r.no}">PDF</button></div>`).join('')}</details>` : ''}
     ${oldH}
@@ -11696,7 +11728,7 @@ function mlView(j){
     <div class="bffoot">RFQ PDFs show Item, Description, Unit and Qty only: no supplier names, part numbers or notes.</div></div>`;
 }
 function rfqPreview(j){
-  const revs = j.mrevs||[], ch = diffLists(revs.length ? revs[revs.length-1].items : [], j.mlist);
+  const revs = j.mrevs||[], ch = diffLists(revs.length ? revs[revs.length-1].items : [], ordL(j));
   return `<div class="bfpanel"><div class="bfph"><b>Make ${revs.length?'Rev '+revs.length:'the first RFQ'}</b><span class="note">${revs.length ? (ch.length ? `${ch.length} change${ch.length>1?'s':''} since the last RFQ. They print at the end as "What changed".` : 'Nothing changed since the last RFQ.') : 'This becomes the original RFQ. Later ones are numbered Rev 1, Rev 2…'}</span></div>
     ${ch.length && revs.length ? `<ul class="bfch">${ch.map(c=>`<li class="k-${c.k}">${esc(c.t)}</li>`).join('')}</ul>` : ''}
     <div class="bfrow2"><button type="button" class="btn sm primary" id="bfRfqGo">Make PDF &amp; save revision</button><button type="button" class="btn sm ghost" id="bfRfqX">Cancel</button></div></div>`;
@@ -11709,6 +11741,14 @@ async function rfqPdf(j, rev){
     cols:[{h:'Item', k:'no', w:40},{h:'Description', k:'desc', w:380, wrap:true},{h:'Unit', k:'unit', w:40},{h:'Qty', k:'qty', w:44, right:true}], rows, notes});
   const name = safe(`${jid(j) ? jid(j)+' ' : ''}${j.name} Material List RFQ${rev.no ? ' Rev '+rev.no : ''}`) + '.pdf';
   return {blob, name};
+}
+
+async function grpPdf(j, G){
+  const rows = []; let no = 0;
+  (j.mlist||[]).filter(r=>gOf(r)===G.k).forEach(r=>{ if(r.t==='sec') rows.push({sec:r.desc.toUpperCase()}); else rows.push({no:++no, desc:r.desc.toUpperCase(), unit:r.unit||'', qty:fq(r.qty)}); });
+  const blob = await makeTablePdf({title:'MATERIAL LIST - ' + G.t.toUpperCase(), sub:'', job:String(j.name||'').toUpperCase(),
+    cols:[{h:'Item', k:'no', w:40},{h:'Description', k:'desc', w:380, wrap:true},{h:'Unit', k:'unit', w:40},{h:'Qty', k:'qty', w:44, right:true}], rows, notes:null});
+  return {blob, name: safe(`${jid(j) ? jid(j)+' ' : ''}${j.name} Material List ${G.t}`) + '.pdf'};
 }
 
 /* ----- 2 Quotes ----- */
@@ -11729,17 +11769,20 @@ function rowsToList(rows){
   const hi = rows.findIndex(r=>r && r.some(c=>/^(qty|quantity)$/i.test(String(c||'').trim())) && r.some(c=>/^desc/i.test(String(c||'').trim())));
   if(hi<0) throw new Error('no heading row with Qty and Description columns');
   const col = re => rows[hi].findIndex(c=>re.test(String(c||'').trim()));
-  const cS = col(/^section$/i), cQ = col(/^(qty|quantity)$/i), cU = col(/^(unit|um|uom)$/i), cZ = col(/^size$/i), cD = col(/^desc/i);
-  const out = []; let sec = null;
+  const cS = col(/^section$/i), cQ = col(/^(qty|quantity)$/i), cU = col(/^(unit|um|uom)$/i), cZ = col(/^size$/i), cD = col(/^desc/i), cL = col(/^(list|group)$/i);
+  const out = []; let sec = null, lastG = null;
   for(const r of rows.slice(hi+1)){
     if(!r) continue;
     const g = i => i<0 || r[i]==null ? '' : String(r[i]).replace(/\s+/g,' ').trim();
     const desc = [g(cZ), g(cD)].filter(Boolean).join(' '), sN = g(cS);
     if(!desc && !sN) continue;
-    if(sN && sN!==sec){ sec = sN; out.push({id:uid(), t:'sec', desc:sN.toUpperCase()}); }
+    const gl = g(cL).toLowerCase().replace(/[^a-z]/g,''), grp = gl.startsWith('ret') ? 'return' : gl.startsWith('on') ? 'onsite' : 'order';
+    if(sN && (sN!==sec || grp!==lastG)){ sec = sN; out.push({id:uid(), t:'sec', desc:sN.toUpperCase(), g:grp}); }
+    lastG = grp;
     if(!desc) continue;
-    out.push({id:uid(), t:'item', desc, unit:(g(cU)||'ea').toLowerCase().replace(/^each$/,'ea'), qty:n2(g(cQ))});
+    out.push({id:uid(), t:'item', desc, unit:(g(cU)||'ea').toLowerCase().replace(/^each$/,'ea'), qty:n2(g(cQ)), g:grp});
   }
+  if(cL<0) out.hasList = false; else out.hasList = true;
   return out;
 }
 async function readListFile(e){
@@ -11761,15 +11804,16 @@ async function loadListFile(j, e){
   if(BF.loading) return; BF.loading = true;
   try{
     let L; try{ L = await readListFile(e); }catch(err){ toast('Could not read ' + e.name + ': ' + (err.message||err)); return; }
-    const n = L.filter(r=>r.t==='item').length, ns = L.filter(r=>r.t==='sec').length, had = items(j).length;
+    const keepOther = !L.hasList, kept0 = keepOther ? (j.mlist||[]).filter(r=>gOf(r)!=='order') : [];
+    const n = L.filter(r=>r.t==='item').length, ns = L.filter(r=>r.t==='sec').length, had = keepOther ? ordL(j).filter(r=>r.t==='item').length : items(j).length;
     if(!n){ toast(e.name + ' has no lines with a quantity and a description.'); return; }
-    const ch = diffLists(j.mlist||[], L);
+    const ch = diffLists(keepOther ? ordL(j) : (j.mlist||[]), L);
     if(!await askSure('Load this material list?', `${e.name} has ${n} line${n>1?'s':''}${ns?` in ${ns} section${ns>1?'s':''}`:''}. ` + (had
-      ? `It replaces the ${had} line${had>1?'s':''} in the Material list now. The list it replaces is kept under "Earlier lists" on the Material list tab, where you can put it back.`
+      ? `It replaces the ${had} line${had>1?'s':''} ${keepOther?'under Order':'in the Material list'} now${keepOther&&kept0.length?' (Return and On site stay as they are)':''}. The list it replaces is kept under "Earlier lists" on the Material list tab, where you can put it back.`
       : 'The Material list is empty now, so nothing is replaced.'), 'Load list')) return;
     const prev = j.mlist||[], prevFrom = j.mlistFrom, kept = stashList(j, 'Replaced by ' + e.name);
     if(kept) kept.changes = ch.slice(0, 80), kept.nch = ch.length;
-    j.mlist = L; j.mlistFrom = {id:e.id, name:e.name, at:nowIso(), by:me()};
+    j.mlist = kept0.concat(L); j.mlistFrom = {id:e.id, name:e.name, at:nowIso(), by:me()};
     BF.tab = 'ml'; BF.ui.mlImport = false; save(j); redraw(j);
     undo(`Loaded ${n} lines from ${e.name}`, ()=>{ j.mlist = prev; j.mlistFrom = prevFrom; if(kept) j.mlistOld = (j.mlistOld||[]).filter(x=>x!==kept); if(!j.mlistFrom) delete j.mlistFrom; save(j); redraw(j); });
   } finally { BF.loading = false; }
@@ -11965,21 +12009,26 @@ function wire(j){
   const row = el => (j.mlist||[]).find(r=>r.id===el.closest('[data-row]').dataset.row);
   on('[data-row] [data-f]', 'onchange', el=>{ const r = row(el); if(!r) return; const f = el.dataset.f; r[f] = f==='qty' ? n2(el.value) : el.value.trim(); save(j); redraw(j); });
   on('[data-del]', 'onclick', el=>{ const i = (j.mlist||[]).findIndex(r=>r.id===el.dataset.del); if(i<0) return; const [gone] = j.mlist.splice(i,1); save(j); redraw(j); undo(`Deleted ${gone.desc ? gone.desc.slice(0,40) : 'line'}`, ()=>{ j.mlist.splice(i,0,gone); save(j); redraw(j); }); });
-  const addRow = t => { (j.mlist = j.mlist||[]).push(t==='sec' ? {id:uid(), t:'sec', desc:'NEW SECTION'} : {id:uid(), t:'item', desc:'', unit:'ea', qty:0}); save(j); redraw(j); const ins = B.querySelectorAll('[data-row] [data-f=desc]'); const last = ins[ins.length-1]; if(last){ last.focus(); last.select(); } };
+  const addRow = (t, g) => { (j.mlist = j.mlist||[]).push(t==='sec' ? {id:uid(), t:'sec', desc:'NEW SECTION', g} : {id:uid(), t:'item', desc:'', unit:'ea', qty:0, g}); save(j); redraw(j); const ins = B.querySelectorAll('[data-row] [data-f=desc]'); const last = ins[ins.length-1]; if(last){ last.focus(); last.select(); } };
   on('[data-mlback]', 'onclick', async el=>{ const o = (j.mlistOld||[]).find(x=>x.id===el.dataset.mlback); if(!o) return;
     const n = o.items.filter(x=>x.t!=='sec').length, had = items(j).length;
     if(!await askSure('Put this list back?', `The ${n}-line list from ${fdate(String(o.at).slice(0,10))} goes back into the Material list.${had?` The ${had} line${had>1?'s':''} there now move to Earlier lists.`:''}`, 'Put back')) return;
     const cur = j.mlistFrom; j.mlistOld = j.mlistOld.filter(x=>x!==o);
     const kept = stashList(j, cur ? 'Loaded from ' + cur.name : 'Replaced when an earlier list was put back'); if(kept && cur) kept.fromId = cur.id;
     j.mlist = o.items; delete j.mlistFrom; save(j); redraw(j); toast('Earlier list put back'); });
-  if($1('#bfAddLine')) $1('#bfAddLine').onclick = ()=>addRow('item');
-  if($1('#bfAddSec')) $1('#bfAddSec').onclick = ()=>addRow('sec');
-  if($1('#bfImp')) $1('#bfImp').onclick = ()=>{ BF.ui.mlImport = !BF.ui.mlImport; redraw(j); if($1('#bfPaste')) $1('#bfPaste').focus(); };
+  on('[data-addline]', 'onclick', el=>addRow('item', el.dataset.addline));
+  on('[data-addsec]', 'onclick', el=>addRow('sec', el.dataset.addsec));
+  on('[data-impg]', 'onclick', el=>{ BF.ui.mlGrp = el.dataset.impg; BF.ui.mlImport = true; redraw(j); const t = $1('#bfPaste'); if(t){ t.focus(); t.scrollIntoView({block:'nearest'}); } });
+  on('details[data-mlg]', 'ontoggle', el=>{ const S = mlShut(); el.open ? S.delete(el.dataset.mlg) : S.add(el.dataset.mlg); mlShutSave(S);
+    const b = $1('#mlAll'); if(b){ const all = S.size>=MLG.length; b.textContent = all ? 'Expand all' : 'Collapse all'; b.dataset.mlall = all ? 'open' : 'shut'; } });
+  if($1('#mlAll')) $1('#mlAll').onclick = el=>{ const open = el.currentTarget.dataset.mlall==='open'; mlShutSave(open ? new Set() : new Set(MLG.map(x=>x.k))); redraw(j); };
+  on('[data-glpdf]', 'onclick', async el=>{ const G = MLG.find(x=>x.k===el.dataset.glpdf); try{ const {blob, name} = await grpPdf(j, G); const where = await keepPdf(j, blob, name); changed(); toast(`${G.t} list made. ${where}.`); }catch(e){ toast('Could not make it: ' + (e.message||e)); } });
   if($1('#bfImpX')) $1('#bfImpX').onclick = ()=>{ BF.ui.mlImport = false; redraw(j); };
   const addParsed = (L, from) => {
     const its = L.filter(r=>r.t==='item');
     if(!its.length){ $1('#bfImpMsg').textContent = 'No lines with a unit and qty were found in ' + from + '.'; return; }
-    const before = (j.mlist||[]).length;
+    const before = (j.mlist||[]).length, g = BF.ui.mlGrp||'order';
+    L.forEach(r=>{ r.g = g; });
     j.mlist = (j.mlist||[]).concat(L); BF.ui.mlImport = false; save(j); redraw(j);
     undo(`Added ${its.length} lines from ${from}`, ()=>{ j.mlist = j.mlist.slice(0, before); save(j); redraw(j); });
   };
@@ -12000,7 +12049,7 @@ function wire(j){
     const b = ev.currentTarget; b.disabled = true; b.textContent = 'Making PDF…';
     try{
       const revs = j.mrevs = j.mrevs||[], prev = revs[revs.length-1];
-      const rev = {no:revs.length, at:nowIso(), by:me(), items:structuredClone(j.mlist||[]), changes: prev ? diffLists(prev.items, j.mlist) : []};
+      const rev = {no:revs.length, at:nowIso(), by:me(), items:structuredClone(ordL(j)), changes: prev ? diffLists(prev.items, ordL(j)) : []};
       const {blob, name} = await rfqPdf(j, rev);
       revs.push(rev); BF.ui.rfqPrev = false; save(j);
       const where = await keepPdf(j, blob, name); changed(); toast(`${rev.no?'Rev '+rev.no:'RFQ'} made. ${where}.`);
