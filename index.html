@@ -1426,7 +1426,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.98</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v0.99</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -6826,8 +6826,8 @@ function filesOf(j){
     `<a class="btn sm" href="${esc(e.url||'#')}" target="_blank" rel="noopener" data-qopen="${esc(e.id)}">Open</a><button class="btn ghost sm qedit" data-qdel="${esc(e.id)}" title="Delete the online copy" aria-label="Delete ${esc(e.name)}">✕</button>`, false, 'q:'+e.id)}));
   docsOf(j).forEach(e=>{ const k = e.kind==='letter'?'letter':e.kind==='recap'?'recap':e.kind==='rfi'?'rfi':e.kind==='foreman'?'foreman':'form';
     const own = (j.docFiles||[]).includes(e);   // files the Claude login added stay as named until an editor's app files them
-    L.push({k, at:String(e.at||''), html:row(k, e.name, [DOC_LBL[e.kind]||'File', e.from==='generated'?'made in the app':e.from==='tool forms'?'Warehouse forms':e.from==='claude'?'added by Claude':''], null, e.at, e.by, e.size,
-    `${(k==='letter'||k==='rfi'||k==='foreman') && /^(pdf|docx)$/.test(JobDocs.ext(e.name)) ? `<button type="button" class="btn sm lvopenbtn" data-lview="${esc(e.id)}" aria-label="View ${esc(e.name)}">View</button>` : ''}<a class="btn sm" href="${esc(e.url||'#')}" rel="noopener" data-dopen="${esc(e.id)}">Download</a><button class="btn ghost sm qedit" data-ddel="${esc(e.id)}" title="Delete the saved copy" aria-label="Delete ${esc(e.name)}">✕</button>`, false, own ? 'd:'+e.id : '')}); });
+    L.push({k, at:String(e.at||''), html:row(k, e.name, [DOC_LBL[e.kind]||'File', e.from==='generated'?'made in the app':e.from==='tool forms'?'Warehouse forms':e.from==='claude'?'added by Claude':'', window.Buyout && Buyout.isListFile && Buyout.isListFile(e) ? ((j.mlistFrom||{}).id===e.id ? 'Material list · loaded' : 'Material list') : ''], null, e.at, e.by, e.size,
+    `${(k==='letter'||k==='rfi'||k==='foreman') && /^(pdf|docx)$/.test(JobDocs.ext(e.name)) ? `<button type="button" class="btn sm lvopenbtn" data-lview="${esc(e.id)}" aria-label="View ${esc(e.name)}">View</button>` : ''}${window.Buyout && Buyout.isListFile && Buyout.isListFile(e) ? `<button type="button" class="btn sm qedit" data-mlload="${esc(e.id)}" title="Puts this list into Buyout &amp; field, Material list. The list there now is kept.">Load into Material list</button>` : ''}<a class="btn sm" href="${esc(e.url||'#')}" rel="noopener" data-dopen="${esc(e.id)}">Download</a><button class="btn ghost sm qedit" data-ddel="${esc(e.id)}" title="Delete the saved copy" aria-label="Delete ${esc(e.name)}">✕</button>`, false, own ? 'd:'+e.id : '')}); });
   (j.recaps||[]).forEach(r=>{ const full = r.path || (r.folder + '\\' + r.file);
     L.push({k:'recap', at:'', html:row('recap', r.file, [r.label||'Recap', r.date||'', r.total!=null?money(r.total,2)+' w/ bond':'', 'Documents\\'+r.folder], null, null, null, null,
     `<button class="btn sm" data-copypath="${esc(full)}" title="${esc(full)}">Copy path</button>`, true)}); });
@@ -10197,7 +10197,7 @@ Bid information holds SV number, job number, job name, location, description, P&
 Actions > Mark as Awarded does the same as picking Awarded. On a change order, Awarded counts as Approved and Lost / No Bid as Rejected.`},
 {id:'buyout', t:'Buyout & field card (material list, RFQ, quote compare, change request, open items, submittals, spec lookup)', k:'material list rfq request for quote revision rev quote compare compare quotes supplier best price missing short over odd price change request revision request open items field check punch verify submittal submittals approved stamp spec specification lookup paragraph',
  x:`Every job has a **Buyout & field** card (folded by default; tap its title). Five tabs:
-- **Material list**: your list with sections and Item / Description / Unit / Qty. Press **Paste / read a list** to paste rows, read an RFQ or material list PDF from Files or this device, or start from a quote's lines. Edit any cell in place. **Make RFQ PDF** saves a numbered revision (original, Rev 1, Rev 2...) and makes the supplier-neutral RFQ PDF (Item, Description, Unit, Qty only; no supplier names, part numbers or notes) with a "What changed" list at the end. The PDF downloads, goes to Files and to the job folder's 04 Material Quotes & POs. Earlier revisions are under RFQ revisions.
+- **Material list**: your list with sections and Item / Description / Unit / Qty. Press **Paste / read a list** to paste rows, read an RFQ or material list PDF from Files or this device, or start from a quote's lines. Edit any cell in place. When a list worked up outside the app is added to Files as an Excel file (columns Section, Qty, Unit, Size, Description, named like "... Material List ... rows.xlsx"), the tab and the file's row in Files show **Load into Material list**. It asks first, then replaces the list; the list it replaced is kept under **Earlier lists** with **Put back**. Estimators and managers only. **Make RFQ PDF** saves a numbered revision (original, Rev 1, Rev 2...) and makes the supplier-neutral RFQ PDF (Item, Description, Unit, Qty only; no supplier names, part numbers or notes) with a "What changed" list at the end. The PDF downloads, goes to Files and to the job folder's 04 Material Quotes & POs. Earlier revisions are under RFQ revisions.
 - **Quotes**: read supplier quote PDFs (from Files or this device) or pasted quote text. Lines are matched to your list by size, product words and model numbers. Each line shows qty @ unit price and flags: Missing, Short, Over, odd price (priced per 100, 3x the other quote, unit mismatch), Quoted <other model> (different product). The lowest clean price is marked Best, and "Best price per line" adds them up. **Problems only** hides lines with no flags. Open a quote's **lines** to fix a qty/price or pick the right list item. **Change request** makes the MATERIAL QUOTE - REVISION REQUEST sheet for that supplier (Add / Increase / Reduce or delete / Change product), with check boxes to leave rows out.
 - **Open items**: open items and field checks. Type one and press Add; check it off when done (works on a phone). Add what you found in the line under it.
 - **Submittals**: number, what it is, what it Covers (product words like GRUVLOK, NIBCO LD-2000), status (Not submitted, Submitted, Approved, Approved as noted, Revise & resubmit, Rejected), dates, stamp/comments and a file from Files. Material list items with no approved submittal covering them are flagged.
@@ -11063,6 +11063,7 @@ if(typeof JobChat!=='undefined' && JobChat.badgesChanged){ const bc = JobChat.ba
 #bfCard .bfstat{font-size:13px;color:var(--muted)}
 #bfCard .bfstat b{color:var(--ink);font-weight:600}
 #bfCard .hot{color:var(--accent);font-weight:600}
+#bfCard .bfload{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 #bfCard .btns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 #bfCard .bfempty{padding:18px 14px;border:1px dashed var(--line2,var(--line));border-radius:var(--rs);color:var(--muted);font-size:13px;line-height:1.5;text-align:center}
 #bfCard .bffoot{font-size:11.5px;color:var(--muted)}
@@ -11652,6 +11653,12 @@ function mlView(j){
   const ed = canEdit(), L = j.mlist||[], revs = j.mrevs||[], cov = covered(j);
   const pending = diffLists(revs.length ? revs[revs.length-1].items : [], L);
   const nextLbl = revs.length ? 'Rev ' + revs.length : 'first RFQ';
+  const LF = listFiles(j), newest = LF[0], from = j.mlistFrom, olds = j.mlistOld||[];
+  const waiting = newest && (!from || from.id!==newest.id) && !olds.some(o=>o.fromId===newest.id) ? newest : null;
+  const loadBar = waiting ? `<div class="bfpanel bfload"><div class="bfph"><b>New material list in Files</b><span class="note">${esc(waiting.name)} · added ${fdate(String(waiting.at).slice(0,10))}${waiting.by?' by '+esc(who(waiting.by)):''}</span></div>
+      ${ed ? `<div class="bfrow2"><button type="button" class="btn sm primary qedit" data-mlload="${esc(waiting.id)}">Load into Material list</button><span class="note">${L.length ? 'Replaces the list below. The old one is kept under Earlier lists.' : 'Fills the list below.'}</span></div>` : '<div class="note">An estimator or manager can load it into this list.</div>'}</div>` : '';
+  const fromNote = from ? `<div class="bffoot">Loaded from ${esc(from.name)} on ${fdate(String(from.at).slice(0,10))}${from.by?' by '+esc(who(from.by)):''}.</div>` : '';
+  const oldH = olds.length ? `<details class="bfrevs"><summary>Earlier lists (${olds.length})</summary>${olds.slice().reverse().map(o=>`<div class="bfrev"><b>${o.items.filter(x=>x.t!=='sec').length} lines</b><span>${fdate(String(o.at).slice(0,10))} · ${esc(who(o.by))} · ${esc(o.why||'')}</span>${o.changes&&o.changes.length?`<ul>${o.changes.slice(0,12).map(c=>`<li class="k-${c.k}">${esc(c.t)}</li>`).join('')}${(o.nch||o.changes.length)>12?`<li>…and ${(o.nch||o.changes.length)-12} more</li>`:''}</ul>`:''}${ed?`<button type="button" class="btn sm qedit" data-mlback="${o.id}">Put back</button>`:'<span></span>'}</div>`).join('')}</details>` : '';
   let no = 0;
   const rowsH = L.map((r, i)=> r.t==='sec'
     ? `<div class="bfr sec" data-row="${r.id}"><span class="no"></span><input class="bfin secin" data-f="desc" value="${esc(r.desc)}" ${ed?'':'disabled'} aria-label="Section name"><span></span><span></span>${ed?`<button type="button" class="bfx qedit" data-del="${r.id}" aria-label="Delete section">✕</button>`:'<span></span>'}</div>`
@@ -11673,12 +11680,14 @@ function mlView(j){
   return `<div class="bftool">
     <div class="bfbar"><div class="bfstat"><b>${items(j).length}</b> line${items(j).length===1?'':'s'}${revs.length?` · last RFQ <b>${revs.length>1?'Rev '+(revs.length-1):'original'}</b> ${fdate(String(revs[revs.length-1].at).slice(0,10))}`:''}${pending.length && revs.length ? ` · <span class="hot">${pending.length} change${pending.length>1?'s':''} since</span>`:''}</div>
       ${ed?`<div class="btns"><button type="button" class="btn sm qedit" id="bfAddLine">+ Line</button><button type="button" class="btn sm qedit" id="bfAddSec">+ Section</button><button type="button" class="btn sm qedit" id="bfImp">Paste / read a list</button>${items(j).length?`<button type="button" class="btn sm primary qedit" id="bfRfq">Make ${nextLbl} PDF</button>`:''}</div>`:''}</div>
+    ${loadBar}
     ${imp}
-    ${cov ? '' : (j.submittals||[]).length ? '' : ''}
     ${L.length ? `<div class="bftable ml"><div class="bfr hd"><span class="no">Item</span><span>Description</span><span>Unit</span><span class="r">Qty</span><span></span></div>${rowsH}</div>`
       : `<div class="bfempty">No material list yet. ${ed?'Press <b>Paste / read a list</b> to bring in your RFQ, or add lines one at a time.':''}</div>`}
     ${BF.ui.rfqPrev ? rfqPreview(j) : ''}
     ${revs.length ? `<details class="bfrevs"><summary>RFQ revisions (${revs.length})</summary>${revs.slice().reverse().map(r=>`<div class="bfrev"><b>${r.no?'Rev '+r.no:'Original'}</b><span>${fdate(String(r.at).slice(0,10))} · ${esc(who(r.by))} · ${r.items.filter(x=>x.t!=='sec').length} lines</span>${r.changes&&r.changes.length?`<ul>${r.changes.slice(0,12).map(c=>`<li class="k-${c.k}">${esc(c.t)}</li>`).join('')}${r.changes.length>12?`<li>…and ${r.changes.length-12} more</li>`:''}</ul>`:''}<button type="button" class="btn sm" data-revpdf="${r.no}">PDF</button></div>`).join('')}</details>` : ''}
+    ${oldH}
+    ${fromNote}
     <div class="bffoot">RFQ PDFs show Item, Description, Unit and Qty only: no supplier names, part numbers or notes.</div></div>`;
 }
 function rfqPreview(j){
@@ -11704,6 +11713,69 @@ function pdfFiles(j){
   return q.concat(d);
 }
 function findFile(j, id){ return (j.quotePdfs||[]).find(e=>e.id===id) || (j.docFiles||[]).find(e=>e.id===id); }
+/* v0.99 Load a material list file. A list worked up outside the app comes in as an Excel file in Files
+   (columns Section, Qty, Unit, Size, Description; named "... Material List ... rows.xlsx"). The Claude login
+   can add the file but can't change a job, so an estimator or manager presses "Load into Material list".
+   The list it replaces is kept in j.mlistOld (last 5) with what changed, and can be put back. */
+const isListFile = e => JobDocs.ext(e.name)==='xlsx' && e.kind!=='recap' && /material[\s_-]*list|\brows\b/i.test(e.name);
+const listFiles = j => (typeof docsOf==='function' ? docsOf(j) : []).filter(isListFile).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+function rowsToList(rows){
+  // rows = arrays of cell text; the first row holding Qty + Description is the heading row
+  const hi = rows.findIndex(r=>r && r.some(c=>/^(qty|quantity)$/i.test(String(c||'').trim())) && r.some(c=>/^desc/i.test(String(c||'').trim())));
+  if(hi<0) throw new Error('no heading row with Qty and Description columns');
+  const col = re => rows[hi].findIndex(c=>re.test(String(c||'').trim()));
+  const cS = col(/^section$/i), cQ = col(/^(qty|quantity)$/i), cU = col(/^(unit|um|uom)$/i), cZ = col(/^size$/i), cD = col(/^desc/i);
+  const out = []; let sec = null;
+  for(const r of rows.slice(hi+1)){
+    if(!r) continue;
+    const g = i => i<0 || r[i]==null ? '' : String(r[i]).replace(/\s+/g,' ').trim();
+    const desc = [g(cZ), g(cD)].filter(Boolean).join(' '), sN = g(cS);
+    if(!desc && !sN) continue;
+    if(sN && sN!==sec){ sec = sN; out.push({id:uid(), t:'sec', desc:sN.toUpperCase()}); }
+    if(!desc) continue;
+    out.push({id:uid(), t:'item', desc, unit:(g(cU)||'ea').toLowerCase().replace(/^each$/,'ea'), qty:n2(g(cQ))});
+  }
+  return out;
+}
+async function readListFile(e){
+  const ents = Zip.read(await fileBytes(e)), {map} = await XL.sheets(ents), first = Object.values(map).find(Boolean);
+  if(!first) throw new Error('the workbook has no sheet');
+  const sstE = ents.find(x=>x.name==='xl/sharedStrings.xml'), sst = XLCalc.sst(sstE ? await Zip.text(sstE) : '');
+  const rows = [];
+  for(const c of XLCalc.cells(await Zip.text(first), sst).values()){ if(c.v==null || typeof c.v==='object') continue; (rows[c.row] = rows[c.row]||[])[c.col-1] = c.v; }
+  return rowsToList(rows.filter(Boolean));
+}
+function stashList(j, why){
+  const L = j.mlist||[]; if(!L.length) return null;
+  const o = {id:uid(), at:nowIso(), by:me(), why, items:structuredClone(L)};
+  (j.mlistOld = j.mlistOld||[]).push(o); if(j.mlistOld.length>5) j.mlistOld.splice(0, j.mlistOld.length-5);
+  return o;
+}
+async function loadListFile(j, e){
+  if(!canEdit()){ toast('Your login can look at this job but not change its material list.'); return; }
+  if(BF.loading) return; BF.loading = true;
+  try{
+    let L; try{ L = await readListFile(e); }catch(err){ toast('Could not read ' + e.name + ': ' + (err.message||err)); return; }
+    const n = L.filter(r=>r.t==='item').length, ns = L.filter(r=>r.t==='sec').length, had = items(j).length;
+    if(!n){ toast(e.name + ' has no lines with a quantity and a description.'); return; }
+    const ch = diffLists(j.mlist||[], L);
+    if(!await askSure('Load this material list?', `${e.name} has ${n} line${n>1?'s':''}${ns?` in ${ns} section${ns>1?'s':''}`:''}. ` + (had
+      ? `It replaces the ${had} line${had>1?'s':''} in the Material list now. The list it replaces is kept under "Earlier lists" on the Material list tab, where you can put it back.`
+      : 'The Material list is empty now, so nothing is replaced.'), 'Load list')) return;
+    const prev = j.mlist||[], prevFrom = j.mlistFrom, kept = stashList(j, 'Replaced by ' + e.name);
+    if(kept) kept.changes = ch.slice(0, 80), kept.nch = ch.length;
+    j.mlist = L; j.mlistFrom = {id:e.id, name:e.name, at:nowIso(), by:me()};
+    BF.tab = 'ml'; BF.ui.mlImport = false; save(j); redraw(j);
+    undo(`Loaded ${n} lines from ${e.name}`, ()=>{ j.mlist = prev; j.mlistFrom = prevFrom; if(kept) j.mlistOld = (j.mlistOld||[]).filter(x=>x!==kept); if(!j.mlistFrom) delete j.mlistFrom; save(j); redraw(j); });
+  } finally { BF.loading = false; }
+}
+BF.isListFile = isListFile; BF.rowsToList = rowsToList;
+/* the same button on the file's row in the Files card */
+document.addEventListener('click', ev=>{
+  const b = ev.target.closest && ev.target.closest('[data-mlload]'); if(!b) return;
+  const j = Store.jobs.find(x=>x.id===openId); if(!j) return;
+  const e = listFiles(j).find(x=>x.id===b.dataset.mlload); if(e) loadListFile(j, e);
+});
 function qcView(j){
   const ed = canEdit(), Qs = j.qcomp||[];
   const used = new Set(Qs.map(Q=>Q.file));
@@ -11889,6 +11961,12 @@ function wire(j){
   on('[data-row] [data-f]', 'onchange', el=>{ const r = row(el); if(!r) return; const f = el.dataset.f; r[f] = f==='qty' ? n2(el.value) : el.value.trim(); save(j); redraw(j); });
   on('[data-del]', 'onclick', el=>{ const i = (j.mlist||[]).findIndex(r=>r.id===el.dataset.del); if(i<0) return; const [gone] = j.mlist.splice(i,1); save(j); redraw(j); undo(`Deleted ${gone.desc ? gone.desc.slice(0,40) : 'line'}`, ()=>{ j.mlist.splice(i,0,gone); save(j); redraw(j); }); });
   const addRow = t => { (j.mlist = j.mlist||[]).push(t==='sec' ? {id:uid(), t:'sec', desc:'NEW SECTION'} : {id:uid(), t:'item', desc:'', unit:'ea', qty:0}); save(j); redraw(j); const ins = B.querySelectorAll('[data-row] [data-f=desc]'); const last = ins[ins.length-1]; if(last){ last.focus(); last.select(); } };
+  on('[data-mlback]', 'onclick', async el=>{ const o = (j.mlistOld||[]).find(x=>x.id===el.dataset.mlback); if(!o) return;
+    const n = o.items.filter(x=>x.t!=='sec').length, had = items(j).length;
+    if(!await askSure('Put this list back?', `The ${n}-line list from ${fdate(String(o.at).slice(0,10))} goes back into the Material list.${had?` The ${had} line${had>1?'s':''} there now move to Earlier lists.`:''}`, 'Put back')) return;
+    const cur = j.mlistFrom; j.mlistOld = j.mlistOld.filter(x=>x!==o);
+    const kept = stashList(j, cur ? 'Loaded from ' + cur.name : 'Replaced when an earlier list was put back'); if(kept && cur) kept.fromId = cur.id;
+    j.mlist = o.items; delete j.mlistFrom; save(j); redraw(j); toast('Earlier list put back'); });
   if($1('#bfAddLine')) $1('#bfAddLine').onclick = ()=>addRow('item');
   if($1('#bfAddSec')) $1('#bfAddSec').onclick = ()=>addRow('sec');
   if($1('#bfImp')) $1('#bfImp').onclick = ()=>{ BF.ui.mlImport = !BF.ui.mlImport; redraw(j); if($1('#bfPaste')) $1('#bfPaste').focus(); };
