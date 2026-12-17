@@ -77,3 +77,34 @@ test('walk.html (crew walkthrough link) loads', async ({ page }) => {
   await noSideScroll(page);
   expect(errs).toEqual([]);
 });
+
+// Local-mode job used by the next tests: one awarded job, so the Project Manager page and the job drawer have something to show.
+async function withJob(page) {
+  await page.goto('/local.html');
+  await page.evaluate(() => {
+    Store.jobs.unshift(normalizeJob({ id: 'job-test', sv: 'SV26-0001', name: 'Test Plaza plumbing', bidStatus: 'Awarded', bidTotal: 120000, awardDate: '2026-12-01' }));
+    render();
+  });
+}
+
+test('Project Manager page: job list, log sections, no script errors', async ({ page }) => {
+  const errs = watch(page);
+  await withJob(page);
+  await page.evaluate(() => PM.show('job-test'));
+  await expect(page.locator('#pmPage')).toContainText('Test Plaza plumbing');
+  for (const sec of ['Change orders', 'Submittals', 'RFIs', 'Inspections', 'Foreman reports', 'Meetings']) {
+    await page.locator('#pmPage [data-pmsec]').filter({ hasText: sec }).first().click();
+    await expect(page.locator('#pmPage .pmcard').nth(1)).toBeVisible();
+    await noSideScroll(page);
+  }
+  expect(errs).toEqual([]);
+});
+
+test('job page opens for an awarded job', async ({ page }) => {
+  const errs = watch(page);
+  await withJob(page);
+  await page.evaluate(() => openJob('job-test'));
+  await expect(page.locator('#drawer, .drawer').first()).toBeVisible();
+  await noSideScroll(page);
+  expect(errs).toEqual([]);
+});

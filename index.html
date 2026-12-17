@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1b2e">
-<meta name="app-version" content="v1.04">
+<meta name="app-version" content="v1.06">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1435,7 +1435,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v1.04</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v1.06</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -5367,22 +5367,6 @@ async function reopenJob(j){
   j.completedDate = ''; changed(); toast(`${j.name} reopened`);
 }
 
-function folderCard(j){
-  const f = j.folder||{}, made = f.status==='created', awarded = j.bidStatus==='Awarded';
-  const pill = made ? `<span class="pill ok">Created ${fdate(f.at)}</span>` : f.status==='error' ? `<span class="pill warn">Error</span>` : `<span class="pill">${awarded?'Not created yet':'Created on award'}</span>`;
-  let msg;
-  if(made) msg = `Supplier PDFs for this job are filed in <b>04 Material Quotes &amp; POs</b>, with a <b>Material List.csv</b> you can open in Excel.`;
-  else if(!FileLayer.connected) msg = `${FileLayer.state==='unsupported'?'Job folders are made from your PC in Chrome. Phones and tablets can\'t reach them.':'Connect your Action Projects folder and this folder is made automatically when the job is Awarded.'} ${FileLayer.state!=='unsupported'?`<button class="btn sm primary" id="fConnect">${FileLayer.state==='needs-permission'?'Allow folder access':'Connect Action Projects folder'}</button>`:''}`;
-  else if(awarded) msg = `${f.status==='error'?esc(f.msg)+' ':''}<button class="btn sm primary" id="fCreate">Create folder now</button>`;
-  else msg = `This folder is created automatically when the job is marked Awarded.`;
-  return `<div class="card"><h4>Job folder ${pill}</h4>
-      <div class="folder"><div style="font-size:26px">📁</div><div>
-        <div><code>${esc(FileLayer.folderPath(j))}</code></div>
-        <div class="note" style="margin-top:4px">${msg}</div>
-        <ul>${FileLayer.subfolders.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>
-      </div></div>
-    </div>`;
-}
 /* ==========================================================================
    FILE LAYER  (Documents\Action Projects on this computer)
    Uses the browser's folder access (Edge / Chrome, file opened directly).
@@ -7260,9 +7244,6 @@ header .btn#btnJobs.on,header .btn#btnPM.on{background:rgba(255,255,255,.1);colo
 .pmrow .id{font:600 11.5px var(--mono);color:var(--muted)}
 .pmrow .nm{font-weight:600;font-size:14px;margin:2px 0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pmrow .sub{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:5px;gap:8px}
-.pmbar{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;display:flex}
-.pmbar i{display:block;height:100%;background:var(--won)}
-.pmbar i.ret{background:color-mix(in srgb,var(--won) 45%,var(--fill))}
 .pmtag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:650;border-radius:999px;padding:2px 8px;background:var(--fill);color:var(--muted);white-space:nowrap}
 .pmtag.due{background:color-mix(in srgb,var(--sent) 16%,var(--panel));color:var(--sent)}
 .pmtag.late{background:color-mix(in srgb,var(--lost) 14%,var(--panel));color:var(--lost)}
@@ -7286,12 +7267,6 @@ header .btn#btnJobs.on,header .btn#btnPM.on{background:rgba(255,255,255,.1);colo
 .pmsum .hl b{color:var(--won)}
 .pmsum.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:640px){.pmsum.c4{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.pmprog{margin-top:12px}
-.pmprog .pmbar{height:8px;border-radius:4px}
-.pmprog .lg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
-.pmprog .lg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:var(--won)}
-.pmprog .lg i.ret{background:color-mix(in srgb,var(--won) 45%,var(--fill))}
-.pmprog .lg i.left{background:var(--fill);border:1px solid var(--line2)}
 .pm .seg{margin:0}
 .pmtbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .pmtbl th{font:600 12px var(--font);text-transform:none;letter-spacing:0;text-align:left;padding:8px 6px;white-space:nowrap}
@@ -7319,39 +7294,6 @@ header .btn#btnJobs.on,header .btn#btnPM.on{background:rgba(255,255,255,.1);colo
 .pmf input,.pmf select,.pmf textarea{width:100%;background:var(--field);border:1px solid var(--line2);border-radius:var(--rs);padding:8px 10px;color:var(--ink);font:inherit;font-size:14px}
 .pmf .wide{grid-column:1/-1}
 .pmf .ro{padding:8px 0;font-weight:600}
-.pmstart{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
-.pmopt{display:flex;flex-direction:column;justify-content:flex-start;border:1px solid var(--line2);background:var(--panel);border-radius:var(--r);padding:14px;text-align:left;cursor:pointer;color:var(--ink);font:inherit}
-.pmopt:hover{border-color:var(--accent);background:var(--accent-soft)}
-.pmopt b{display:block;font-size:14.5px;margin-bottom:4px}
-.pmopt span{display:block;color:var(--muted);font-size:12.5px;line-height:1.45}
-.pmapp{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
-.pmapp+.pmapp{margin-top:10px}
-.pmapp>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:12px 14px;background:var(--panel)}
-.pmapp>summary::-webkit-details-marker{display:none}
-.pmapp[open]>summary{border-bottom:1px solid var(--line);background:var(--fill)}
-.pmapp .no{font:700 13px var(--mono);background:var(--fill);border:1px solid var(--line2);border-radius:6px;padding:3px 7px}
-.pmapp[open] .no{background:var(--panel)}
-.pmapp .when{font-size:13px;color:var(--muted)}
-.pmapp .when b{color:var(--ink);font-weight:600}
-.pmapp .amt{text-align:right;font-weight:650}
-.pmapp .amt small{display:block;font-weight:500;color:var(--muted);font-size:11.5px}
-.pmapp .body{padding:14px;display:flex;flex-direction:column;gap:14px}
-.pmg702{display:grid;grid-template-columns:1fr auto;gap:0;border:1px solid var(--line);border-radius:var(--rs);overflow:hidden;font-size:13.5px}
-.pmg702 div{padding:7px 12px;border-bottom:1px solid var(--line)}
-.pmg702 div:nth-last-child(-n+2){border-bottom:0}
-.pmg702 .v{text-align:right;font-weight:600}
-.pmg702 .k span{color:var(--muted);font:600 11.5px var(--mono);margin-right:8px}
-.pmg702 .due{background:var(--accent-soft);font-weight:700}
-.pmg702 .due.v{font-size:15px}
-.pmcols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:start}
-.pmplan{display:flex;align-items:flex-end;gap:6px;height:150px;padding:8px 0 0;border-bottom:1px solid var(--line2);margin-bottom:6px;overflow-x:auto}
-.pmplan .m{flex:1 0 34px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px}
-.pmplan .bars{display:flex;gap:3px;align-items:flex-end;height:100%;width:100%;justify-content:center}
-.pmplan .bars i{width:min(14px,40%);border-radius:3px 3px 0 0;background:var(--line2);min-height:2px}
-.pmplan .bars i.b{background:var(--won)}
-.pmplan .bars i.now{outline:2px solid var(--accent);outline-offset:1px}
-.pmplanx{display:flex;gap:6px}
-.pmplanx .m{flex:1 0 34px;text-align:center;font-size:11px;color:var(--muted)}
 .pmideas{margin-top:22px}
 .pmideas .ih{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:10px}
 .pmideas h2{margin:0;font-size:18px;font-weight:650;letter-spacing:-.01em}
@@ -7389,7 +7331,7 @@ header .btn#btnJobs.on,header .btn#btnPM.on{background:rgba(255,255,255,.1);colo
 .pplrow select.inl{font-size:13px;padding:4px 6px}
 .pplbtns{display:flex;gap:6px;flex-wrap:wrap}
 .pplrows>.note{padding:8px 10px}
-@media (max-width:1180px){ .pmsum{grid-template-columns:repeat(3,minmax(0,1fr))} .pmcols{grid-template-columns:1fr} }
+@media (max-width:1180px){ .pmsum{grid-template-columns:repeat(3,minmax(0,1fr))} }
 @media (max-width:980px){
   .pmwrap{grid-template-columns:1fr}
   .pmlist{position:static;max-height:none}
@@ -7405,10 +7347,6 @@ header .btn#btnJobs.on,header .btn#btnPM.on{background:rgba(255,255,255,.1);colo
   .pmsum{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pmsum b{font-size:15px}
   .pmcard{padding:12px}
-  .pmstart{grid-template-columns:1fr}
-  .pmapp>summary{grid-template-columns:auto 1fr auto;gap:8px 10px;padding:10px 12px}
-  .pmapp>summary .st{grid-column:2;grid-row:2;justify-self:start}
-  .pmapp>summary .amt{grid-row:1/3;grid-column:3}
   .pmtbl input,.pmf input,.pmf select,.pmf textarea,.pmlist .lh input{font-size:16px}
   /* phone: tables become stacked rows */
   .pmtbl.stack thead{display:none}
@@ -7426,24 +7364,6 @@ header .btn#btnJobs.on,header .btn#btnPM.on{background:rgba(255,255,255,.1);colo
   .pmf{grid-template-columns:1fr 1fr;gap:10px}
   .pmf .wide{grid-column:1/-1}
 }
-/* print: one pay application */
-#pmPrint{display:none}
-@media print{
-  html.pmprinting body>*:not(#pmPrint){display:none!important}
-  html.pmprinting #pmPrint{display:block!important;color:#000;font:11px/1.35 Arial,Helvetica,sans-serif}
-  html.pmprinting{background:#fff!important}
-  @page{size:letter landscape;margin:.45in}
-}
-#pmPrint h1{font-size:17px;margin:0} #pmPrint h2{font-size:13px;margin:14px 0 6px}
-#pmPrint .top{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:10px}
-#pmPrint .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
-#pmPrint table{width:100%;border-collapse:collapse}
-#pmPrint th,#pmPrint td{border:1px solid #888;padding:3px 5px}
-#pmPrint th{background:#eee;font:700 10px Arial,Helvetica,sans-serif;text-transform:none;letter-spacing:0;color:#000}
-#pmPrint .r{text-align:right}
-#pmPrint .g702{width:60%}
-#pmPrint .sig{display:flex;gap:40px;margin-top:22px}
-#pmPrint .sig div{flex:1;border-top:1px solid #000;padding-top:3px}
 </style>
 <script id="pmJs">/* ==========================================================================
    v0.59 PROJECT MANAGER page
@@ -7459,21 +7379,13 @@ header .btn#btnJobs.on,header .btn#btnPM.on{background:rgba(255,255,255,.1);colo
    manager accounts edit this page (saved in pm/<job id>) but not the jobs.
    ========================================================================== */
 const PM = window.PM = {
-  /* v0.96: billing (schedule of values, pay apps, retainage, billing plan) is off the page. Saved j.pm billing data is left alone. */
-  BILLING: false,
-  sel: null, sec: 'co', tab: 'sov', openApp: null, q: '', showDone: false,
+  /* v0.96 hid billing, v1.06 removed its code (schedule of values, pay apps, retainage, billing plan). The saved billing data in j.pm (sov, apps, plan, setup) is NOT touched: it stays in every job and in backups. */
+  sel: null, sec: 'co', q: '', showDone: false,
   ed(){ return !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canEditPM()); },
   rid(){ return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); },
   r2(n){ return Math.round((+n||0)*100)/100; },
   jobs(){ return Store.jobs.filter(j=>j.bidStatus==='Awarded' && !isChild(j)); },
-  data(j){
-    if(!j.pm) j.pm = {};
-    const p = j.pm;
-    p.setup = Object.assign({billTo:'', contact:'', billDay:25, terms:'Net 30', retain:10, retainHalf:'Stays the same', format:'Pay app (G702/G703 style)', firstMonth:'', months:6, notes:''}, p.setup||{});
-    p.sov = p.sov || []; p.apps = p.apps || []; p.plan = p.plan || {};
-    return p;
-  },
-  has(j){ return !!(j.pm && j.pm.sov && j.pm.sov.length); },
+  data(j){ if(!j.pm) j.pm = {}; return j.pm; },
   approvedCOs(j){
     const kids = childrenOf(j.id).filter(c=>c.bidStatus==='Awarded').map(c=>({key:'co:'+c.id, label:'CO · ' + (c.name||jid(c)||'Change order'), amt:+c.bidTotal||0}));
     const typed = (j.changeOrders||[]).filter(c=>c.status==='Approved').map((c,i)=>({key:'tco:'+(c.no||i)+':'+String(c.desc||'').slice(0,20), label:'CO ' + (c.no||'') + (c.desc?' · '+c.desc:''), amt:+c.amount||0}));
@@ -7483,56 +7395,6 @@ const PM = window.PM = {
     const base = +j.bidTotal||0, cos = this.approvedCOs(j).reduce((a,c)=>a+c.amt,0);
     const pend = totals(j).co - cos;
     return {base, cos, total: base + cos, pending: Math.max(0, pend)};
-  },
-  sovTotal(j){ return this.data(j).sov.reduce((a,l)=>a+(+l.value||0),0); },
-  /* one pay app worked out line by line */
-  calc(j, app){
-    const p = this.data(j), idx = p.apps.indexOf(app), prev = idx>0 ? p.apps[idx-1] : null;
-    const prevCalc = prev ? this.calc(j, prev) : null;
-    const lines = p.sov.map(l=>{
-      const v = +l.value||0, pct = app.pct[l.id]!=null ? +app.pct[l.id] : (prev && prev.pct[l.id]!=null ? +prev.pct[l.id] : 0);
-      const prevPct = prev ? (prev.pct[l.id]!=null ? +prev.pct[l.id] : (prevCalc.byId[l.id]||{}).pct||0) : 0;
-      const done = this.r2(v*pct/100), prevDone = this.r2(v*prevPct/100);
-      return {l, v, pct, prevPct, done, prevDone, now: this.r2(done-prevDone), bal: this.r2(v-done)};
-    });
-    const byId = {}; lines.forEach(x=>byId[x.l.id]=x);
-    const c = this.contract(j);
-    const done = this.r2(lines.reduce((a,x)=>a+x.done,0)), sched = lines.reduce((a,x)=>a+x.v,0);
-    const retain = this.r2(done * (+app.retain||0)/100);
-    const earned = this.r2(done - retain);
-    const prevCert = prevCalc ? prevCalc.earned : 0;
-    const due = this.r2(earned - prevCert);
-    return {lines, byId, orig:c.base, cos:c.cos, sum:c.total, sched, done, pctDone: sched ? done/sched*100 : 0, retain, earned, prevCert, due, balance: this.r2(c.total - earned), thisPeriod: this.r2(done - (prevCalc?prevCalc.done:0))};
-  },
-  last(j){ const a = this.data(j).apps; return a.length ? a[a.length-1] : null; },
-  status(j){
-    const p = this.data(j), c = this.contract(j), last = this.last(j), L = last ? this.calc(j, last) : null;
-    const billed = L ? L.done : 0, retain = L ? L.retain : 0, earned = L ? L.earned : 0;
-    const paid = p.apps.filter(a=>a.status==='Paid').reduce((a,x)=>a+(+x.paidAmt||0),0);
-    const sentDue = p.apps.filter(a=>a.status!=='Draft').reduce((a,x)=>a+this.calc(j,x).due,0);
-    return {c, billed, retain, earned, paid, ar: Math.max(0, this.r2(sentDue - paid)), left: this.r2(c.total - billed), pct: c.total ? billed/c.total*100 : 0, next: this.nextDue(j)};
-  },
-  /* next pay app date from the billing day; overdue when this month's day passed with no app for this month */
-  nextDue(j){
-    const p = this.data(j); if(!this.has(j)) return null;
-    const day = Math.min(28, Math.max(1, +p.setup.billDay||25)), now = new Date(), ym = d=>d.toISOString().slice(0,7);
-    const done = this.r2(this.calc(j, this.last(j)||{pct:{}, retain:0}).done) >= this.r2(this.sovTotal(j)) && this.last(j);
-    if(done) return {done:true};
-    const months = new Set(p.apps.map(a=>(a.periodTo||'').slice(0,7)));
-    let d = new Date(now.getFullYear(), now.getMonth(), day);
-    if(p.setup.firstMonth){ const [y,m] = p.setup.firstMonth.split('-').map(Number); const f = new Date(y, m-1, day); if(f > d) d = f; }
-    while(months.has(ym(new Date(d.getFullYear(), d.getMonth(), 15)))) d = new Date(d.getFullYear(), d.getMonth()+1, day);
-    const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const days = Math.round((d - t0)/864e5);
-    return {date: d.toISOString().slice(0,10), days, late: days<0, soon: days>=0 && days<=7};
-  },
-  dueTag(n){
-    if(!n) return `<span class="pmtag">Not set up</span>`;
-    if(n.done) return `<span class="pmtag ok">Fully billed</span>`;
-    const d = fdate(n.date).replace(/, \d{4}$/,'');
-    if(n.late) return `<span class="pmtag late">Pay app late · ${d}</span>`;
-    if(n.soon) return `<span class="pmtag due">Pay app due ${n.days===0?'today':d}</span>`;
-    return `<span class="pmtag">Next pay app ${d}</span>`;
   },
   save(){ Store.save(); this.render(); },
 
@@ -7559,20 +7421,11 @@ const PM = window.PM = {
     this._force = false; this._pending = false;
     const J = this.jobs(), ed = this.ed();
     if(this.sel && Store.jobs.length && !Store.get(this.sel)) this.sel = null;
-    const act = J.filter(j=>!j.completedDate), S = act.map(j=>this.status(j));
-    const sum = k => S.reduce((a,s)=>a+s[k],0);
-    const contract = S.reduce((a,s)=>a+s.c.total,0);
-    const late = act.filter((j,i)=>S[i].next && S[i].next.late).length, soon = act.filter((j,i)=>S[i].next && S[i].next.soon).length;
-    const notSet = act.filter(j=>!this.has(j)).length;
+    const act = J.filter(j=>!j.completedDate);
     const listScroll = el.querySelector('.pmlist .lb') ? el.querySelector('.pmlist .lb').scrollTop : 0;
     el.innerHTML = `<div class="pm ${this.sel?'hassel':''}">
       <div class="pmhead"><div><h1>Project Manager</h1><p>Change orders, submittals, RFIs, inspections, foreman reports and meetings for awarded jobs${ed?'':' · view only'}</p></div></div>
-      ${!this.BILLING && window.PMT ? PMT.statsHTML(act) : `<div class="pmstats">
-        <div class="pmstat"><span>Contract value</span><b class="num">${money(contract)}</b><small>${act.length} active awarded job${act.length===1?'':'s'}</small></div>
-        <div class="pmstat"><span>Billed to date</span><b class="num">${money(sum('billed'))}</b><small>${contract?Math.round(sum('billed')/contract*100):0}% of contract value</small></div>
-        <div class="pmstat"><span>Retainage held</span><b class="num">${money(sum('retain'))}</b><small>Comes back at closeout</small></div>
-        <div class="pmstat"><span>Billed, not paid yet</span><b class="num">${money(sum('ar'))}</b><small>${late?`<span style="color:var(--lost)">${late} pay app${late>1?'s':''} late</span>`:soon?`${soon} due this week`:notSet?`${notSet} job${notSet>1?'s':''} not set up`:'Nothing late'}</small></div>
-      </div>`}
+      ${PMT.statsHTML(act)}
       <div class="pmwrap">
         <aside class="pmlist">${this.listHTML(J)}</aside>
         <section class="pmmain">${this.sel && Store.get(this.sel) ? this.jobHTML(Store.get(this.sel)) : `<div class="pmcard pmempty"><b>Pick a job</b>Choose an awarded job on the left to work its logs.</div>`}</section>
@@ -7585,19 +7438,9 @@ const PM = window.PM = {
   listHTML(J){
     const q = this.q.toLowerCase();
     const m = J.filter(j=>!q || (j.name+' '+(j.sv||'')+' '+(j.jobNo||'')).toLowerCase().includes(q));
-    const row = j=>{
-      if(!this.BILLING && window.PMT) return PMT.rowHTML(j, this.sel===j.id);
-      const s = this.status(j), pc = Math.min(100, s.pct), rp = s.c.total ? Math.min(pc, s.retain/s.c.total*100) : 0;
-      return `<button type="button" class="pmrow ${this.sel===j.id?'on':''}" data-pmjob="${esc(j.id)}">
-        <div class="t"><span class="id">${esc(jidLabel(j)||'No SV #')}</span>${this.has(j)?this.dueTag(s.next):'<span class="pmtag">Not set up</span>'}</div>
-        <div class="nm">${esc(j.name)}</div>
-        <div class="pmbar"><i style="width:${pc-rp}%"></i><i class="ret" style="width:${rp}%"></i></div>
-        <div class="sub"><span class="num">${money(s.billed)} of ${money(s.c.total)}</span><span class="num">${Math.round(s.pct)}%</span></div>
-      </button>`;
-    };
+    const row = j=>PMT.rowHTML(j, this.sel===j.id);
     const act = m.filter(j=>!j.completedDate), done = m.filter(j=>j.completedDate);
-    const order = !this.BILLING && window.PMT ? (a,b)=>PMT.rank(b)-PMT.rank(a) || String(a.name).localeCompare(String(b.name)) : (a,b)=>{ const x = this.status(a).next, y = this.status(b).next; const k = n=>!n?2:n.done?3:n.late?0:1; return k(x)-k(y) || ((x&&x.date)||'').localeCompare((y&&y.date)||''); };
-    act.sort(order);
+    act.sort((a,b)=>PMT.rank(b)-PMT.rank(a) || String(a.name).localeCompare(String(b.name)));
     return `<div class="lh"><input type="search" id="pmQ" placeholder="Search awarded jobs" value="${esc(this.q)}" autocomplete="off"></div>
       <div class="lb">${J.length ? '' : `<div class="pmempty" style="padding:24px 12px"><b>No awarded jobs yet</b>Jobs show here once they are marked Awarded.</div>`}
       ${act.length?`<div class="grp">Active · ${act.length}</div>${act.map(row).join('')}`:''}
@@ -7605,182 +7448,15 @@ const PM = window.PM = {
       ${J.length && !m.length ? `<div class="pmempty" style="padding:20px 12px">No match</div>`:''}</div>`;
   },
   jobHTML(j){
-    const B = this.BILLING, c = this.contract(j), ed = this.ed();
-    const p = B ? this.data(j) : null, s = B ? this.status(j) : null;
-    const pc = B ? Math.min(100, s.pct) : 0, rp = B && c.total ? Math.min(pc, s.retain/c.total*100) : 0;
+    const c = this.contract(j);
     const top = `<div class="pmjh"><div><button type="button" class="btn sm pmback" id="pmBack">‹ All jobs</button>
         <div class="id" style="margin-top:6px">${esc(jidLabel(j)||'No SV #')}${j.federal?' · <span class="pill fed">Bond</span>':''}${j.completedDate?' · Completed '+fdate(j.completedDate):''}</div>
         <h2>${esc(j.name)}</h2></div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${B && this.has(j)?this.dueTag(s.next):''}<button type="button" class="btn sm" id="pmOpenJob">Open job</button></div></div>`;
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="btn sm" id="pmOpenJob">Open job</button></div></div>`;
     const base = `<div><span>Original contract</span><b class="num">${money(c.base)}</b></div>
         <div><span>Approved COs</span><b class="num">${money(c.cos)}</b></div>
         <div><span>Contract to date</span><b class="num">${money(c.total)}</b></div>`;
-    const secs = window.PMT ? PMT.segHTML(j) : '';
-    if(!B) return `<div class="pmcard">${top}<div class="pmsum c4">${base}<div><span>Pending COs</span><b class="num">${money(c.pending)}</b></div></div></div>` + (window.PMT ? secs + PMT.html(j, this.sec==='bill' ? 'co' : this.sec) : '');
-    const head = `<div class="pmcard">${top}
-      <div class="pmsum">${base}
-        <div class="hl"><span>Billed to date</span><b class="num">${money(s.billed)}</b></div>
-        <div><span>Retainage held</span><b class="num">${money(s.retain)}</b></div>
-        <div><span>Left to bill</span><b class="num">${money(s.left)}</b></div>
-      </div>
-      <div class="pmprog"><div class="pmbar"><i style="width:${pc-rp}%"></i><i class="ret" style="width:${rp}%"></i></div>
-        <div class="lg"><span><i></i>Earned ${money(s.earned)}</span><span><i class="ret"></i>Retainage ${money(s.retain)}</span><span><i class="left"></i>Left ${money(s.left)}</span>${s.paid?`<span>Paid ${money(s.paid)}</span>`:''}${s.ar?`<span style="color:var(--sent)">Not paid yet ${money(s.ar)}</span>`:''}${c.pending?`<span>Pending COs ${money(c.pending)} (not billable yet)</span>`:''}</div></div>
-    </div>`;
-    if(window.PMT && this.sec!=='bill') return head + secs + PMT.html(j, this.sec);
-    if(!this.has(j)) return head + secs + this.startHTML(j);
-    const T = [['sov','Schedule of values'],['apps','Pay apps'],['plan','Billing plan'],['setup','Billing setup']];
-    return head + secs + `<div class="seg" role="tablist">${T.map(([k,l])=>`<button type="button" class="${this.tab===k?'on':''}" data-pmtab="${k}">${l}${k==='apps'&&p.apps.length?` <span class="n">${p.apps.length}</span>`:''}</button>`).join('')}</div>`
-      + (this.tab==='apps' ? this.appsHTML(j) : this.tab==='plan' ? this.planHTML(j) : this.tab==='setup' ? `<div class="pmcard">${this.setupHTML(j)}</div>` : this.sovHTML(j));
-  },
-  startHTML(j){
-    if(!this.ed()) return `<div class="pmcard pmempty"><b>Billing isn't set up for this job yet</b>Someone with edit access can set it up here.</div>`;
-    const b = bidBuild(j);
-    return `<div class="pmcard"><h3>Set up billing</h3><p class="hint">Check the billing terms, then pick how to start the schedule of values. You can change every line after.</p>
-      ${this.setupHTML(j)}
-      <div class="pmstart">
-        <button type="button" class="pmopt" data-pmstart="bid"><b>From the bid</b><span>${b.price>0?'Material, labor & expenses, subcontracts'+(b.bond.total?' and bond':'')+', scaled to the bid total':'One base contract line (this job has no bid builder lines)'}, plus a line for each approved change order.</span></button>
-        <button type="button" class="pmopt" data-pmstart="phases"><b>By plumbing phase</b><span>Mobilization 5%, Underground 15%, Rough-in 35%, Top-out 15%, Fixtures & trim 20%, Closeout 10%, plus approved COs.</span></button>
-        <button type="button" class="pmopt" data-pmstart="blank"><b>Blank</b><span>Type the lines yourself, for example to match the GC's schedule of values.</span></button>
-      </div></div>`;
-  },
-  setupHTML(j){
-    const S = this.data(j).setup, ed = this.ed();
-    const f = (label, k, type='text', o={}) => `<div class="${o.wide?'wide':''}"><label>${label}</label>${!ed ? `<div class="ro">${esc(S[k]!==''&&S[k]!=null?(o.show?o.show(S[k]):S[k]):'—')}</div>`
-      : type==='select' ? `<select data-pmset="${k}">${o.list.map(x=>`<option ${x==S[k]?'selected':''}>${esc(x)}</option>`).join('')}</select>`
-      : type==='textarea' ? `<textarea rows="2" data-pmset="${k}" placeholder="${esc(o.ph||'')}">${esc(S[k])}</textarea>`
-      : `<input type="${type}" data-pmset="${k}" value="${esc(S[k])}" ${type==='number'?'step="any" inputmode="decimal"':''} ${o.min!=null?`min="${o.min}" max="${o.max}"`:''} placeholder="${esc(o.ph||'')}" ${o.dl?`list="${o.dl}"`:''}>`}</div>`;
-    return `<div class="pmf">
-      ${f('Bill to (GC or owner)','billTo','text',{ph:'e.g. Robins & Morton'})}
-      ${f('Their billing contact','contact','text',{ph:'Name, email or portal', dl:'ctList'})}
-      ${f('Pay app due (day of month)','billDay','number',{min:1,max:28,show:v=>'The '+v+(v==1||v==21?'st':v==2||v==22?'nd':v==3||v==23?'rd':'th')})}
-      ${f('Payment terms','terms','select',{list:['Net 30','Net 45','Net 60','Pay when paid','Pay if paid','Due on receipt']})}
-      ${f('Retainage %','retain','number',{min:0,max:20,show:v=>v+'%'})}
-      ${f('Retainage after 50% complete','retainHalf','select',{list:['Stays the same','Drops to 5%','Drops to 0%']})}
-      ${f('How we bill','format','select',{list:['Pay app (G702/G703 style)','GC portal (Textura, Procore, GCPay)','Invoice']})}
-      ${f('Notes','notes','textarea',{wide:true, ph:'e.g. Pencil draft to GC by the 20th, notarized, lien waiver with each app'})}
-    </div>`;
-  },
-  sovHTML(j){
-    const p = this.data(j), ed = this.ed(), c = this.contract(j), tot = this.sovTotal(j), last = this.last(j), L = last ? this.calc(j, last) : null;
-    const diff = this.r2(c.total - tot);
-    const missing = this.approvedCOs(j).filter(x=>!p.sov.some(l=>l.src===x.key));
-    const changed = this.approvedCOs(j).filter(x=>p.sov.some(l=>l.src===x.key && this.r2(l.value)!==this.r2(x.amt)));
-    const rows = p.sov.map((l,i)=>{ const x = L ? L.byId[l.id] : null, done = x?x.done:0;
-      return `<tr>
-        <td class="num" data-l="#" style="width:30px;color:var(--muted)">${i+1}</td>
-        <td class="full ${ed?'hasx':''}">${ed?`<input data-pmsov="${l.id}" data-k="desc" value="${esc(l.desc)}" placeholder="Description">`:`<b style="font-weight:600">${esc(l.desc)}</b>`}${l.src?`<span class="src">From approved change order</span>`:''}</td>
-        <td class="r w-amt" data-l="Scheduled value">${ed?`<input class="r num" type="number" step="any" inputmode="decimal" data-pmsov="${l.id}" data-k="value" value="${this.r2(l.value)}">`:`<span class="num">${money(l.value,2)}</span>`}</td>
-        <td class="r num" data-l="% of contract">${tot?((+l.value||0)/tot*100).toFixed(1):'0.0'}%</td>
-        <td class="r num" data-l="Billed to date">${money(done,2)}</td>
-        <td class="r num" data-l="Balance">${money((+l.value||0)-done,2)}</td>
-        ${ed?`<td class="x"><button type="button" class="pmx" data-pmsovdel="${l.id}" title="Remove line" aria-label="Remove line">✕</button></td>`:''}
-      </tr>`; }).join('');
-    return `<div class="pmcard"><h3>Schedule of values</h3><p class="hint">The breakdown the GC approves. Every pay app bills a % of each line. Total should equal the contract to date.</p>
-      <div class="pmscroll"><table class="pmtbl stack"><thead><tr><th>#</th><th>Description</th><th class="r">Scheduled value</th><th class="r">% of total</th><th class="r">Billed to date</th><th class="r">Balance</th>${ed?'<th></th>':''}</tr></thead>
-      <tbody>${rows || `<tr><td class="full" colspan="7" style="color:var(--muted)">No lines yet.</td></tr>`}</tbody>
-      <tfoot><tr><td></td><td class="full">Total</td><td class="r num" data-l="Scheduled value">${money(tot,2)}</td><td class="r num" data-l="Contract to date">${money(c.total,2)}</td><td class="r num" data-l="Billed to date">${money(L?L.done:0,2)}</td><td class="r num" data-l="Balance">${money(tot-(L?L.done:0),2)}</td>${ed?'<td></td>':''}</tr></tfoot></table></div>
-      ${Math.abs(diff)>=0.01 ? `<div class="pmwarn">⚠️ <span>The schedule of values is <b>${money(Math.abs(diff),2)} ${diff>0?'under':'over'}</b> the contract to date (${money(c.total,2)}).${ed?' Add or change a line so they match before sending a pay app.':''}</span></div>` : `<div class="pmwarn good">✓ <span>Matches the contract to date.</span></div>`}
-      ${ed && (missing.length||changed.length) ? `<div class="pmwarn">🔁 <span>${missing.length?`${missing.length} approved change order${missing.length>1?'s are':' is'} not on the schedule yet. `:''}${changed.length?`${changed.length} change order line${changed.length>1?'s':''} no longer match${changed.length>1?'':'es'} the CO amount. `:''}<button type="button" class="btn sm" id="pmSyncCO" style="margin-left:6px">Update change order lines</button></span></div>`:''}
-      ${ed?`<div class="pmbtns pmedit"><button type="button" class="btn" id="pmAddLine">+ Add line</button>${Math.abs(diff)>=0.01&&p.sov.length?`<button type="button" class="btn" id="pmFix">Put the ${money(Math.abs(diff),2)} difference on the last line</button>`:''}<button type="button" class="btn ghost" id="pmResetSov" style="margin-left:auto">Start over</button></div>`:''}
-    </div>`;
-  },
-  appsHTML(j){
-    const p = this.data(j), ed = this.ed(), tot = this.sovTotal(j), c = this.contract(j);
-    if(this.openApp && !p.apps.some(a=>a.id===this.openApp)) this.openApp = null;
-    const open = this.openApp || (p.apps.length ? p.apps[p.apps.length-1].id : null);
-    const lastDone = p.apps.length ? this.calc(j, p.apps[p.apps.length-1]) : null;
-    const fully = lastDone && this.r2(lastDone.done) >= this.r2(tot) && tot>0;
-    const lastA = p.apps[p.apps.length-1];
-    const head = `<div class="pmcard"><div class="pmjh"><div><h3>Pay applications</h3><p class="hint" style="margin:0">One per billing period. Type the % complete to date on each line, the money works itself out.</p></div>
-      ${ed?`<div class="pmedit" style="display:flex;gap:8px;flex-wrap:wrap">${fully && lastA && +lastA.retain>0 ? `<button type="button" class="btn" id="pmRetApp">Bill the retainage</button>`:''}<button type="button" class="btn primary" id="pmNewApp" ${Math.abs(this.r2(c.total-tot))>=0.01?'title="Schedule of values does not match the contract yet"':''}>+ New pay app</button></div>`:''}</div>
-      ${Math.abs(this.r2(c.total-tot))>=0.01?`<div class="pmwarn">⚠️ <span>Schedule of values is ${money(Math.abs(c.total-tot),2)} ${c.total>tot?'under':'over'} the contract. Fix it on Schedule of values first.</span></div>`:''}</div>`;
-    if(!p.apps.length) return head + `<div class="pmcard pmempty"><b>No pay apps yet</b>${ed?'Press + New pay app when it is time to bill.':'Nothing has been billed on this job.'}</div>`;
-    return head + `<div>${p.apps.slice().reverse().map(a=>this.appHTML(j, a, a.id===open)).join('')}</div>`;
-  },
-  appHTML(j, a, open){
-    const p = this.data(j), C = this.calc(j, a), ed = this.ed(), lock = a.status!=='Draft' || !ed, isLast = p.apps[p.apps.length-1]===a;
-    const cls = {Draft:'draft', Sent:'sent', Paid:'paid'}[a.status]||'draft';
-    const rows = C.lines.map((x,i)=>`<tr>
-      <td class="full" data-l=""><b style="font-weight:600">${i+1}. ${esc(x.l.desc)}</b></td>
-      <td class="r num" data-l="Scheduled value">${money(x.v,2)}</td>
-      <td class="r num" data-l="Previous">${money(x.prevDone,2)}<small class="sub">${x.prevPct.toFixed(1).replace(/\.0$/,'')}%</small></td>
-      <td class="r w-pct" data-l="% complete to date">${lock?`<span class="num">${x.pct.toFixed(1).replace(/\.0$/,'')}%</span>`:`<input class="r num" type="number" step="any" min="0" max="100" inputmode="decimal" data-pmpct="${x.l.id}" data-app="${a.id}" value="${+x.pct.toFixed(2)}">`}</td>
-      <td class="r num" data-l="This period">${money(x.now,2)}</td>
-      <td class="r num" data-l="Completed to date">${money(x.done,2)}</td>
-      <td class="r num" data-l="Balance to finish">${money(x.bal,2)}</td>
-    </tr>`).join('');
-    const g = (n,k,v,cl='') => `<div class="k ${cl}"><span>${n}</span>${k}</div><div class="v num ${cl}">${v}</div>`;
-    const fld = (label, k, type, val, o='') => `<div><label>${label}</label>${!ed || (lock && k!=='status' && !['sentDate','paidDate','paidAmt'].includes(k)) ? `<div class="ro">${esc(val||'—')}</div>` : type==='select' ? `<select data-pmapp="${a.id}" data-k="${k}" ${ed?'':'disabled'}>${['Draft','Sent','Paid'].map(x=>`<option ${x===val?'selected':''}>${x}</option>`).join('')}</select>` : `<input type="${type}" data-pmapp="${a.id}" data-k="${k}" value="${esc(val)}" ${type==='number'?'step="any" inputmode="decimal"':''} ${o}>`}</div>`;
-    return `<details class="pmapp" data-appid="${a.id}" ${open?'open':''}>
-      <summary><span class="no">#${a.no}</span><span class="when">Period to <b>${fdate(a.periodTo)}</b>${a.final?' · retainage release':''}</span><span class="st"><span class="pmtag ${cls}">${a.status}${a.status==='Paid'&&a.paidDate?' '+fdate(a.paidDate).replace(/, \d{4}$/,''):a.status==='Sent'&&a.sentDate?' '+fdate(a.sentDate).replace(/, \d{4}$/,''):''}</span></span><span class="amt num">${money(C.due,2)}<small>due this app</small></span></summary>
-      <div class="body">
-        <div class="pmf">
-          ${fld('Period to','periodTo','date',a.periodTo)}
-          ${fld('Status','status','select',a.status)}
-          ${a.status!=='Draft'?fld('Sent','sentDate','date',a.sentDate):''}
-          ${a.status==='Paid'?fld('Paid on','paidDate','date',a.paidDate):''}
-          ${a.status==='Paid'?fld('Amount paid','paidAmt','number',a.paidAmt):''}
-          ${fld('Retainage %','retain','number',a.retain,'min="0" max="20"')}
-        </div>
-        ${a.status!=='Draft'&&ed?`<div class="pmwarn" style="margin-top:0">🔒 <span>${a.status==='Sent'?'Sent':'Paid'} pay apps are locked. Set the status back to Draft to change the %.</span></div>`:''}
-        ${!lock?`<div class="pmedit" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-pmall="${a.id}">Set every line to 100%</button><button type="button" class="btn sm" data-pmsame="${a.id}">Same as last pay app</button></div>`:''}
-        <div class="pmscroll"><table class="pmtbl stack"><thead><tr><th>Line</th><th class="r">Scheduled value</th><th class="r">Previous</th><th class="r">% to date</th><th class="r">This period</th><th class="r">Completed to date</th><th class="r">Balance</th></tr></thead>
-          <tbody>${rows}</tbody>
-          <tfoot><tr><td class="full">Totals</td><td class="r num" data-l="Scheduled">${money(C.sched,2)}</td><td class="r num" data-l="Previous">${money(C.done-C.thisPeriod,2)}</td><td class="r num" data-l="% to date">${C.pctDone.toFixed(1)}%</td><td class="r num" data-l="This period">${money(C.thisPeriod,2)}</td><td class="r num" data-l="Completed to date">${money(C.done,2)}</td><td class="r num" data-l="Balance">${money(C.sched-C.done,2)}</td></tr></tfoot></table></div>
-        <div class="pmcols">
-          <div class="pmg702">
-            ${g('1','Original contract sum',money(C.orig,2))}
-            ${g('2','Net change by change orders',money(C.cos,2))}
-            ${g('3','Contract sum to date',money(C.sum,2))}
-            ${g('4','Total completed to date',money(C.done,2))}
-            ${g('5',`Retainage (${+a.retain||0}%)`,money(C.retain,2))}
-            ${g('6','Total earned less retainage',money(C.earned,2))}
-            ${g('7','Less previous pay apps',money(C.prevCert,2))}
-            ${g('8','Current payment due',money(C.due,2),'due')}
-            ${g('9','Balance to finish, incl. retainage',money(C.balance,2))}
-          </div>
-          <div style="display:flex;flex-direction:column;gap:8px">
-            <button type="button" class="btn" data-pmprint="${a.id}">🖨 Print or save as PDF</button>
-            ${ed&&isLast?`<button type="button" class="btn ghost pmedit" data-pmdel="${a.id}" style="color:var(--lost)">Delete pay app #${a.no}</button>`:''}
-            <p class="hint" style="margin:4px 0 0">Send the lien waiver the GC asks for with each pay app (conditional for this payment, unconditional for the last one paid).</p>
-          </div>
-        </div>
-      </div>
-    </details>`;
-  },
-  planMonths(j){
-    const S = this.data(j).setup;
-    let first = S.firstMonth;
-    if(!first){ const d = j.awardDate ? new Date(j.awardDate+'T00:00:00') : new Date(); first = new Date(d.getFullYear(), d.getMonth()+1, 1).toISOString().slice(0,7); }
-    const n = Math.max(1, Math.min(36, +S.months||6)), [y,m] = first.split('-').map(Number), out = [];
-    for(let i=0;i<n;i++){ const d = new Date(y, m-1+i, 15); out.push(d.toISOString().slice(0,7)); }
-    return {first, out};
-  },
-  planHTML(j){
-    const p = this.data(j), ed = this.ed(), c = this.contract(j), {first, out} = this.planMonths(j);
-    const billed = {}; p.apps.forEach(a=>{ const k = (a.periodTo||'').slice(0,7); billed[k] = (billed[k]||0) + this.calc(j,a).thisPeriod; });
-    const months = Array.from(new Set(out.concat(Object.keys(billed).filter(Boolean)))).sort();
-    const nowM = today().slice(0,7);
-    const mx = Math.max(1, ...months.map(k=>Math.max(+p.plan[k]||0, billed[k]||0)));
-    const lab = k => { const [y,m] = k.split('-').map(Number); return new Date(y,m-1,15).toLocaleDateString('en-US',{month:'short'}) + (m===1||k===months[0]?' ’'+String(y).slice(2):''); };
-    let cp = 0, cb = 0;
-    const planTot = months.reduce((a,k)=>a+(+p.plan[k]||0),0);
-    const rows = months.map(k=>{ cp += +p.plan[k]||0; cb += billed[k]||0; const d = (billed[k]||0) - (+p.plan[k]||0);
-      return `<tr><td data-l="Month" class="full"><b style="font-weight:600">${(([y,m])=>new Date(y,m-1,15).toLocaleDateString('en-US',{month:'short',year:'numeric'}))(k.split('-').map(Number))}</b>${k===nowM?' <span class="pmtag due">This month</span>':''}</td>
-        <td class="r w-amt" data-l="Planned">${ed?`<input class="r num" type="number" step="any" inputmode="decimal" data-pmplan="${k}" value="${p.plan[k]!=null?this.r2(p.plan[k]):''}" placeholder="0">`:`<span class="num">${money(p.plan[k]||0)}</span>`}</td>
-        <td class="r num" data-l="Billed">${billed[k]?money(billed[k]):'—'}</td>
-        <td class="r num" data-l="Ahead / behind" style="color:${!billed[k]?'var(--muted)':d<0?'var(--lost)':'var(--won)'}">${billed[k]?(d<0?'-':'+')+money(Math.abs(d)).slice(d<0?1:0):'—'}</td>
-        <td class="r num" data-l="Billed so far">${money(cb)} <span style="color:var(--muted)">/ ${money(cp)}</span></td></tr>`; }).join('');
-    return `<div class="pmcard"><h3>Billing plan</h3><p class="hint">What we expect to bill each month, next to what we did bill. Helps cash flow and shows when a job is falling behind.</p>
-      ${ed?`<div class="pmf pmedit" style="margin-bottom:12px"><div><label>First billing month</label><input type="month" data-pmset="firstMonth" value="${esc(first)}"></div><div><label>Months of work</label><input type="number" min="1" max="36" step="1" inputmode="numeric" data-pmset="months" value="${esc(p.setup.months)}"></div>
-        <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;grid-column:span 2"><button type="button" class="btn" data-pmspread="even">Spread evenly</button><button type="button" class="btn" data-pmspread="curve">S-curve (slow start, busy middle)</button></div></div>`:''}
-      <div class="pmplan" aria-hidden="true">${months.map(k=>`<div class="m"><div class="bars"><i style="height:${(+p.plan[k]||0)/mx*100}%" title="Planned ${money(p.plan[k]||0)}" class="${k===nowM?'now':''}"></i><i class="b" style="height:${(billed[k]||0)/mx*100}%" title="Billed ${money(billed[k]||0)}"></i></div></div>`).join('')}</div>
-      <div class="pmplanx" aria-hidden="true">${months.map(k=>`<div class="m">${lab(k)}</div>`).join('')}</div>
-      <div class="pmprog"><div class="lg"><span><i class="left"></i>Planned</span><span><i></i>Billed</span></div></div>
-      <div class="pmscroll" style="margin-top:10px"><table class="pmtbl stack"><thead><tr><th>Month</th><th class="r">Planned</th><th class="r">Billed</th><th class="r">Ahead / behind</th><th class="r">Billed so far / planned</th></tr></thead><tbody>${rows}</tbody>
-      <tfoot><tr><td class="full">Total</td><td class="r num" data-l="Planned">${money(planTot)}</td><td class="r num" data-l="Billed">${money(cb)}</td><td></td><td class="r num" data-l="Contract to date">${money(c.total)}</td></tr></tfoot></table></div>
-      ${Math.abs(planTot - c.total) >= 1 ? `<div class="pmwarn">⚠️ <span>Planned billing adds up to ${money(planTot)}, the contract to date is ${money(c.total)}.${ed?' Press Spread evenly or S-curve to match it.':''}</span></div>`:''}
-    </div>`;
+    return `<div class="pmcard">${top}<div class="pmsum c4">${base}<div><span>Pending COs</span><b class="num">${money(c.pending)}</b></div></div></div>` + PMT.segHTML(j) + PMT.html(j, this.sec);
   },
   ideasHTML(){
     const I = [
@@ -7792,121 +7468,15 @@ const PM = window.PM = {
     return `<section class="pmideas"><div class="ih"><div><h2>More tools for this page</h2><p class="s">Proposed, not built yet. Change orders, submittals, RFIs, inspections, weekly foreman reports and meetings are now on each job above. Tell me which of these you want next.</p></div><span class="pmtag prop">Proposed · ${I.length} ideas</span></div>
       <div class="pmgrid">${I.map(x=>`<div class="pmidea"><div class="t"><span class="n">${x[0]}</span><div><b>${x[1]}</b></div></div><p>${x[2]}</p><div class="why">Why: ${x[3]}</div>${x[4]?`<div class="ties">${x[4]}</div>`:''}</div>`).join('')}</div></section>`;
   },
-
-  /* ---------- actions ---------- */
-  start(j, how){
-    const p = this.data(j), c = this.contract(j), L = [];
-    if(how==='bid'){
-      const b = bidBuild(j), base = c.base;
-      if(b.price>0 && base>0){
-        const parts = [['Material', b.matPrice], ['Labor & job expenses', b.labExpPrice], ['Subcontracts & rentals', b.subPrice], ['Payment & performance bond', b.bond.total]].filter(x=>x[1]>0);
-        const f = base / parts.reduce((a,x)=>a+x[1],0);
-        parts.forEach(x=>L.push({id:this.rid(), desc:x[0], value:this.r2(x[1]*f)}));
-        const d = this.r2(base - L.reduce((a,l)=>a+l.value,0)); if(L.length) L[L.length-1].value = this.r2(L[L.length-1].value + d);
-      } else L.push({id:this.rid(), desc:'Base contract', value:this.r2(base)});
-    } else if(how==='phases'){
-      const ph = [['Mobilization',5],['Underground',15],['Rough-in',35],['Top-out',15],['Fixtures & trim',20],['Closeout, as-builts & O&M',10]];
-      ph.forEach(x=>L.push({id:this.rid(), desc:x[0], value:this.r2(c.base*x[1]/100)}));
-      const d = this.r2(c.base - L.reduce((a,l)=>a+l.value,0)); L[L.length-1].value = this.r2(L[L.length-1].value + d);
-    }
-    if(how!=='blank') this.approvedCOs(j).forEach(x=>L.push({id:this.rid(), desc:x.label, value:this.r2(x.amt), src:x.key}));
-    if(how==='blank') L.push({id:this.rid(), desc:'', value:0});
-    p.sov = L; this.tab = 'sov';
-    if(!Object.keys(p.plan).length) this.spread(j, 'curve', true);
-    this.save(); toast('Schedule of values started');
-  },
-  spread(j, how, quiet){
-    const p = this.data(j), total = this.contract(j).total, {out} = this.planMonths(j), n = out.length;
-    let w = out.map(()=>1);
-    if(how==='curve' && n>2) w = out.map((_,i)=>{ const x = (i+.5)/n; return Math.sin(Math.PI*x) + .25; });
-    const sw = w.reduce((a,b)=>a+b,0); p.plan = {};
-    let acc = 0; out.forEach((k,i)=>{ const v = i===n-1 ? this.r2(total-acc) : Math.round(total*w[i]/sw); p.plan[k] = v; acc += v; });
-    if(!quiet){ this.save(); toast('Billing plan updated'); }
-  },
-  newApp(j, final){
-    const p = this.data(j), prev = this.last(j), S = p.setup, n = this.nextDue(j);
-    let retain = +S.retain||0;
-    if(prev){ retain = +prev.retain; const pc = this.calc(j, prev).pctDone; if(pc>=50 && S.retainHalf==='Drops to 5%') retain = Math.min(retain, 5); if(pc>=50 && S.retainHalf==='Drops to 0%') retain = 0; }
-    const a = {id:this.rid(), no:p.apps.length+1, periodTo:(n&&n.date)||today(), status:'Draft', sentDate:'', paidDate:'', paidAmt:'', retain: final?0:retain, pct:{}, note:''};
-    if(final){ a.final = true; a.periodTo = today(); }
-    p.sov.forEach(l=>a.pct[l.id] = final ? 100 : (prev && prev.pct[l.id]!=null ? +prev.pct[l.id] : 0));
-    p.apps.push(a); this.openApp = a.id; this.tab = 'apps'; this.save();
-    toast(final ? 'Retainage release pay app added' : `Pay app #${a.no} started`);
-  },
-  syncCOs(j){
-    const p = this.data(j);
-    this.approvedCOs(j).forEach(x=>{ const l = p.sov.find(l=>l.src===x.key); if(l){ l.value = this.r2(x.amt); } else p.sov.push({id:this.rid(), desc:x.label, value:this.r2(x.amt), src:x.key}); });
-    this.save(); toast('Change order lines updated');
-  },
-  print(j, a){
-    const C = this.calc(j, a), S = this.data(j).setup, el = document.getElementById('pmPrint') || document.body.appendChild(Object.assign(document.createElement('div'),{id:'pmPrint'}));
-    const m = v=>money(v,2);
-    el.innerHTML = `<div class="top"><div><h1>Application for payment #${a.no}${a.final?' (retainage release)':''}</h1>
-        <div class="kv" style="margin-top:6px"><b>Project</b><span>${esc(j.name)}</span><b>Job #</b><span>${esc(jidLabel(j))}</span><b>To</b><span>${esc(S.billTo||'')}</span><b>Contact</b><span>${esc(S.contact||'')}</span></div></div>
-      <div><b>From</b><br>Action Electrical &amp; Mechanical Contractors<br>2600 Collins Springs Dr. SE, Atlanta, GA 30339<br>(404) 799-3551
-        <div class="kv" style="margin-top:6px"><b>Period to</b><span>${fdate(a.periodTo)}</span><b>Terms</b><span>${esc(S.terms)}</span></div></div></div>
-      <h2>Contractor's application for payment</h2>
-      <table class="g702"><tbody>
-        <tr><td>1. Original contract sum</td><td class="r">${m(C.orig)}</td></tr><tr><td>2. Net change by change orders</td><td class="r">${m(C.cos)}</td></tr>
-        <tr><td>3. Contract sum to date (1 + 2)</td><td class="r">${m(C.sum)}</td></tr><tr><td>4. Total completed to date</td><td class="r">${m(C.done)}</td></tr>
-        <tr><td>5. Retainage (${+a.retain||0}% of completed work)</td><td class="r">${m(C.retain)}</td></tr><tr><td>6. Total earned less retainage (4 − 5)</td><td class="r">${m(C.earned)}</td></tr>
-        <tr><td>7. Less previous applications for payment</td><td class="r">${m(C.prevCert)}</td></tr><tr><td><b>8. Current payment due (6 − 7)</b></td><td class="r"><b>${m(C.due)}</b></td></tr>
-        <tr><td>9. Balance to finish, including retainage (3 − 6)</td><td class="r">${m(C.balance)}</td></tr></tbody></table>
-      <h2>Continuation sheet</h2>
-      <table><thead><tr><th>#</th><th>Description of work</th><th class="r">Scheduled value</th><th class="r">From previous applications</th><th class="r">This period</th><th class="r">Total completed to date</th><th class="r">%</th><th class="r">Balance to finish</th><th class="r">Retainage</th></tr></thead>
-      <tbody>${C.lines.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.l.desc)}</td><td class="r">${m(x.v)}</td><td class="r">${m(x.prevDone)}</td><td class="r">${m(x.now)}</td><td class="r">${m(x.done)}</td><td class="r">${x.pct.toFixed(1)}%</td><td class="r">${m(x.bal)}</td><td class="r">${m(x.done*(+a.retain||0)/100)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><th></th><th>Totals</th><th class="r">${m(C.sched)}</th><th class="r">${m(C.done-C.thisPeriod)}</th><th class="r">${m(C.thisPeriod)}</th><th class="r">${m(C.done)}</th><th class="r">${C.pctDone.toFixed(1)}%</th><th class="r">${m(C.sched-C.done)}</th><th class="r">${m(C.retain)}</th></tr></tfoot></table>
-      <div class="sig"><div>Contractor signature / date</div><div>Approved by / date</div></div>`;
-    const doc = document.documentElement; doc.classList.add('pmprinting');
-    const off = ()=>{ doc.classList.remove('pmprinting'); window.removeEventListener('afterprint', off); };
-    window.addEventListener('afterprint', off); setTimeout(()=>window.print(), 30); setTimeout(off, 60000);
-  },
   wire(el){
     const j = this.sel ? Store.get(this.sel) : null;
     const q = el.querySelector('#pmQ'); if(q) q.oninput = ()=>{ this.q = q.value; const lb = el.querySelector('.pmlist'); lb.innerHTML = this.listHTML(this.jobs()); this.wire(el); const nq = el.querySelector('#pmQ'); nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); };
-    el.querySelectorAll('[data-pmjob]').forEach(b=>b.onclick=()=>{ this.sel = b.dataset.pmjob; this.openApp = null; this._force = true; this.show(); });
+    el.querySelectorAll('[data-pmjob]').forEach(b=>b.onclick=()=>{ this.sel = b.dataset.pmjob; this._force = true; this.show(); });
     const dn = el.querySelector('#pmDone'); if(dn) dn.onclick = ()=>{ this.showDone = !this.showDone; this._force = true; this.render(); };
     const bk = el.querySelector('#pmBack'); if(bk) bk.onclick = ()=>{ this.sel = null; this._force = true; this.show(); };
     if(!j) return;
-    if(window.PMT) PMT.wire(el, j);
+    PMT.wire(el, j);
     const oj = el.querySelector('#pmOpenJob'); if(oj) oj.onclick = ()=>openJob(j.id);
-    el.querySelectorAll('[data-pmtab]').forEach(b=>b.onclick=()=>{ this.tab = b.dataset.pmtab; this._force = true; this.render(); });
-    if(!this.ed()){ el.querySelectorAll('.pmapp').forEach(d=>d.ontoggle=()=>{ if(d.open) this.openApp = d.dataset.appid; }); el.querySelectorAll('[data-pmprint]').forEach(b=>b.onclick=()=>{ const a = this.data(j).apps.find(x=>x.id===b.dataset.pmprint); if(a) this.print(j,a); }); return; }
-    const p = this.data(j), commit = ()=>{ this._force = true; this.save(); };
-    el.querySelectorAll('[data-pmset]').forEach(i=>i.onchange=()=>{ const k = i.dataset.pmset; let v = i.value;
-      if(k==='billDay') v = Math.min(28, Math.max(1, Math.round(+v||25)));
-      if(k==='retain') v = Math.min(20, Math.max(0, +v||0));
-      if(k==='months') v = Math.min(36, Math.max(1, Math.round(+v||6)));
-      p.setup[k] = v; commit(); });
-    el.querySelectorAll('[data-pmstart]').forEach(b=>b.onclick=()=>this.start(j, b.dataset.pmstart));
-    el.querySelectorAll('[data-pmsov]').forEach(i=>i.onchange=()=>{ const l = p.sov.find(x=>x.id===i.dataset.pmsov); if(!l) return; l[i.dataset.k] = i.dataset.k==='value' ? this.r2(i.value) : i.value.trim(); commit(); });
-    el.querySelectorAll('[data-pmsovdel]').forEach(b=>b.onclick=async ()=>{ const l = p.sov.find(x=>x.id===b.dataset.pmsovdel); if(!l) return;
-      if(p.apps.some(a=>+a.pct[l.id]>0) && !await askSure('Remove this line?', `“${l.desc||'This line'}” has been billed on a pay app. Removing it takes it off every pay app too.`, 'Remove line')) return;
-      p.sov = p.sov.filter(x=>x!==l); p.apps.forEach(a=>delete a.pct[l.id]); commit(); });
-    const add = el.querySelector('#pmAddLine'); if(add) add.onclick = ()=>{ p.sov.push({id:this.rid(), desc:'', value:0}); commit(); setTimeout(()=>{ const ins = $('#pmPage').querySelectorAll('[data-k="desc"]'); if(ins.length) ins[ins.length-1].focus(); }, 30); };
-    const fix = el.querySelector('#pmFix'); if(fix) fix.onclick = ()=>{ const l = p.sov[p.sov.length-1]; l.value = this.r2(+l.value + this.contract(j).total - this.sovTotal(j)); commit(); };
-    const rs = el.querySelector('#pmResetSov'); if(rs) rs.onclick = async ()=>{ if(!await askSure('Start the schedule over?', p.apps.length ? `This removes the schedule of values and all ${p.apps.length} pay app${p.apps.length>1?'s':''} on this job. Billing setup stays.` : 'This removes the schedule of values. Billing setup stays.', 'Start over')) return; p.sov = []; p.apps = []; commit(); };
-    const sc = el.querySelector('#pmSyncCO'); if(sc) sc.onclick = ()=>this.syncCOs(j);
-    const na = el.querySelector('#pmNewApp'); if(na) na.onclick = async ()=>{
-      const last = this.last(j); if(last && last.status==='Draft' && !await askSure('Last pay app is still a draft', `Pay app #${last.no} hasn't been marked Sent. Start #${last.no+1} anyway?`, 'Start new pay app')) return;
-      this.newApp(j); };
-    const ra = el.querySelector('#pmRetApp'); if(ra) ra.onclick = ()=>this.newApp(j, true);
-    el.querySelectorAll('.pmapp').forEach(d=>d.ontoggle=()=>{ if(d.open) this.openApp = d.dataset.appid; });
-    const app = id => p.apps.find(a=>a.id===id);
-    el.querySelectorAll('[data-pmpct]').forEach(i=>i.onchange=()=>{ const a = app(i.dataset.app); a.pct[i.dataset.pmpct] = Math.min(100, Math.max(0, +i.value||0)); this.openApp = a.id; commit(); });
-    el.querySelectorAll('[data-pmapp]').forEach(i=>i.onchange=()=>{ const a = app(i.dataset.pmapp), k = i.dataset.k; let v = i.value;
-      if(k==='retain') v = Math.min(20, Math.max(0, +v||0));
-      if(k==='paidAmt') v = v==='' ? '' : this.r2(v);
-      a[k] = v;
-      if(k==='status' && v!=='Draft' && !a.sentDate) a.sentDate = today();
-      if(k==='status' && v==='Paid'){ if(!a.paidDate) a.paidDate = today(); if(a.paidAmt==='' || a.paidAmt==null) a.paidAmt = this.calc(j,a).due; }
-      this.openApp = a.id; commit(); });
-    el.querySelectorAll('[data-pmall]').forEach(b=>b.onclick=()=>{ const a = app(b.dataset.pmall); p.sov.forEach(l=>a.pct[l.id]=100); commit(); });
-    el.querySelectorAll('[data-pmsame]').forEach(b=>b.onclick=()=>{ const a = app(b.dataset.pmsame), i = p.apps.indexOf(a), pr = p.apps[i-1]; p.sov.forEach(l=>a.pct[l.id] = pr && pr.pct[l.id]!=null ? +pr.pct[l.id] : 0); commit(); });
-    el.querySelectorAll('[data-pmdel]').forEach(b=>b.onclick=async ()=>{ const a = app(b.dataset.pmdel); if(!await askSure(`Delete pay app #${a.no}?`, 'The % complete on this pay app goes away. Earlier pay apps stay.', 'Delete')) return; p.apps = p.apps.filter(x=>x!==a); this.openApp = null; commit(); });
-    el.querySelectorAll('[data-pmprint]').forEach(b=>b.onclick=()=>{ const a = app(b.dataset.pmprint); if(a) this.print(j, a); });
-    el.querySelectorAll('[data-pmplan]').forEach(i=>i.onchange=()=>{ if(i.value==='') delete p.plan[i.dataset.pmplan]; else p.plan[i.dataset.pmplan] = this.r2(i.value); commit(); });
-    el.querySelectorAll('[data-pmspread]').forEach(b=>b.onclick=()=>this.spread(j, b.dataset.pmspread));
   }
 };
 /* hook the page into the app */
@@ -8003,7 +7573,7 @@ const PM = window.PM = {
    View-only accounts see it all and change nothing.
    ========================================================================== */
 const PMT = window.PMT = {
-  SECS: [['bill','Billing'],['co','Change orders'],['sub','Submittals'],['rfi','RFIs'],['insp','Inspections'],['fr','Foreman reports'],['meet','Meetings']],
+  SECS: [['co','Change orders'],['sub','Submittals'],['rfi','RFIs'],['insp','Inspections'],['fr','Foreman reports'],['meet','Meetings']],
   SUB_ST: ['Not submitted','Submitted','Approved','Approved as noted','Revise & resubmit','Rejected'],
   PCO_ST: ['Watching','Notice sent to GC','Pricing','Made a change order','Dropped'],
   INSP_ST: ['Requested','Scheduled','Passed','Failed','Partial pass','Cancelled'],
@@ -8073,7 +7643,7 @@ const PMT = window.PMT = {
   },
   segHTML(j){
     const n = this.counts(j);
-    return `<div class="seg pmsec" role="tablist" aria-label="Job sections">${this.SECS.filter(x=>PM.BILLING || x[0]!=='bill').map(([k,l])=>`<button type="button" role="tab" aria-selected="${PM.sec===k}" class="${PM.sec===k?'on':''}" data-pmsec="${k}">${l}${n[k]&&n[k].n?` <span class="n ${n[k].hot?'hot':''}">${n[k].n}</span>`:''}</button>`).join('')}</div>`;
+    return `<div class="seg pmsec" role="tablist" aria-label="Job sections">${this.SECS.map(([k,l])=>`<button type="button" role="tab" aria-selected="${PM.sec===k}" class="${PM.sec===k?'on':''}" data-pmsec="${k}">${l}${n[k]&&n[k].n?` <span class="n ${n[k].hot?'hot':''}">${n[k].n}</span>`:''}</button>`).join('')}</div>`;
   },
   html(j, sec){ return ({co:this.coHTML, sub:this.subHTML, rfi:this.rfiHTML, insp:this.inspHTML, fr:this.frHTML, meet:this.meetHTML}[sec]||this.coHTML).call(this, j); },
 
@@ -8117,12 +7687,10 @@ const PMT = window.PMT = {
         <td class="nw act">${edJob && !off ? `<button type="button" class="btn sm" data-pmtmkco="${esc(p.id)}">Price it</button>` : ''}</td>
         ${ed?this.del('pco', p.id, 'Remove possible change'):''}
       </tr>`; };
-    const missing = PM.BILLING && PM.has(j) ? PM.approvedCOs(j).filter(x=>!d.sov.some(l=>l.src===x.key)) : [];
     return `<div class="pmcard">${this.head('Change order log', 'Every change from first notice to approved. Priced change orders are the ones made with + New change order.', edJob ? `<button type="button" class="btn primary" id="pmtNewCO">+ New change order</button>` : '')}
       <div class="pmkpi"><span>Approved <b class="num">${money(sum('Approved'))}</b> · ${cnt('Approved')}</span><span class="${oldest>14?'hot':''}">Pending <b class="num">${money(sum('Pending'))}</b> · ${cnt('Pending')}${oldest?` · oldest ${oldest} days`:''}</span>${cnt('Rejected')?`<span>Rejected <b class="num">${money(sum('Rejected'))}</b> · ${cnt('Rejected')}</span>`:''}<span>Not priced yet <b class="num">${money(rom)}</b> · ${live.length}</span></div>
       <div class="pmscroll"><table class="pmtbl stack"><thead><tr><th>CO #</th><th>Change order</th><th class="r">Amount</th><th>Status</th><th>Sent</th><th>GC's CO # / note</th><th></th></tr></thead>
         <tbody>${rows || `<tr><td class="full" colspan="7" style="color:var(--muted)">No change orders on this job yet.</td></tr>`}</tbody></table></div>
-      ${missing.length && ed ? `<div class="pmwarn">🔁 <span>${missing.length} approved change order${missing.length>1?'s are':' is'} not on the schedule of values yet. <button type="button" class="btn sm" id="pmtSyncCO" style="margin-left:6px">Add to schedule of values</button></span></div>` : ''}
       <div class="pmsub">Possible changes, not priced yet</div>
       <div><table class="pmtbl rows"><thead><tr><th>No.</th><th>What changed</th><th>Came from</th><th>First noticed</th><th class="r">Rough amount</th><th>Status</th><th></th>${ed?'<th></th>':''}</tr></thead>
         <tbody>${d.pcos.map(prow).join('') || `<tr><td class="full" colspan="8" style="color:var(--muted)">Nothing waiting. Log a change here the day you hear about it, before it is priced.</td></tr>`}</tbody></table></div>
@@ -8284,7 +7852,7 @@ const PMT = window.PMT = {
   },
   wire(el, j){
     el.querySelectorAll('[data-pmsec]').forEach(b=>b.onclick=()=>{ PM.sec = b.dataset.pmsec; PM._force = true; PM.render(); });
-    if(!j || (PM.BILLING && PM.sec==='bill')) return;
+    if(!j) return;
     const d = this.d(j), ed = PM.ed(), edJob = this.edJob(), commit = ()=>{ PM._force = true; PM.save(); };
     const q = (s, fn) => el.querySelectorAll(s).forEach(fn), one = (s, fn) => { const b = el.querySelector(s); if(b) b.onclick = fn; };
     const focusLast = sel => setTimeout(()=>{ const ins = document.querySelectorAll('#pmPage ' + sel); if(ins.length) ins[ins.length-1].focus(); }, 30);
@@ -8329,7 +7897,6 @@ const PMT = window.PMT = {
       if(L==='meet'){ const m = d.meet.find(x=>x.id===id); if(!m) return; if((m.items||[]).length || String(m.notes||'').trim()){ if(!await askSure('Delete this meeting?', 'Its notes and ' + (m.items||[]).length + ' action item' + ((m.items||[]).length===1?'':'s') + ' go away.', 'Delete meeting')) return; } back(d.meet); return; }
       if(lists[L]) back(lists[L]()); });
     if(!ed) return;
-    one('#pmtSyncCO', ()=>PM.syncCOs(j));
     one('#pmtAddPco', ()=>{ d.pcos.push({id:PM.rid(), no:'PCO ' + String(d.pcos.length+1).padStart(2,'0'), desc:'', from:'', noticed:today(), rom:'', status:'Watching', note:''}); commit(); focusLast('[data-pmt="pco"][data-k="desc"]'); });
     one('#pmtAddInsp', ()=>{ d.insp.push({id:PM.rid(), type:'', req:today(), date:'', by:'', result:'Requested', re:'', reDone:false, note:''}); commit(); focusLast('[data-pmt="insp"][data-k="type"]'); });
     one('#pmtInspStd', ()=>{ ['Underground plumbing','Rough-in','Top-out','Water pressure test','Final'].forEach(t=>d.insp.push({id:PM.rid(), type:t, req:'', date:'', by:'', result:'Requested', re:'', reDone:false, note:''})); commit(); toast('5 inspections added'); });
