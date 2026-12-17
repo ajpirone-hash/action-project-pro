@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1b2e">
+<meta name="app-version" content="v1.04">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -651,6 +652,14 @@ html.dark .njk-rfi{--k:#5eead4}
 .dempty{font-size:13px;color:var(--muted);border:1px dashed var(--line);border-radius:var(--rs,8px);padding:14px 12px}
 @media (max-width:640px){ .drow{flex-wrap:wrap} .drow .dmain{flex-basis:calc(100% - 50px)} .drow .dbtn:not(.ghost){flex:1 1 auto;text-align:center} }
 @media (max-width:640px){ .qrow{padding:10px} .qbar .btn{flex:1 1 auto;text-align:center} }
+
+/* v1.04 update banner */
+#updBar{position:fixed;left:50%;bottom:max(16px,calc(10px + env(safe-area-inset-bottom)));transform:translate(-50%,24px);opacity:0;pointer-events:none;z-index:90;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 24px);padding:10px 12px 10px 16px;border-radius:12px;background:var(--ink,#0d1b2e);color:var(--bg,#fff);box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:14px;transition:opacity .2s,transform .2s}
+#updBar.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#updBar{width:max-content;min-width:min(340px,calc(100vw - 24px))}#updBar>span{flex:1;min-width:0}#updBar b{font-weight:600}
+#updBar button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:8px 14px;min-height:36px;cursor:pointer;background:var(--bg,#fff);color:var(--ink,#0d1b2e);white-space:nowrap}
+#updBar button.x{background:transparent;color:inherit;opacity:.7;padding:8px 10px}
+@media print{#updBar{display:none}}
 </style>
 <script>/* v0.32 appearance: light / dark / system, remembered per device */
 (function(){try{var m=localStorage.getItem('apAppearance')||'system';if(m==='3d'){m='dark';localStorage.setItem('apAppearance','dark');}var d=m==='dark'||(m==='system'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.appear=m;}catch(e){}try{if(window.matchMedia&&matchMedia('(hover: none) and (pointer: coarse)').matches)document.documentElement.classList.add('touch');}catch(e){}try{if(localStorage.getItem('apCloseSide')==='left')document.documentElement.classList.add('closeleft');}catch(e){}})();</script>
@@ -1426,7 +1435,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v1.03</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v1.04</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -13711,5 +13720,30 @@ C.test = {fillJob, fillRange, setCell, newRows, stats, planned, monday, add, iso
 })();
 </script>
 
+<script id="updJs">/* v1.04 "New version, tap to reload": checks the site for a newer version so nobody needs a hard refresh. */
+(function(){
+  var cur=(document.querySelector('meta[name="app-version"]')||{}).content; if(!cur||location.protocol==='file:')return;
+  var bar,asked='';
+  function show(v){
+    if(!bar){bar=document.createElement('div');bar.id='updBar';bar.setAttribute('role','status');
+      bar.innerHTML='<span><b>New version</b> <span id="updV"></span> is ready.</span><button type="button" id="updGo">Tap to reload</button><button type="button" class="x" id="updX" aria-label="Dismiss">\u2715</button>';
+      document.body.appendChild(bar);
+      bar.querySelector('#updGo').onclick=function(){this.textContent='Reloading\u2026';
+        fetch(location.pathname,{cache:'reload'}).catch(function(){}).then(function(){location.reload()});};
+      bar.querySelector('#updX').onclick=function(){bar.classList.remove('show');};}
+    bar.querySelector('#updV').textContent=v; bar.classList.add('show');
+  }
+  function check(){
+    if(!navigator.onLine)return;
+    fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){
+      var m=/<meta name="app-version" content="([^"]+)"/.exec(t); if(m&&m[1]!==cur&&m[1]!==asked){asked=m[1];show(m[1]);}
+    }).catch(function(){});
+  }
+  setTimeout(check,8000);
+  setInterval(check,300000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)check();});
+  window.addEventListener('online',check);
+})();
+</script>
 </body>
 </html>
