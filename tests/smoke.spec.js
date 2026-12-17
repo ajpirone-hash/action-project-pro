@@ -173,3 +173,20 @@ test('a file opened from Firebase Storage still opens with no signal', async ({ 
   expect(offline).toContain('%PDF');
   await context.setOffline(false);
 });
+
+test('Teams chat: link parser finds the chat id, and the card is off until set up', async ({ page }) => {
+  const errs = watch(page);
+  await page.goto('/local.html');
+  await expect(page.locator('#btnNew')).toBeAttached();
+  const r = await page.evaluate(() => ({
+    a: TeamsChat.parse('https://teams.microsoft.com/l/chat/19%3Aabc123-def_456%40thread.v2/conversations?context=%7B%7D'),
+    b: TeamsChat.parse('https://teams.microsoft.com/l/message/19:12ab3c4d-a123_12a3bcd4-1234@unq.gbl.spaces/1743033793614?context=x'),
+    c: TeamsChat.parse('https://example.com/nothing'),
+    off: TeamsChat.enabled(),
+  }));
+  expect(r.a).toBe('19:abc123-def_456@thread.v2');
+  expect(r.b).toBe('19:12ab3c4d-a123_12a3bcd4-1234@unq.gbl.spaces');
+  expect(r.c).toBe('');
+  expect(r.off).toBe(false);
+  expect(errs).toEqual([]);
+});

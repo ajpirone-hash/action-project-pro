@@ -1,4 +1,4 @@
-/* Action Project PRO service worker (v1.09): lets the app open with no signal.
+/* Action Project PRO service worker (v1.10): lets the app open with no signal.
    - The app files (index.html, js/, css/, Firebase SDK) are saved on the device.
      Pages always try the network first (4 s), so a signal always gets you the newest version; no signal uses the saved copy.
    - js/ and css/ files carry ?v=<version>, so each one is saved once per version and read from the device first (fast, and never stale).
@@ -9,7 +9,7 @@ const V = new URL(self.location.href).searchParams.get('v') || 'dev';
 const SHELL = 'ap-shell-' + V, RUNTIME = 'ap-runtime', FILES = 'ap-files', MAX_FILES = 60, MAX_FILE_BYTES = 40 * 1024 * 1024;
 const OPTIONAL = ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png',
   'sdk/firebase-app-compat.js', 'sdk/firebase-auth-compat.js', 'sdk/firebase-firestore-compat.js', 'sdk/firebase-storage-compat.js',
-  'sdk/pdf-lib.min.js', 'sdk/fontkit.umd.min.js', 'sdk/pdfjs/pdf.min.js', 'sdk/pdfjs/pdf.worker.min.js',
+  'sdk/msal-browser.min.js', 'sdk/pdf-lib.min.js', 'sdk/fontkit.umd.min.js', 'sdk/pdfjs/pdf.min.js', 'sdk/pdfjs/pdf.worker.min.js',
   'sdk/fonts/LiberationSans-Regular.ttf', 'sdk/fonts/LiberationSans-Bold.ttf', 'sdk/fonts/LiberationSerif-Regular.ttf', 'sdk/fonts/LiberationSerif-Bold.ttf'];
 
 self.addEventListener('install', e => {
