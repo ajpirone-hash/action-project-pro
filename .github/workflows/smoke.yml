@@ -10,6 +10,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: App files changed, so the version must be bumped
+        if: github.event_name == 'pull_request'
+        env: { BASE: '${{ github.base_ref }}' }
+        run: |
+          git fetch --depth=1 origin "$BASE"
+          if ! git diff --quiet "origin/$BASE" -- js css sw.js index.html; then
+            old=$(git show "origin/$BASE:index.html" | grep -o '<meta name="app-version" content="[^"]*"')
+            new=$(grep -o '<meta name="app-version" content="[^"]*"' index.html)
+            if [ "$old" = "$new" ]; then echo "::error::js/css/sw.js/index.html changed but the version was not bumped. Run: python3 tools/bump-version.py vX.YY"; exit 1; fi
+          fi
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
