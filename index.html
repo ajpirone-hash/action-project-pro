@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1b2e">
-<meta name="app-version" content="v1.06">
+<meta name="app-version" content="v1.07">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1435,7 +1435,7 @@ html.dark .aaerr{background:rgba(255,120,100,.1);color:#ffb4a8}
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v1.06</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v1.07</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -13287,6 +13287,50 @@ C.test = {fillJob, fillRange, setCell, newRows, stats, planned, monday, add, iso
 })();
 </script>
 
+<script id="rulesJs">/* v1.07 Rules check (owner only). The published Firebase rules can't be read from the app, so the rules files carry a "canary":
+   a read-only path named after the rules revision (rulecheck/<RULES_REV>). If the rules that are live include that revision, the read
+   is allowed; older rules refuse it. When the rules change, bump RULES_REV here and in firestore.rules / storage.rules together. */
+(function(){
+  if(typeof Cloud==='undefined' || !Cloud.on) return;
+  Cloud.RULES_REV = '2026-12-17';
+  /* returns {fs, st}: each 'ok' (current) | 'old' (needs republishing) | 'unknown' (couldn't tell, e.g. offline) | 'none' (no Storage) */
+  Cloud.checkRules = async function(){
+    const rev = this.RULES_REV, r = {fs:'unknown', st:'none'};
+    try{ await this.db.collection('rulecheck').doc(rev).get({source:'server'}); r.fs = 'ok'; }
+    catch(e){ r.fs = e && e.code==='permission-denied' ? 'old' : 'unknown'; }
+    if(this.storage){
+      r.st = 'unknown';
+      try{ await this.storage.ref('rulecheck/'+rev).getMetadata(); r.st = 'ok'; }
+      catch(e){ const c = e && e.code; r.st = c==='storage/object-not-found' ? 'ok' : c==='storage/unauthorized' ? 'old' : 'unknown'; }
+    }
+    this.rules = r; return r;
+  };
+  const LBL = {ok:['✓ Current','ok'], old:['✗ Out of date: needs republishing','bad'], unknown:["? Couldn't check (offline?)",'mid'], none:['Not used','mid']};
+  Cloud.rulesCard = function(){
+    if(!(this.role==='owner')) return;
+    const box = $('#settingsBox'); if(!box || $('#rulesCard')) return;
+    const row = box.lastElementChild, d = document.createElement('div'); d.id = 'rulesCard';
+    d.innerHTML = `<h4 style="margin:16px 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase">Firebase rules check</h4>
+      <div class="note">Firebase rules decide who can read and change what. Some updates need new rules pasted in by you. This checks whether the rules that are live are the newest ones (revision ${this.RULES_REV}).</div>
+      <div id="rcRows" style="margin-top:8px"></div>
+      <div style="margin-top:8px"><button type="button" class="btn sm" id="rcAgain">Check again</button></div>`;
+    box.insertBefore(d, row);
+    const paint = r=>{
+      const line = (name, what, k)=>`<div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)"><b style="min-width:150px">${name}</b><span class="rc-${LBL[k][1]}" style="font-weight:600;${LBL[k][1]==='bad'?'color:var(--lost)':LBL[k][1]==='ok'?'color:var(--won)':'color:var(--muted)'}">${LBL[k][0]}</span><span class="note" style="flex-basis:100%;margin:0">${what}</span></div>`;
+      $('#rcRows').innerHTML = line('Firestore rules','Jobs, chat, links, Project Manager logs, Estimating, uploads, people.', r.fs) + line('Storage rules','Quote PDFs, job Documents, letters, renamed files.', r.st)
+        + (r.fs==='old'||r.st==='old' ? `<div class="note" style="margin-top:8px"><b>Out of date.</b> Ask Claude in the project for the current rules code, then paste it into Firebase and publish. Run this check again after.</div>` : '');
+    };
+    const run = async ()=>{ $('#rcRows').innerHTML = '<div class="note">Checking…</div>'; paint(await this.checkRules()); };
+    $('#rcAgain').onclick = run; if(this.rules) paint(this.rules); else run();
+  };
+  const _s = $('#btnSettings').onclick; $('#btnSettings').onclick = function(){ _s.apply(this, arguments); setTimeout(()=>Cloud.rulesCard(), 0); };
+  /* once per visit, quietly, for the owner: warn if the live rules are behind */
+  let tried = false;
+  const auto = ()=>{ if(tried || !Cloud.ready || Cloud.role!=='owner') return; tried = true;
+    setTimeout(async ()=>{ const r = await Cloud.checkRules(); if(r.fs==='old' || r.st==='old') { toast('Firebase rules are out of date. Details in Rates & settings.'); const t = $('#toast'); clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 8000); } }, 6000); };
+  const iv = setInterval(()=>{ if(Cloud.ready){ clearInterval(iv); auto(); } }, 1000); setTimeout(()=>clearInterval(iv), 120000);
+})();
+</script>
 <script id="updJs">/* v1.04 "New version, tap to reload": checks the site for a newer version so nobody needs a hard refresh. */
 (function(){
   var cur=(document.querySelector('meta[name="app-version"]')||{}).content; if(!cur||location.protocol==='file:')return;
