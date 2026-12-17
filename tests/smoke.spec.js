@@ -128,3 +128,14 @@ test('rules check tells current rules from old ones', async ({ page }) => {
   expect(out.offline).toEqual({ fs: 'unknown', st: 'none' });
   expect(errs).toEqual([]);
 });
+
+test('every script/style file loads and carries the current version stamp', async ({ page, request }) => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const v = /name="app-version" content="([^"]+)"/.exec(html)[1];
+  const refs = [...html.matchAll(/(?:src|href)="((?:js|css)\/[^"?]+)\?v=([^"]+)"/g)];
+  expect(refs.length).toBeGreaterThan(20);
+  for (const [, file, ver] of refs) {
+    expect(ver, file + ' has an old ?v= (run tools/bump-version.py)').toBe(v);
+    expect((await request.get('/' + file)).ok(), file + ' is missing').toBeTruthy();
+  }
+});

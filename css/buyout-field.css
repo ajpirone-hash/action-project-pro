@@ -1,0 +1,193 @@
+/* v0.79 Buyout & field card (material list + RFQ, quote compare + change request, open items, submittals, spec lookup) */
+#bfCard .bfseg{margin:0 0 12px;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}
+#bfCard .bfseg::-webkit-scrollbar{display:none}
+#bfCard .bfseg button{white-space:nowrap}
+#bfCard .bftool{display:flex;flex-direction:column;gap:10px;min-width:0}
+#bfCard .bfbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#bfCard .bfstat{font-size:13px;color:var(--muted)}
+#bfCard .bfstat b{color:var(--ink);font-weight:600}
+#bfCard .hot{color:var(--accent);font-weight:600}
+#bfCard .bfload{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+#bfCard .btns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#bfCard .bfempty{padding:18px 14px;border:1px dashed var(--line2,var(--line));border-radius:var(--rs);color:var(--muted);font-size:13px;line-height:1.5;text-align:center}
+#bfCard .bffoot{font-size:11.5px;color:var(--muted)}
+#bfCard .bfin{width:100%;min-width:0;box-sizing:border-box;border:1px solid transparent;background:transparent;color:var(--ink);font:inherit;font-size:13px;padding:5px 7px;border-radius:6px}
+#bfCard .bfin:hover:not(:disabled){border-color:var(--line)}
+#bfCard .bfin:focus{outline:none;border-color:var(--accent);background:var(--field,var(--panel));box-shadow:0 0 0 3px var(--accent-soft,transparent)}
+#bfCard .bfin:disabled{opacity:1;-webkit-text-fill-color:var(--ink)}
+#bfCard select.bfin{border-color:var(--line);background:var(--field,var(--panel))}
+#bfCard .bfx{appearance:none;border:0;background:none;color:var(--muted);width:30px;height:30px;border-radius:6px;cursor:pointer;flex:none;font-size:13px}
+#bfCard .bfx:hover{background:var(--fill);color:var(--lost,#c0392b)}
+#bfCard .bfpanel{border:1px solid var(--line);background:var(--fill);border-radius:var(--rs);padding:12px;display:flex;flex-direction:column;gap:8px}
+#bfCard .bfpanel textarea,#bfCard .bfpanel>input,#bfCard .bfadd input,#bfCard .bfadd select{font:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--rs);background:var(--field,var(--panel));color:var(--ink);box-sizing:border-box;width:100%}
+#bfCard .bfpanel textarea{resize:vertical;font-family:"Geist Mono",ui-monospace,monospace;font-size:12px}
+#bfCard .bfph{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+#bfCard .bfph .note{flex:1;min-width:200px}
+#bfCard .bfrow2{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#bfCard .bfrow2 .or{color:var(--muted);font-size:12px}
+#bfCard .bfrow2 select{font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--rs);background:var(--field,var(--panel));color:var(--ink);max-width:320px}
+#bfCard .bfrow2 .sp{flex:1}
+#bfCard .bfadd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#bfCard .bfadd select{width:auto;max-width:340px;flex:1 1 220px}
+#bfCard .bfadd.oi input,#bfCard .bfadd.sp input{flex:1 1 220px;width:auto}
+#bfCard .bfadd.oi{display:grid;grid-template-columns:150px minmax(0,1fr) auto}
+#bfCard .bfadd.oi select,#bfCard .bfadd.oi input{width:100%;max-width:none}
+#bfCard textarea.bfin{resize:none;overflow:hidden;line-height:1.4;display:block}
+/* material list table */
+#bfCard .mlgs{display:flex;flex-direction:column;gap:10px}
+#bfCard .mlg{border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+#bfCard .mlg>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;min-height:44px;-webkit-tap-highlight-color:transparent}
+#bfCard .mlg>summary::-webkit-details-marker{display:none}
+#bfCard .mlg>summary::before{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none;margin-right:2px}
+#bfCard .mlg[open]>summary::before{transform:rotate(45deg)}
+#bfCard .mlg .gt{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;flex:1;min-width:0}
+#bfCard .mlg .gt b{font-size:15px;letter-spacing:.01em}
+#bfCard .mlg .gs{font-size:12.5px;color:var(--muted)}
+#bfCard .mlg .gn{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#bfCard .mlg.g-return{border-left:3px solid #c2410c}
+#bfCard .mlg.g-order{border-left:3px solid var(--accent,#2563eb)}
+#bfCard .mlg.g-onsite{border-left:3px solid #15803d}
+#bfCard .mlgb{padding:0 10px 12px}
+#bfCard .mlgbar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+#bfCard .bfempty.sm{padding:10px 4px;font-size:13px}
+#bfCard .bftable{border:1px solid var(--line);border-radius:var(--rs);overflow:hidden}
+#bfCard .bftable .bfr{display:grid;grid-template-columns:38px minmax(0,1fr) 62px 78px 32px;gap:4px;align-items:center;padding:3px 6px;border-top:1px solid var(--line)}
+#bfCard .bftable .bfr:first-child{border-top:0}
+#bfCard .bftable .bfr.hd{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;padding:7px 6px;background:var(--fill)}
+#bfCard .bftable .bfr.hd span{padding:0 7px}
+#bfCard .bftable .bfr.sec{background:var(--fill)}
+#bfCard .bftable .bfr.sec .secin{font-weight:600;font-size:12px;letter-spacing:.04em;text-transform:uppercase;grid-column:2 / 5}
+#bfCard .bftable .bfr.sec>span:not(.no){display:none}
+#bfCard .bftable .no{font-size:12px;color:var(--muted);text-align:center;font-variant-numeric:tabular-nums}
+#bfCard .bftable .qty,#bfCard .bftable .r{text-align:right;font-variant-numeric:tabular-nums}
+#bfCard .bftable .dcell{display:flex;flex-direction:column;min-width:0}
+#bfCard .bfwarn{font-size:11px;color:#b45309;padding:0 7px 3px}
+html.dark #bfCard .bfwarn{color:#f0b04a}
+#bfCard .bfr.nosub{box-shadow:inset 3px 0 0 #d97706}
+#bfCard .bftable.ql .bfr{grid-template-columns:minmax(0,1fr) 70px 52px 84px 92px 32px}
+#bfCard .bftable.ql .dcell select{margin-top:3px;font-size:12px;padding:4px 6px}
+#bfCard .bftable .x{font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2,var(--muted))}
+#bfCard .bfrevs summary,#bfCard .bfwarnbox summary{cursor:pointer;font-size:13px;font-weight:500;color:var(--ink);padding:4px 0}
+#bfCard .bfrev{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+#bfCard .bfrev>span{color:var(--muted);font-size:12px}
+#bfCard .bfrev ul,#bfCard .bfch{grid-column:1 / -1;margin:0;padding-left:18px;font-size:12px;color:var(--ink2,var(--muted));line-height:1.5}
+#bfCard .bfrev ul{grid-row:2}
+#bfCard .bfrev .btn{grid-column:3;grid-row:1}
+#bfCard li.k-add{color:#15803d}#bfCard li.k-del{color:#b91c1c}
+html.dark #bfCard li.k-add{color:#6fd69a}html.dark #bfCard li.k-del{color:#f19999}
+/* chips used everywhere */
+#bfCard .bfc{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:var(--fill);color:var(--ink2,var(--muted));white-space:nowrap;line-height:1.5}
+#bfCard .bfc.k-miss{background:#fde8e8;color:#b91c1c}#bfCard .bfc.k-short{background:#fff1db;color:#b45309}#bfCard .bfc.k-over{background:#e8eefc;color:#1d4ed8}
+#bfCard .bfc.k-odd{background:#fdecc8;color:#92400e}#bfCard .bfc.k-prod{background:#f3e8ff;color:#7e22ce}#bfCard .bfc.k-extra{background:var(--fill);color:var(--muted)}
+#bfCard .bfc.k-best,#bfCard .bfc.k-ok{background:#dcf5e5;color:#15803d}
+html.dark #bfCard .bfc.k-miss{background:rgba(239,68,68,.16);color:#fca5a5}html.dark #bfCard .bfc.k-short,html.dark #bfCard .bfc.k-odd{background:rgba(245,158,11,.16);color:#fcd34d}
+html.dark #bfCard .bfc.k-over{background:rgba(96,165,250,.16);color:#93c5fd}html.dark #bfCard .bfc.k-prod{background:rgba(192,132,252,.16);color:#d8b4fe}
+html.dark #bfCard .bfc.k-best,html.dark #bfCard .bfc.k-ok{background:rgba(74,222,128,.15);color:#86efac}
+#bfCard .bfc button{appearance:none;border:0;background:none;color:inherit;cursor:pointer;padding:0 0 0 2px;font-size:11px}
+#bfCard .bfc small{font-weight:400;opacity:.7}
+/* quotes */
+#bfCard .bfsups{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+#bfCard .bfsup{border:1px solid var(--line);border-radius:var(--rs);padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:var(--panel)}
+#bfCard .bfsup .t{display:flex;align-items:center;gap:6px}
+#bfCard .bfsup .sup{font-weight:600;font-size:14px;padding:3px 5px;margin-left:-5px}
+#bfCard .bfsup .ref{font-size:11.5px;color:var(--muted);font-family:"Geist Mono",ui-monospace,monospace;white-space:nowrap}
+#bfCard .bfsup .amt{font-size:20px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+#bfCard .bfsup .chips{display:flex;gap:4px;flex-wrap:wrap}
+#bfCard .bfsup .btns{margin-top:2px}
+#bfCard .bfmix{font-size:13px;color:var(--ink2,var(--muted))}
+#bfCard .bfmix b{color:var(--ink);font-variant-numeric:tabular-nums}
+#bfCard .bfqt{border:1px solid var(--line);border-radius:var(--rs);overflow:hidden}
+#bfCard .bfq{display:grid;grid-template-columns:var(--cols);border-top:1px solid var(--line)}
+#bfCard .bfq:first-child{border-top:0}
+#bfCard .bfq.sec{display:block;background:var(--fill);padding:6px 12px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+#bfCard .bfq .it{padding:7px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+#bfCard .bfq .it b{font-weight:500;font-size:13px;line-height:1.35}
+#bfCard .bfq .it span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#bfCard .bfq .qc{padding:7px 10px;border-left:1px solid var(--line);display:flex;flex-wrap:wrap;gap:3px 6px;align-content:flex-start;font-size:12.5px;font-variant-numeric:tabular-nums}
+#bfCard .bfq .qc .lbl{display:none}
+#bfCard .bfq .qc .v{flex:1 1 auto}
+#bfCard .bfq .qc .v.none{color:var(--muted)}
+#bfCard .bfq .qc .x{font-weight:600;margin-left:auto}
+#bfCard .bfq.hd{background:var(--fill);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);position:sticky;top:0;z-index:1}
+#bfCard .bfq.hd span{padding:7px 12px}#bfCard .bfq.hd span+span{border-left:1px solid var(--line);padding-left:10px}
+#bfCard .bfq .qc.best{background:color-mix(in srgb,#22c55e 7%,transparent)}
+#bfCard .bfext{font-size:12.5px;display:flex;flex-direction:column;gap:2px;color:var(--ink2,var(--muted))}
+#bfCard .bfext b{color:var(--ink);font-weight:600;font-size:12.5px}
+#bfCard .bfcrg{display:flex;flex-direction:column;gap:2px}
+#bfCard .bfcrg>b{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:6px 0 2px}
+#bfCard .bfcrr{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:start;font-size:13px;padding:5px 0;border-top:1px solid var(--line);cursor:pointer}
+#bfCard .bfcrr input{margin-top:2px;width:16px;height:16px;accent-color:var(--accent)}
+#bfCard .bfcrr .q{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink2,var(--muted))}
+/* open items */
+#bfCard .bfchips{margin:0}
+#bfCard .bfoi{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--rs);overflow:hidden}
+#bfCard .oi{display:grid;grid-template-columns:44px minmax(0,1fr) 32px;gap:4px;align-items:start;padding:8px 8px 8px 4px;border-top:1px solid var(--line);transition:opacity .25s}
+#bfCard .oi:first-child{border-top:0}
+#bfCard .oi.done .t .bfin{text-decoration:line-through;color:var(--muted);-webkit-text-fill-color:var(--muted)}
+#bfCard .oi .ck{display:grid;place-items:center;width:44px;height:40px;cursor:pointer;position:relative}
+#bfCard .oi .ck input{position:absolute;opacity:0;width:44px;height:40px;margin:0;cursor:pointer}
+#bfCard .oi .ck span{width:22px;height:22px;border-radius:7px;border:2px solid var(--line2,var(--muted));display:grid;place-items:center;transition:background .15s,border-color .15s}
+#bfCard .oi .ck input:checked+span{background:var(--accent);border-color:var(--accent)}
+#bfCard .oi .ck input:checked+span::after{content:"";width:6px;height:11px;border:solid var(--accent-ink,#fff);border-width:0 2.5px 2.5px 0;transform:translateY(-1px) rotate(45deg)}
+#bfCard .oi .ck input:focus-visible+span{outline:2px solid var(--focus,var(--accent));outline-offset:2px}
+#bfCard .oi .m{display:flex;flex-direction:column;gap:2px;min-width:0}
+#bfCard .oi .t{display:flex;align-items:center;gap:6px}
+#bfCard .oi .t .bfin{font-weight:500;font-size:14px}
+#bfCard .oi .kind{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:2px 6px;border-radius:5px;white-space:nowrap;background:var(--fill);color:var(--muted)}
+#bfCard .oi .kind.k-field{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+#bfCard .oi .ans{font-size:13px;color:var(--ink2,var(--ink))}
+#bfCard .oi .meta{font-size:11.5px;color:var(--muted);padding:0 7px}
+/* submittals */
+#bfCard .bfsb{display:flex;flex-direction:column;gap:8px}
+#bfCard .sb{border:1px solid var(--line);border-left:3px solid var(--k,var(--line2,var(--line)));border-radius:var(--rs);padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+#bfCard .sb.k-approved,#bfCard .sb.k-approved-as-noted{--k:#16a34a}#bfCard .sb.k-submitted{--k:#2563eb}#bfCard .sb.k-revise-resubmit,#bfCard .sb.k-rejected{--k:#dc2626}
+#bfCard .sb .r1{display:grid;grid-template-columns:104px minmax(0,1fr) 170px 32px;gap:6px;align-items:center}
+#bfCard .sb .r1 [data-sf=item]{font-weight:500;font-size:14px}
+#bfCard .sb .r2{display:grid;grid-template-columns:minmax(160px,1.4fr) 140px 140px minmax(160px,1.4fr) minmax(140px,1fr) auto;gap:6px 8px;align-items:end}
+#bfCard .sb .r2 label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600;min-width:0}
+#bfCard .sb .r2 .bfin{border-color:var(--line);text-transform:none;letter-spacing:0;font-weight:400}
+#bfCard .bfwarnbox{border:1px solid #f3d38a;background:#fff8e6;border-radius:var(--rs);padding:6px 12px}
+#bfCard .bfwarnbox summary{color:#92400e}
+#bfCard .bfwarnbox ul{margin:4px 0;padding-left:18px;font-size:12.5px;line-height:1.5}
+html.dark #bfCard .bfwarnbox{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.35)}html.dark #bfCard .bfwarnbox summary{color:#fcd34d}
+#bfCard .bfok{font-size:13px;color:#15803d}
+html.dark #bfCard .bfok{color:#86efac}
+/* spec */
+#bfCard .bfspsrc{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#bfCard .bfc.k-file{font-weight:500;cursor:pointer}
+#bfCard .bfc.k-file input{margin:0;accent-color:var(--accent)}
+#bfCard .bfspres{display:flex;flex-direction:column;gap:8px}
+#bfCard .bfspres .hit{border:1px solid var(--line);border-radius:var(--rs);padding:10px 12px}
+#bfCard .bfspres .src{font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:.02em}
+#bfCard .bfspres p{margin:4px 0 8px;font-size:13.5px;line-height:1.55;max-width:75ch}
+#bfCard .bfspres mark{background:color-mix(in srgb,var(--gold,#e8a317) 30%,transparent);color:inherit;border-radius:2px;padding:0 1px}
+#bfCard .bfrevs,#bfCard .bfwarnbox{font-size:13px}
+.viewonly #bfCard .qedit{display:none!important}
+@media (max-width:760px){
+  #bfCard .bfqt{border:0;border-radius:0;overflow:visible;display:flex;flex-direction:column;gap:8px}
+  #bfCard .bfq{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--rs);overflow:hidden}
+  #bfCard .bfq.sec{border:0;background:none;padding:6px 2px 0}
+  #bfCard .bfq.hd{display:none}
+  #bfCard .bfq .qc{border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(80px,1fr) auto auto;align-items:center;gap:4px 8px;padding:7px 12px}
+  #bfCard .bfq .qc .lbl{display:block;font-weight:600;font-size:12px;color:var(--ink)}
+  #bfCard .bfq .qc .v,#bfCard .bfq .qc .x{flex:none}
+  #bfCard .bfq .qc .bfc{grid-column:1 / -1;justify-self:start}
+  #bfCard .bfq .qc .bfc+.bfc{margin-top:-2px}
+  #bfCard .sb .r1{grid-template-columns:96px minmax(0,1fr) 32px}
+  #bfCard .bfadd.oi{grid-template-columns:minmax(0,1fr) auto}
+  #bfCard .bfadd.oi select{grid-column:1 / -1}
+  #bfCard .sb .r1 .st{grid-column:1 / 3;grid-row:2}
+  #bfCard .sb .r2{grid-template-columns:1fr 1fr}
+  #bfCard .sb .r2 label:first-child,#bfCard .sb .r2 label.w{grid-column:1 / -1}
+}
+@media (max-width:640px){
+  #bfCard .bftable.ml .bfr{grid-template-columns:24px minmax(0,1fr) 44px 58px 30px;gap:2px;padding:3px 2px}
+  #bfCard .bftable.ml .bfr .bfin{padding:6px 4px}
+  #bfCard .bftable.ql .bfr{grid-template-columns:1fr 1fr 1fr 30px;gap:2px}
+  #bfCard .bftable.ql .dcell{grid-column:1 / -1}
+  #bfCard .bftable.ql .x{grid-column:3;grid-row:3}
+  #bfCard .bfrow2 select{max-width:100%;flex:1 1 100%}
+  #bfCard .oi .t{flex-direction:column;align-items:flex-start;gap:2px}
+  #bfCard .oi .kind{margin-left:7px}
+  #bfCard .bfin,#bfCard .bfpanel textarea,#bfCard .bfadd input{font-size:16px}  /* no zoom on iPhone */
+}

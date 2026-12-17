@@ -1,0 +1,61 @@
+/* v0.94 Project Manager job logs: change orders, submittals, RFIs, inspections, weekly foreman reports, meetings & action items.
+   Tokens only. Logs reuse what the app already has (linked change order jobs, j.submittals, j.rfis, j.foremanReports). */
+.pm .seg.pmsec{display:flex;flex-wrap:wrap;margin:0}
+.pm .seg.pmsec button{padding:8px 14px}
+.pm .seg .n.hot{background:color-mix(in srgb,var(--lost) 16%,var(--panel));color:var(--lost)}
+.pmth{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.pmth h3{margin:0 0 2px}
+.pmth .hint{margin:0}
+.pmth .btns{display:flex;gap:8px;flex-wrap:wrap}
+.pmkpi{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.pmkpi span{background:var(--fill);border:1px solid var(--line);border-radius:var(--rs);padding:6px 10px;font-size:12.5px;color:var(--ink2)}
+.pmkpi b{font-weight:650;color:var(--ink)}
+.pmkpi .hot{border-color:color-mix(in srgb,var(--lost) 40%,transparent);color:var(--lost)}
+.pmkpi .hot b{color:var(--lost)}
+.pmtbl select,.pmtbl textarea{width:100%;min-width:0;background:var(--field);border:1px solid var(--line2);border-radius:var(--rs);padding:6px 8px;color:var(--ink);font:inherit;font-size:14px}
+.pmtbl select:focus,.pmtbl textarea:focus,.pmmt textarea:focus,.pmmt input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
+.pmtbl td.nw{white-space:nowrap}
+.pmtbl .w-date{width:150px}
+.pmtbl .w-st{width:170px}
+.pmtbl .w-sm{width:96px}
+.pmtbl td.full b.t{font-weight:600}
+.pmtbl tr.off td{opacity:.6}
+.pmtbl .chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);white-space:nowrap}
+.pmtbl .chk input{width:16px;height:16px;padding:0;accent-color:var(--accent)}
+.pmtbl.rows thead{display:none}
+.pmtbl.rows,.pmtbl.rows tbody,.pmtbl.rows td{display:block;width:100%}
+.pmtbl.rows tr{border:1px solid var(--line);border-radius:var(--rs);padding:10px 12px;margin-bottom:8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px;position:relative;align-items:start;background:color-mix(in srgb,var(--fill) 45%,transparent)}
+.pmtbl.rows td{border:0;padding:0;text-align:left!important;width:auto;min-width:0}
+.pmtbl.rows td[data-l]::before{content:attr(data-l);display:block;font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:3px}
+.pmtbl.rows td.full{grid-column:1/-1}
+.pmtbl.rows td.full.hasx{padding-right:34px}
+.pmtbl.rows td.x{position:absolute;top:6px;right:6px;width:auto}
+.pmtbl.rows td:empty{display:none}
+.pmtbl.rows td.act{align-self:end}
+.pmtbl.rows td.w2{grid-column:span 2}
+.pmtbl.rows input.r{text-align:left}
+.pmsub{font-size:11.5px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 6px}
+.pmnote{font-size:12.5px;color:var(--muted);margin:10px 0 0;line-height:1.5}
+.pmlatest{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
+.pmlatest div{border:1px solid var(--line);border-radius:var(--rs);padding:10px 12px;background:var(--fill);min-width:0}
+.pmlatest b{display:block;font-size:12.5px;margin-bottom:4px}
+.pmlatest p{margin:0;font-size:13px;color:var(--ink2);white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}
+.pmlatest p.none{color:var(--muted)}
+.pmmt{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.pmmt+.pmmt{margin-top:10px}
+.pmmt>summary{list-style:none;cursor:pointer;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--panel);flex-wrap:wrap}
+.pmmt>summary::-webkit-details-marker{display:none}
+.pmmt[open]>summary{border-bottom:1px solid var(--line);background:var(--fill)}
+.pmmt>summary b{font-weight:650}
+.pmmt>summary .when{font-size:13px;color:var(--muted)}
+.pmmt .body{padding:14px;display:flex;flex-direction:column;gap:12px}
+.pmmt textarea,.pmmt .pmf input{width:100%;background:var(--field);border:1px solid var(--line2);border-radius:var(--rs);padding:8px 10px;color:var(--ink);font:inherit;font-size:14px}
+.pmmt .notes{white-space:pre-wrap;font-size:13.5px;color:var(--ink2);line-height:1.5}
+.pmtbl tr.done td.full b.t,.pmtbl tr.done td.full input{text-decoration:line-through;color:var(--muted)}
+@media (max-width:640px){
+  .pmtbl select,.pmtbl textarea,.pmmt textarea,.pmmt .pmf input{font-size:16px}
+  .pmtbl.rows tr{grid-template-columns:1fr 1fr}
+  .pm .seg.pmsec{flex-wrap:nowrap}
+  .pmth .btns{width:100%}
+  .pmth .btns .btn{flex:1}
+}

@@ -1,0 +1,4 @@
+/* v0.57: an open job keeps the job list behind it still (iPad/iPhone painted the list over the job when the page scrolled underneath) */
+html.jobopen,html.jobopen body{overflow:hidden;overscroll-behavior:none}
+.drawer .db{overscroll-behavior:contain}
+html.touch .drawer.open{will-change:transform}
