@@ -126,7 +126,13 @@ const LetterTpl = {
     }
     this.setText(P.total, `${L.label}: ${letterMoney(L.total)}`);
     // v1.10: optional second price under the first (customer picks one), same look, own label
-    if(L.total2 > 0){ const n = this.setText(P.total.cloneNode(true), `${L.label2 || LETTER_ALT_LABEL}: ${letterMoney(L.total2)}`); P.total.after(n); }
+    if(L.total2 > 0){ const n = this.setText(P.total.cloneNode(true), `${L.label2 || LETTER_ALT_LABEL}: ${letterMoney(L.total2)}`); P.total.after(n);
+      // v1.11: a little space between the two prices (a line's worth, set on the first so Word and the PDF both honor it)
+      const W2 = this.W, pPr = Array.from(P.total.children).find(e=>e.localName==='pPr');
+      if(pPr){ let sp = Array.from(pPr.children).find(e=>e.localName==='spacing');
+        if(!sp){ sp = P.doc.createElementNS(W2,'w:spacing'); const nx = Array.from(pPr.children).find(e=>['ind','contextualSpacing','mirrorIndents','jc','rPr'].includes(e.localName)); pPr.insertBefore(sp, nx||null); }
+        sp.setAttributeNS(W2,'w:after','240'); }
+    }
     // v0.71: a bullet (scope line or clarification) is never split across two pages, it moves whole (Nick's ask)
     Array.from(P.body.children).filter(e=>e.localName==='p').forEach(p=>{
       const pPr = Array.from(p.children).find(e=>e.localName==='pPr');
