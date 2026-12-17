@@ -1,0 +1,23 @@
+/* v0.78 collapsible job sections: tap a card's title to fold it to one line. Open / closed is remembered per sign-in on this device. */
+#drawer .czbar{display:flex;justify-content:flex-end;align-items:center;gap:2px;margin:-4px 0 -6px;min-height:26px;order:-2}
+#drawer .czbar button{appearance:none;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;font-weight:500;padding:4px 8px;border-radius:var(--rs);cursor:pointer}
+#drawer .czbar button:hover{color:var(--ink);background:var(--fill)}
+#drawer .czbar button:focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:1px}
+#drawer .czbar .sep{width:1px;height:12px;background:var(--line)}
+#drawer h4.czh{cursor:pointer;user-select:none;-webkit-user-select:none;min-height:24px}
+#drawer h4.czh .czt{appearance:none;border:0;background:none;color:inherit;width:24px;height:24px;margin:-4px 0 -4px -6px;padding:0;display:inline-grid;place-items:center;border-radius:6px;cursor:pointer;flex:none}
+#drawer h4.czh .czt:hover{background:var(--fill);color:var(--ink)}
+#drawer h4.czh .czt:focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:1px}
+#drawer h4.czh .czt svg{width:14px;height:14px;transition:transform .18s ease}
+#drawer .card.cz-shut h4.czh .czt svg{transform:rotate(-90deg)}
+#drawer h4.czh .czsum{display:none;margin-left:auto;font-size:12.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--ink2,var(--muted));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:62%;font-variant-numeric:tabular-nums}
+#drawer h4.czh .czsum .hot{color:var(--accent);font-weight:600}
+#drawer .card.cz-shut h4.czh .czsum{display:block}
+#drawer .card.cz-shut h4.czh{margin-bottom:0}
+#drawer .card.cz-shut{padding-top:11px;padding-bottom:11px}
+#drawer .card.cz-shut .czhost{margin-bottom:0!important}
+#drawer .cz-x{display:none!important}
+#drawer h4.czadd{margin:0 0 8px}
+@media (prefers-reduced-motion:reduce){#drawer h4.czh .czt svg{transition:none}}
+#drawer .card.cz-shut h4.czh{white-space:nowrap}
+@media (max-width:640px){#drawer h4.czh .czsum{max-width:60%;font-size:12px}#drawer .czbar{margin:-2px 0 -4px}#drawer .card.cz-shut h4.czh .pill,#drawer .card.cz-shut h4.czh>.n,#drawer h4.czh .czsum .czl{display:none}}

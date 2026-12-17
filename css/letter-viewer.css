@@ -1,0 +1,60 @@
+/* v0.62 quote letter viewer: the letter shown as its PDF pages, with Download PDF / Download Word */
+html.lvopen,html.lvopen body{overflow:hidden}
+html.lvopen .toast{z-index:70}
+.lv{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:color-mix(in srgb,var(--fill) 70%,var(--line2));color:var(--ink);font-family:var(--font)}
+html.dark .lv{background:#050507}
+.lv[hidden]{display:none}
+.lvbar{display:flex;align-items:center;gap:12px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line);min-height:58px;flex:none}
+.lvic{flex:none;width:34px;height:34px;border-radius:var(--rs);display:grid;place-items:center;font:700 10px/1 var(--mono);letter-spacing:.04em;background:var(--accent-soft);color:var(--accent)}
+.lvt{flex:1;min-width:0}
+.lvname{font-weight:650;font-size:14.5px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lvsub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.lvzoom{display:flex;align-items:center;border:1px solid var(--line);border-radius:var(--rs);overflow:hidden;flex:none}
+.lvzoom button{appearance:none;border:0;background:transparent;color:var(--ink);width:32px;height:32px;font-size:17px;line-height:1;cursor:pointer}
+.lvzoom button:hover{background:var(--fill)}
+.lvzoom button:disabled{opacity:.35;cursor:default}
+.lvzoom span{min-width:46px;text-align:center;font:500 12px/1 var(--num);color:var(--ink2);font-variant-numeric:tabular-nums;border-left:1px solid var(--line);border-right:1px solid var(--line);padding:10px 0}
+.lvdl{display:flex;gap:8px;flex:none}
+.lvdl .btn,.lvfoot .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;white-space:nowrap}
+.lvdl .btn svg,.lvfoot .btn svg{width:15px;height:15px;flex:none}
+.lvdl .btn:disabled,.lvfoot .btn:disabled{opacity:.45;cursor:default}
+.lv .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.lv .btn:not(.primary){background:var(--panel);color:var(--ink);border-color:var(--line2)}
+.lvx:focus:not(:focus-visible){outline:none}
+.lvx{appearance:none;flex:none;width:36px;height:36px;border-radius:var(--rs);border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.lvx:hover{background:var(--fill)}
+.lvx svg{width:16px;height:16px}
+.lvnote{flex:none;display:flex;gap:8px;align-items:flex-start;padding:9px 16px;font-size:12.5px;color:var(--ink2);background:var(--accent-soft);border-bottom:1px solid var(--line)}
+.lvnote[hidden]{display:none}
+.lvscroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:28px 20px 40px}
+.lvpages{display:flex;flex-direction:column;align-items:center;gap:22px;margin:0 auto;width:max-content;min-width:100%}
+.lvpage{position:relative;background:#fff;border-radius:2px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 10px 30px -8px rgba(15,23,42,.22);overflow:hidden;flex:none}
+html.dark .lvpage{box-shadow:0 0 0 1px rgba(255,255,255,.06),0 14px 40px -10px rgba(0,0,0,.8)}
+.lvpage canvas{display:block;width:100%;height:100%}
+.lvpage.sk{background:#fff}
+.lvpage.sk::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(0,0,0,.045) 50%,transparent 70%);background-size:220% 100%;animation:lvsh 1.3s linear infinite}
+.lvsk{position:absolute;inset:9% 9% auto;display:flex;flex-direction:column;gap:12px}
+.lvsk i{display:block;height:9px;border-radius:3px;background:#eceef1}
+.lvsk i.logo{width:46%;height:62px;margin:0 auto 26px;border-radius:4px}
+@keyframes lvsh{from{background-position:120% 0}to{background-position:-120% 0}}
+@media (prefers-reduced-motion:reduce){.lvpage.sk::after{animation:none}}
+.lvframe{border:0;background:#fff;width:min(816px,100%);height:calc(100dvh - 160px);border-radius:2px}
+.lverr{max-width:440px;margin:12vh auto 0;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:26px 22px}
+.lverr b{display:block;font-size:15px;margin-bottom:6px}
+.lverr p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.lvfoot{display:none}
+/* phones: name + close on top, the downloads in a thumb bar at the bottom */
+@media (max-width:640px){
+  .lvbar{gap:10px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));min-height:52px}
+  .lvic{display:none}
+  .lvdl{display:none}
+  .lvzoom button{width:30px;height:30px}
+  .lvzoom span{display:none}
+  .lvscroll{padding:14px 10px 24px}
+  .lvpages{gap:12px}
+  .lvfoot{display:flex;gap:8px;flex:none;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
+  .lvfoot .btn{flex:1;min-height:44px;font-size:14px}
+}
+/* the letter row in Files gets a View button */
+#drawer .njact .btn.lvopenbtn{font-weight:600;background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+#drawer .njact .btn.lvopenbtn:hover{filter:brightness(1.08)}

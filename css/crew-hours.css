@@ -1,0 +1,113 @@
+/* v1.00 Crew & auto hours on the job's Labor tab: job work schedule, assigned people, week grid, weekend OT kept apart */
+#crewPanel{display:flex;flex-direction:column;gap:14px;margin:0 0 16px;padding:0 0 16px;border-bottom:1px solid var(--line);min-width:0}
+#crewPanel .crhead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#crewPanel .crhead h5{margin:0;font-size:15px;font-weight:650;letter-spacing:-.01em;color:var(--ink)}
+#crewPanel .crsub{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.45}
+#crewPanel .crsub b{color:var(--ink);font-weight:600}
+#crewPanel .btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#crewPanel .crsw{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2,var(--ink));cursor:pointer;user-select:none}
+#crewPanel .crsw input{position:absolute;opacity:0;pointer-events:none}
+#crewPanel .crsw i{width:38px;height:22px;border-radius:999px;background:var(--line2,var(--line));position:relative;transition:background .18s;flex:none}
+#crewPanel .crsw i::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .18s}
+#crewPanel .crsw input:checked+i{background:var(--won,#1f9d55)}
+#crewPanel .crsw input:checked+i::after{transform:translateX(16px)}
+#crewPanel .crsw input:focus-visible+i{box-shadow:0 0 0 3px var(--focus,rgba(27,58,102,.2))}
+#crewPanel .crbox{border:1px solid var(--line);background:var(--fill);border-radius:var(--rs,10px);padding:12px 14px;display:flex;flex-direction:column;gap:12px}
+#crewPanel .crbox.need{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+#crewPanel .crlbl{font-size:11px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+#crewPanel .crdays{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#crewPanel .crday{appearance:none;font:inherit;font-size:13px;font-weight:600;min-width:46px;height:38px;padding:0 10px;border-radius:9px;border:1px solid var(--line2,var(--line));background:var(--field,var(--panel));color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;transition:background .15s,color .15s,border-color .15s,transform .1s}
+#crewPanel .crday:active{transform:scale(.97)}
+#crewPanel .crday.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
+#crewPanel .crday small{font-size:9.5px;font-weight:700;letter-spacing:.04em;opacity:.8}
+#crewPanel .crday.wk.on{background:var(--gold,#e8a317);border-color:var(--gold,#e8a317);color:#1a1100}
+#crewPanel .crday.pre{flex-direction:column;gap:0;height:46px;padding:0 16px;line-height:1.15}
+#crewPanel .crday.pre small{font-weight:500;letter-spacing:0;font-size:10.5px}
+#crewPanel .crgap{width:1px;height:24px;background:var(--line2,var(--line));margin:0 4px}
+#crewPanel .crrow{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+#crewPanel .crf{display:flex;flex-direction:column;gap:4px;min-width:0}
+#crewPanel .crf label{font-size:11.5px;color:var(--muted);font-weight:550}
+#crewPanel .crin{font:inherit;font-size:13.5px;height:36px;padding:0 9px;border:1px solid var(--line2,var(--line));border-radius:8px;background:var(--field,var(--panel));color:var(--ink);box-sizing:border-box;min-width:0;width:100%}
+#crewPanel .crin:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus,rgba(27,58,102,.16))}
+#crewPanel .crin.num{width:84px;text-align:right;font-variant-numeric:tabular-nums}
+#crewPanel .crin.bad{border-color:var(--lost,#c0392b)}
+#crewPanel .crstats{display:flex;gap:8px;flex-wrap:wrap}
+#crewPanel .crstat{flex:1 1 120px;border:1px solid var(--line);border-radius:var(--rs,10px);padding:9px 12px;background:var(--field,var(--panel));min-width:0}
+#crewPanel .crstat span{display:block;font-size:11.5px;color:var(--muted)}
+#crewPanel .crstat b{display:block;font-size:18px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:1px}
+#crewPanel .crstat.ot{border-color:color-mix(in srgb,var(--gold,#e8a317) 55%,var(--line))}
+#crewPanel .crstat.ot b{color:color-mix(in srgb,var(--gold,#e8a317) 70%,var(--ink))}
+#crewPanel .crmem{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--rs,10px);overflow:hidden}
+#crewPanel .crm{display:grid;grid-template-columns:minmax(150px,1.5fr) minmax(140px,1.2fr) 138px 138px 84px 34px;gap:8px;align-items:center;padding:8px 10px;border-top:1px solid var(--line);min-width:0}
+#crewPanel .crm:first-child{border-top:0}
+#crewPanel .crm.hd{background:var(--fill);font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:7px 10px}
+#crewPanel .crm.done .crwho b{color:var(--muted)}
+#crewPanel .crwho{display:flex;align-items:center;gap:9px;min-width:0}
+#crewPanel .crav{width:30px;height:30px;border-radius:50%;background:var(--accent-soft,var(--fill));color:var(--accent);font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+#crewPanel .crwho div{min-width:0}
+#crewPanel .crwho b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#crewPanel .crwho div span{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#crewPanel .crm label{display:none;font-size:11px;color:var(--muted);font-weight:550;margin-bottom:3px}
+#crewPanel .crx{appearance:none;border:0;background:none;color:var(--muted);width:32px;height:32px;border-radius:7px;cursor:pointer;font-size:13px}
+#crewPanel .crx:hover{background:var(--fill);color:var(--lost,#c0392b)}
+#crewPanel .crempty{padding:16px 14px;border:1px dashed var(--line2,var(--line));border-radius:var(--rs,10px);color:var(--muted);font-size:13px;line-height:1.5;text-align:center}
+#crewPanel .crwk{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#crewPanel .crnav{display:inline-flex;align-items:center;gap:4px}
+#crewPanel .crnav b{font-size:13.5px;font-weight:600;min-width:150px;text-align:center;font-variant-numeric:tabular-nums}
+#crewPanel .crnav button{min-width:34px;height:34px;padding:0 8px}
+#crewPanel .crgrid{overflow-x:auto;border:1px solid var(--line);border-radius:var(--rs,10px);-webkit-overflow-scrolling:touch}
+#crewPanel .crgrid table{border-collapse:separate;border-spacing:0;width:100%;min-width:640px;font-size:13px}
+#crewPanel .crgrid th,#crewPanel .crgrid td{padding:6px 5px;text-align:center;border-top:1px solid var(--line);white-space:nowrap}
+#crewPanel .crgrid thead th{border-top:0;background:var(--fill);font-size:11.5px;font-weight:600;color:var(--muted);line-height:1.25}
+#crewPanel .crgrid thead th b{display:block;font-size:13px;color:var(--ink);font-weight:650}
+#crewPanel .crgrid .nm{text-align:left;padding-left:12px;position:sticky;left:0;background:var(--panel-solid,var(--panel));z-index:1;max-width:150px;overflow:hidden;text-overflow:ellipsis;font-weight:600;box-shadow:1px 0 0 var(--line)}
+#crewPanel .crgrid thead .nm{background:var(--fill)}
+#crewPanel .crgrid .wk{background:color-mix(in srgb,var(--gold,#e8a317) 9%,transparent)}
+#crewPanel .crgrid thead .wk b::after{content:" OT";font-size:9.5px;font-weight:700;letter-spacing:.04em;color:color-mix(in srgb,var(--gold,#e8a317) 75%,var(--ink))}
+#crewPanel .crgrid .td{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px}
+#crewPanel .crgrid .sum{font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink)}
+#crewPanel .crgrid .sum.ot{color:color-mix(in srgb,var(--gold,#e8a317) 70%,var(--ink))}
+#crewPanel .crgrid tfoot td{background:var(--fill);font-weight:600;font-variant-numeric:tabular-nums}
+#crewPanel .crc{font:inherit;font-size:13.5px;width:54px;height:36px;text-align:center;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--ink);font-variant-numeric:tabular-nums;box-sizing:border-box;-moz-appearance:textfield}
+#crewPanel .crc::-webkit-outer-spin-button,#crewPanel .crc::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+#crewPanel .crc:hover:not(:disabled){border-color:var(--line2,var(--line))}
+#crewPanel .crc:focus{outline:none;border-color:var(--accent);background:var(--field,var(--panel));box-shadow:0 0 0 3px var(--focus,rgba(27,58,102,.16))}
+#crewPanel .crc::placeholder{color:var(--muted);opacity:.55}
+#crewPanel .crc.otc{color:color-mix(in srgb,var(--gold,#e8a317) 70%,var(--ink));font-weight:650}
+#crewPanel .crc:disabled{opacity:1;-webkit-text-fill-color:currentColor}
+#crewPanel .crmulti{display:inline-block;min-width:54px;font-variant-numeric:tabular-nums;color:var(--ink);text-decoration:underline dotted;cursor:help}
+#crewPanel .crfoot{font-size:11.5px;color:var(--muted);line-height:1.5}
+body.viewonly #crewPanel .credit{display:none}
+#crewPick .box{width:min(560px,94%);display:flex;flex-direction:column;gap:12px}
+#crewPick h3{margin:0;font-size:17px}
+#crewPick .cprow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+#crewPick .cprow .f{flex:1 1 150px;display:flex;flex-direction:column;gap:4px;min-width:0}
+#crewPick label.l{font-size:11.5px;color:var(--muted);font-weight:550}
+#crewPick input[type=text],#crewPick input[type=date],#crewPick input[type=search],#crewPick select{font:inherit;font-size:14px;height:38px;padding:0 10px;border:1px solid var(--line2,var(--line));border-radius:8px;background:var(--field,var(--panel));color:var(--ink);box-sizing:border-box;width:100%;min-width:0}
+#crewPick .cplist{border:1px solid var(--line);border-radius:10px;max-height:min(44vh,360px);overflow:auto}
+#crewPick .cpi{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(130px,170px);gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);cursor:pointer}
+#crewPick .cpi:first-child{border-top:0}
+#crewPick .cpi.off{opacity:.55;cursor:default}
+#crewPick .cpi input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+#crewPick .cpi b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#crewPick .cpi span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#crewPick .cpi select{height:34px;font-size:13px}
+#crewPick .cpi select.bad{border-color:var(--lost,#c0392b)}
+#crewPick .cpempty{padding:18px 14px;color:var(--muted);font-size:13px;text-align:center;line-height:1.5}
+#crewPick .cpbtns{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+@media (max-width:760px){
+  #crewPanel .crm{grid-template-columns:1fr 1fr;gap:8px 10px;padding:12px}
+  #crewPanel .crm.hd{display:none}
+  #crewPanel .crm label{display:block}
+  #crewPanel .crm .crwho{grid-column:1 / -1;padding-right:36px}
+  #crewPanel .crm{position:relative}
+  #crewPanel .crm .crx{position:absolute;top:8px;right:6px;width:36px;height:36px}
+  #crewPanel .crin{height:42px;font-size:15px}
+  #crewPanel .crday{height:44px;min-width:38px;flex:1 1 38px;padding:0 4px;flex-direction:column;gap:0;line-height:1.1}
+  #crewPanel .crgap{display:none}
+  #crewPanel .crc{height:42px;font-size:15px}
+  #crewPanel .crnav b{min-width:128px}
+  #crewPick .cpi{grid-template-columns:22px minmax(0,1fr)}
+  #crewPick .cpi select{grid-column:2}
+}
+@media (prefers-reduced-motion:reduce){#crewPanel .crsw i,#crewPanel .crsw i::after,#crewPanel .crday{transition:none}}

@@ -1,0 +1,124 @@
+/* v0.80 Site walkthrough card: checklist, prints, OneDrive photo link, and a crew link like the tool link */
+#wkCard .wkseg{margin:0 0 12px;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}
+#wkCard .wkseg::-webkit-scrollbar{display:none}
+#wkCard .wkseg button{white-space:nowrap}
+#wkCard .wktool{display:flex;flex-direction:column;gap:10px;min-width:0}
+#wkCard .wkprog{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+#wkCard .wkprog b{color:var(--ink);font-weight:600}
+#wkCard .wkbar{flex:1 1 120px;max-width:260px;height:6px;border-radius:99px;background:var(--fill);overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+#wkCard .wkbar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .3s}
+#wkCard .hot{color:var(--hi,#c0392b);font-weight:600}
+#wkCard .wkrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#wkCard .wkrow .sp{flex:1}
+#wkCard .wkchips{display:flex;gap:6px;flex-wrap:wrap}
+#wkCard .wkchips .njchip{padding:5px 10px;font-size:12.5px}
+#wkCard .wkchips .njchip .c{font-size:11.5px;color:var(--muted)}
+#wkCard .wksec{border:1px solid var(--line);border-radius:var(--rs);background:var(--panel);overflow:hidden}
+#wkCard .wksec+.wksec{margin-top:-2px}
+#wkCard .wksec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 12px;font-size:13.5px;font-weight:600;color:var(--ink)}
+#wkCard .wksec>summary::-webkit-details-marker{display:none}
+#wkCard .wksec>summary::before{content:'';width:7px;height:7px;border-right:1.8px solid var(--muted);border-bottom:1.8px solid var(--muted);transform:rotate(-45deg);transition:transform .2s;flex:none;margin:0 2px}
+#wkCard .wksec[open]>summary::before{transform:rotate(45deg)}
+#wkCard .wksec>summary .c{margin-left:auto;font-size:12px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+#wkCard .wksec>summary .c.full{color:var(--won,#0f8f55)}
+#wkCard .wksec>summary .fl{font-size:11.5px;font-weight:600;color:var(--hi,#c0392b)}
+#wkCard .wki{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:10px 12px;border-top:1px solid var(--line)}
+#wkCard .wki .q{font-size:13.5px;color:var(--ink);line-height:1.35}
+#wkCard .wki .q small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+#wkCard .wki .q .tag{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+#wkCard .wki .ctl{grid-column:1 / -1;display:flex;flex-direction:column;gap:6px;min-width:0}
+#wkCard .wki .opts{display:flex;gap:5px;flex-wrap:wrap}
+#wkCard .wki .opts button{appearance:none;font:inherit;font-size:12.5px;padding:5px 11px;min-height:30px;border-radius:999px;border:1px solid var(--line2,var(--line));background:var(--field,var(--panel));color:var(--ink2,var(--ink));cursor:pointer}
+#wkCard .wki .opts button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
+#wkCard .wki .opts button:disabled{cursor:default}
+#wkCard .wkin{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--field,var(--panel));color:var(--ink)}
+#wkCard .wkin:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus,var(--accent-soft))}
+#wkCard .wkin:disabled{opacity:1;-webkit-text-fill-color:var(--ink);background:transparent;border-color:transparent;padding-left:0}
+#wkCard .wkin.blank:disabled{display:none}
+#wkCard .wkflag{appearance:none;border:1px solid transparent;background:none;color:var(--muted);height:30px;padding:0 8px;border-radius:8px;cursor:pointer;font:inherit;font-size:12px;display:inline-flex;align-items:center;gap:5px;align-self:start;white-space:nowrap}
+#wkCard .wkflag svg{width:14px;height:14px}
+#wkCard .wkflag:hover:not(:disabled){background:var(--fill)}
+#wkCard .wkflag.on{color:var(--hi,#c0392b);border-color:currentColor;background:color-mix(in srgb,var(--hi,#c0392b) 8%,transparent)}
+#wkCard .wkflag:disabled:not(.on){visibility:hidden}
+#wkCard .wki.f{box-shadow:inset 3px 0 0 var(--hi,#c0392b)}
+#wkCard .wki .by{font-size:11px;color:var(--muted)}
+#wkCard .wkx{appearance:none;border:0;background:none;color:var(--muted);width:30px;height:30px;border-radius:6px;cursor:pointer;font-size:13px;flex:none}
+#wkCard .wkx:hover{background:var(--fill);color:var(--hi,#c0392b)}
+#wkCard .wkadd{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+#wkCard .wkadd input{flex:1;min-width:0}
+#wkCard .wkempty{padding:16px 14px;border:1px dashed var(--line2,var(--line));border-radius:var(--rs);color:var(--muted);font-size:13px;line-height:1.5;text-align:center}
+#wkCard .wkh{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:4px 0 -2px}
+#wkCard .wkfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--rs);background:var(--panel)}
+#wkCard .wkfile .nm{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wkCard .wkfile .nm small{display:block;font-size:11.5px;color:var(--muted)}
+#wkCard .wkform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
+#wkCard .wkform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0}
+#wkCard .wkurl{font-family:var(--mono,ui-monospace,monospace);font-size:11.5px;color:var(--muted);word-break:break-all;padding:8px 10px;background:var(--fill);border-radius:8px}
+#wkCard .wksub{border:1px solid var(--line);border-radius:var(--rs);background:var(--panel);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+#wkCard .wksub.used{opacity:.72}
+#wkCard .wksub .meta{font-size:12.5px;color:var(--muted)}
+#wkCard .wksub .meta b{color:var(--ink)}
+#wkCard .wksub ul{margin:0;padding-left:18px;font-size:12.5px;line-height:1.5;color:var(--ink2,var(--ink))}
+#wkCard .wksub li.f{color:var(--hi,#c0392b)}
+#wkCard .wksub details summary{cursor:pointer;font-size:12.5px;color:var(--accent)}
+#wkCard .pill{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;background:var(--fill);color:var(--won,#0f8f55)}
+#wkCard .wkswitch{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2,var(--ink));cursor:pointer}
+@media (max-width:640px){
+  #wkCard .wkform{grid-template-columns:minmax(0,1fr)}
+  #wkCard .wki{padding:10px}
+  #wkCard .wki .opts button{min-height:34px}
+  #wkCard .wkflag .lb{display:none}
+}
+
+/* v0.81 the walkthrough window (menu item) */
+#walkM .wkbox{width:min(880px,96%);max-height:92vh;overflow:auto;padding:0;overscroll-behavior:contain}
+#walkM .wkbox>div{padding:0 18px 20px}
+#walkM .wkhd{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;margin:0 -18px 12px;padding:14px 18px 12px;background:var(--panel-solid,var(--panel));border-bottom:1px solid var(--line)}
+#walkM .wkttl{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+#walkM .wkttl small{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#walkM .wkttl b{font-size:17px;font-weight:650;letter-spacing:-.01em;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#walkM .wkttl span{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#walkM .wkback{appearance:none;border:1px solid var(--line);background:var(--field,var(--panel));color:var(--ink2,var(--ink));border-radius:9px;height:34px;padding:0 10px;font:inherit;font-size:13px;cursor:pointer;flex:none}
+#walkM .wkx{appearance:none;border:0;background:none;color:var(--muted);width:34px;height:34px;border-radius:8px;cursor:pointer;font-size:14px;flex:none}
+#walkM .wkx:hover{background:var(--fill);color:var(--ink)}
+#walkM .wkq{font-size:15px;padding:10px 12px;margin-bottom:10px}
+#walkM .wklist{display:flex;flex-direction:column;gap:6px;max-height:min(420px,50vh);overflow:auto;padding:2px}
+#walkM .wkgrp{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:6px 2px 0}
+#walkM .wkjob{appearance:none;display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--rs);background:var(--field,var(--panel));color:var(--ink);font:inherit;cursor:pointer}
+#walkM .wkjob:hover{border-color:var(--accent)}
+#walkM .wkjob .dot{width:9px;height:9px;border-radius:50%;flex:none}
+#walkM .wkjob .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#walkM .wkjob .m b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#walkM .wkjob .m small{font-size:12px;color:var(--muted)}
+#walkM .wkjob .r{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#walkM .wkjob .r b{color:var(--ink)}
+#walkM .hot{color:var(--hi,#c0392b);font-weight:600}
+#walkM .wkempty{padding:16px;border:1px dashed var(--line2,var(--line));border-radius:var(--rs);color:var(--muted);font-size:13px;text-align:center}
+#walkM .wkin{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field,var(--panel));color:var(--ink)}
+#walkM .wkin:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus,var(--accent-soft))}
+#walkM .wknew{margin-top:12px;border:1px solid var(--line);border-radius:var(--rs);padding:0 12px}
+#walkM .wknew summary{cursor:pointer;padding:12px 0;font-size:14px;font-weight:600;color:var(--accent);list-style:none}
+#walkM .wknew summary::-webkit-details-marker{display:none}
+#walkM .wknew[open]{padding-bottom:12px}
+#walkM .wkform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+#walkM .wkform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0}
+#walkM .wkform .w{grid-column:1/-1}
+#walkM .wkfed{border:0;margin:0;padding:0;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--ink)}
+#walkM .wkfed legend{font-size:12px;color:var(--muted);padding:0;margin-bottom:4px;width:100%}
+#walkM .wkfed label{flex-direction:row;align-items:center;gap:6px;font-size:13.5px;color:var(--ink)}
+#walkM .wkrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media (max-width:640px){
+  #walkM .wkbox{width:100%;max-width:100%;max-height:none;height:100%;border-radius:0}
+  #walkM .wkbox>div{padding:0 12px calc(24px + env(safe-area-inset-bottom))}
+  #walkM .wkhd{margin:0 -12px 10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+  #walkM .wkback span{display:none}
+  #walkM .wkform{grid-template-columns:minmax(0,1fr)}
+  #walkM .wklist{max-height:none}
+  header #btnWalk{display:none}
+  .iostab button{min-width:0!important;flex:1 1 0;padding:0 2px!important;white-space:nowrap}
+}
+@media (min-width:1181px){
+  header .btn#btnNewCO{margin-bottom:6px}
+  header .btn#btnWalk{order:1;justify-content:center;margin-bottom:10px;border:1px solid rgba(255,255,255,.18);color:#dfe6f2;font-weight:600}
+  header .btn#btnWalk:hover{background:rgba(255,255,255,.08);color:#fff}
+}

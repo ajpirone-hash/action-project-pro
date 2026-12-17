@@ -1,0 +1,77 @@
+/* v0.66 Print all files: one dialog over the job, built from the theme tokens (light and dark both work) */
+html.paopen,html.paopen body{overflow:hidden}
+.pa{position:fixed;inset:0;z-index:58;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(9,13,22,.42);font-family:var(--font);color:var(--ink)}
+.pa[hidden]{display:none}
+.pabox{width:min(640px,100%);max-height:min(760px,calc(100dvh - 48px));display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:calc(var(--r) + 2px);box-shadow:0 1px 2px rgba(0,0,0,.06),0 24px 60px -18px rgba(9,13,22,.45);overflow:hidden;animation:paIn .18s cubic-bezier(.2,.8,.2,1)}
+@keyframes paIn{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.pabox{animation:none}}
+.pahd{display:flex;align-items:center;gap:12px;padding:16px 18px 14px;border-bottom:1px solid var(--line);flex:none}
+.paic{flex:none;width:38px;height:38px;border-radius:var(--rs);display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.paic svg{width:19px;height:19px}
+.pat{flex:1;min-width:0}
+.pat h3{margin:0;font-size:16px;font-weight:650;letter-spacing:-.015em}
+.pat .sub{font-size:12.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pax{appearance:none;flex:none;width:36px;height:36px;border-radius:var(--rs);border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.pax:hover{background:var(--fill)}
+.pax svg{width:16px;height:16px}
+.pastat{flex:none;padding:12px 18px 0}
+.pastat .row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--ink2)}
+.pastat .row b{font-weight:600;color:var(--ink)}
+.pastat .row .num{font-family:var(--num);font-variant-numeric:tabular-nums;color:var(--muted)}
+.pabar{height:4px;border-radius:99px;background:var(--fill);margin-top:8px;overflow:hidden}
+.pabar i{display:block;height:100%;width:0;border-radius:inherit;background:var(--accent);transition:width .25s ease}
+.pabar.done i{background:var(--won,#17703c)}
+.paopts{flex:none;display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:12px 18px 10px;border-bottom:1px solid var(--line)}
+.paopts label{display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;user-select:none}
+.paopts .sp{flex:1}
+.palist{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:6px 8px 10px}
+.pagrp{font:600 11px/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:14px 10px 6px}
+.parow{display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:var(--rs);cursor:pointer}
+.parow:hover{background:var(--fill)}
+.parow.off .pam,.parow.off .pafx{opacity:.5}
+.pafx{flex:none;width:34px;height:34px;border-radius:7px;display:grid;place-items:center;font:700 9.5px/1 var(--mono);letter-spacing:.03em;background:var(--fill);color:var(--ink2);border:1px solid var(--line)}
+.pafx.p{color:#b42318}.pafx.w{color:#1d4ed8}.pafx.x{color:#15803d}
+.pam{flex:1;min-width:0}
+.pam .nm{font-size:13.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pam .sb{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pas{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pas.ok{color:var(--ink2)}
+.pas.err{color:var(--lost,#b42318)}
+.pas .spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--accent);animation:paSpin .8s linear infinite}
+@keyframes paSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pas .spin{animation-duration:2.4s}}
+/* check boxes */
+.pa input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:18px;height:18px;margin:0;border-radius:5px;border:1.5px solid var(--line2);background:var(--field,var(--panel));display:grid;place-items:center;cursor:pointer;transition:background .12s,border-color .12s}
+.pa input[type=checkbox]::after{content:"";width:9px;height:5px;border:2px solid var(--accent-ink);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px);opacity:0}
+.pa input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+.pa input[type=checkbox]:checked::after{opacity:1}
+.pa input[type=checkbox]:indeterminate{background:var(--accent);border-color:var(--accent)}
+.pa input[type=checkbox]:indeterminate::after{opacity:1;border-left:0;transform:none;width:8px;height:0}
+.pa input[type=checkbox]:focus-visible,.pa .btn:focus-visible,.pax:focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:2px}
+.paempty{padding:30px 16px;text-align:center;color:var(--muted);font-size:13px}
+.panote{margin:4px 10px 0;font-size:12px;color:var(--muted);line-height:1.45}
+.paft{flex:none;display:flex;align-items:center;gap:8px;padding:12px 18px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}
+.paft .sp{flex:1}
+.pa .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;white-space:nowrap}
+.pa .btn svg{width:15px;height:15px;flex:none}
+.pa .btn:disabled{opacity:.45;cursor:default}
+.pa .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.pa .btn:not(.primary){background:var(--panel);color:var(--ink);border-color:var(--line2)}
+@media (max-width:640px){
+  .pa{padding:0;align-items:flex-end}
+  .pabox{width:100%;max-height:calc(100dvh - max(16px,env(safe-area-inset-top)));border-radius:16px 16px 0 0;border-bottom:0;animation-name:paUp}
+  @keyframes paUp{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
+  .pahd{padding:14px 14px 12px}
+  .paic{display:none}
+  .pastat{padding:10px 14px 0}
+  .paopts{padding:10px 14px 8px}
+  .palist{padding:4px 4px 8px}
+  .parow{padding:9px 10px;min-height:48px}
+  .paft{flex-wrap:wrap;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  .paft .sp{display:none}
+  .paft .btn{flex:1 1 calc(50% - 4px);min-height:44px;font-size:14px}
+  .paft .btn.primary{flex-basis:100%;order:-1}
+}
+/* the button on the Files card */
+#drawer .njfh .btn.paopenbtn{font-weight:600}
+#drawer .njfh .btn.paopenbtn svg{width:14px;height:14px;margin-right:2px;vertical-align:-2px}
