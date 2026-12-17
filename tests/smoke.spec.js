@@ -139,3 +139,37 @@ test('every script/style file loads and carries the current version stamp', asyn
     expect((await request.get('/' + file)).ok(), file + ' is missing').toBeTruthy();
   }
 });
+
+test('the app opens with no signal after one visit (service worker)', async ({ page, context }) => {
+  const errs = watch(page);
+  await page.goto('/index.html');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBeTruthy();
+  const saved = await page.evaluate(async () => (await (await caches.open((await caches.keys()).find(k => k.startsWith('ap-shell-')))).keys()).length);
+  expect(saved).toBeGreaterThan(30);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('#login')).toBeVisible();
+  await expect(page.locator('meta[name="app-version"]')).toHaveAttribute('content', /^v\d+\.\d+$/);
+  expect(await page.evaluate(() => typeof firebase)).toBe('object');   // the saved Firebase SDK loaded too
+  await context.setOffline(false);
+  expect(errs).toEqual([]);
+});
+
+test('a file opened from Firebase Storage still opens with no signal', async ({ page, context }) => {
+  const url = 'https://firebasestorage.googleapis.com/v0/b/test-bucket/o/docs%2Fmain%2Fjob%2Fletter.pdf?alt=media&token=abc';
+  await context.route(url, r => r.fulfill({ status: 200, contentType: 'application/pdf', headers: { 'access-control-allow-origin': '*' }, body: '%PDF-1.4 test file' }));
+  await page.goto('/index.html');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBeTruthy();
+  const online = await page.evaluate(u => fetch(u).then(r => r.text()), url);
+  expect(online).toContain('%PDF');
+  await page.waitForTimeout(300);
+  await context.unroute(url);                    // from here on only the saved copy can answer
+  await context.setOffline(true);
+  const offline = await page.evaluate(u => fetch(u).then(r => r.text()), url);
+  expect(offline).toContain('%PDF');
+  await context.setOffline(false);
+});
