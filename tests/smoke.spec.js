@@ -108,3 +108,23 @@ test('job page opens for an awarded job', async ({ page }) => {
   await noSideScroll(page);
   expect(errs).toEqual([]);
 });
+
+test('rules check tells current rules from old ones', async ({ page }) => {
+  const errs = watch(page);
+  await page.goto('/index.html');
+  const out = await page.evaluate(async () => {
+    const fsOk = { collection: () => ({ doc: () => ({ get: async () => ({}) }) }) };
+    const fsOld = { collection: () => ({ doc: () => ({ get: async () => { throw { code: 'permission-denied' }; } }) }) };
+    const stOk = { ref: () => ({ getMetadata: async () => { throw { code: 'storage/object-not-found' }; } }) };
+    const stOld = { ref: () => ({ getMetadata: async () => { throw { code: 'storage/unauthorized' }; } }) };
+    const res = {};
+    Cloud.db = fsOk; Cloud.storage = stOk; res.allOk = await Cloud.checkRules();
+    Cloud.db = fsOld; Cloud.storage = stOld; res.allOld = await Cloud.checkRules();
+    Cloud.db = { collection: () => ({ doc: () => ({ get: async () => { throw { code: 'unavailable' }; } }) }) }; Cloud.storage = null; res.offline = await Cloud.checkRules();
+    return res;
+  });
+  expect(out.allOk).toEqual({ fs: 'ok', st: 'ok' });
+  expect(out.allOld).toEqual({ fs: 'old', st: 'old' });
+  expect(out.offline).toEqual({ fs: 'unknown', st: 'none' });
+  expect(errs).toEqual([]);
+});
