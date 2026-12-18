@@ -13,7 +13,7 @@
    ========================================================================== */
 const PM = window.PM = {
   /* v0.96 hid billing, v1.06 removed its code (schedule of values, pay apps, retainage, billing plan). The saved billing data in j.pm (sov, apps, plan, setup) is NOT touched: it stays in every job and in backups. */
-  sel: null, sec: 'co', q: '', showDone: false,
+  sel: null, sec: 'bill', q: '', showDone: false,
   ed(){ return !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canEditPM()); },
   rid(){ return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); },
   r2(n){ return Math.round((+n||0)*100)/100; },

@@ -7,7 +7,7 @@
    Registered as sw.js?v=<app version>: a new version installs a new worker and drops the old version's saved files. */
 const V = new URL(self.location.href).searchParams.get('v') || 'dev';
 const SHELL = 'ap-shell-' + V, RUNTIME = 'ap-runtime', FILES = 'ap-files', MAX_FILES = 60, MAX_FILE_BYTES = 40 * 1024 * 1024;
-const OPTIONAL = ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png',
+const OPTIONAL = ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png', 'icons/billing-logo.jpg',
   'sdk/firebase-app-compat.js', 'sdk/firebase-auth-compat.js', 'sdk/firebase-firestore-compat.js', 'sdk/firebase-storage-compat.js',
   'sdk/pdf-lib.min.js', 'sdk/fontkit.umd.min.js', 'sdk/pdfjs/pdf.min.js', 'sdk/pdfjs/pdf.worker.min.js',
   'sdk/fonts/LiberationSans-Regular.ttf', 'sdk/fonts/LiberationSans-Bold.ttf', 'sdk/fonts/LiberationSerif-Regular.ttf', 'sdk/fonts/LiberationSerif-Bold.ttf'];
