@@ -15,7 +15,7 @@
    View-only accounts see it all and change nothing.
    ========================================================================== */
 const PMT = window.PMT = {
-  SECS: [['co','Change orders'],['sub','Submittals'],['rfi','RFIs'],['insp','Inspections'],['fr','Foreman reports'],['meet','Meetings']],
+  SECS: [['bill','Billing'],['co','Change orders'],['sub','Submittals'],['rfi','RFIs'],['insp','Inspections'],['fr','Foreman reports'],['meet','Meetings']],
   SUB_ST: ['Not submitted','Submitted','Approved','Approved as noted','Revise & resubmit','Rejected'],
   PCO_ST: ['Watching','Notice sent to GC','Pricing','Made a change order','Dropped'],
   INSP_ST: ['Requested','Scheduled','Passed','Failed','Partial pass','Cancelled'],
@@ -53,6 +53,7 @@ const PMT = window.PMT = {
     const A = this.actions(j).filter(x=>!x.a.done);
     const F = this.reports(j), late = F.length && !j.completedDate ? this.days(F[0].week) : null;
     return {
+      bill: window.PMB ? PMB.counts(j) : {n:0,hot:false},
       co:  {n: C.length + P.length, hot: C.some(x=>x.wait!=null && x.wait>14)},
       sub: {n: S.length, hot: S.some(s=>s.status==='Revise & resubmit' || (this.days(s.sent)||0)>14)},
       rfi: {n: R.length, hot: R.some(x=>(x.open||0)>7)},
@@ -87,7 +88,7 @@ const PMT = window.PMT = {
     const n = this.counts(j);
     return `<div class="seg pmsec" role="tablist" aria-label="Job sections">${this.SECS.map(([k,l])=>`<button type="button" role="tab" aria-selected="${PM.sec===k}" class="${PM.sec===k?'on':''}" data-pmsec="${k}">${l}${n[k]&&n[k].n?` <span class="n ${n[k].hot?'hot':''}">${n[k].n}</span>`:''}</button>`).join('')}</div>`;
   },
-  html(j, sec){ return ({co:this.coHTML, sub:this.subHTML, rfi:this.rfiHTML, insp:this.inspHTML, fr:this.frHTML, meet:this.meetHTML}[sec]||this.coHTML).call(this, j); },
+  html(j, sec){ return ({bill:j=>PMB.html(j), co:this.coHTML, sub:this.subHTML, rfi:this.rfiHTML, insp:this.inspHTML, fr:this.frHTML, meet:this.meetHTML}[sec]||this.coHTML).call(this, j); },
 
   /* ---------- small builders ---------- */
   inp(list, id, k, val, ed, o={}){
@@ -295,6 +296,7 @@ const PMT = window.PMT = {
   wire(el, j){
     el.querySelectorAll('[data-pmsec]').forEach(b=>b.onclick=()=>{ PM.sec = b.dataset.pmsec; PM._force = true; PM.render(); });
     if(!j) return;
+    if(window.PMB) PMB.wire(el, j);
     const d = this.d(j), ed = PM.ed(), edJob = this.edJob(), commit = ()=>{ PM._force = true; PM.save(); };
     const q = (s, fn) => el.querySelectorAll(s).forEach(fn), one = (s, fn) => { const b = el.querySelector(s); if(b) b.onclick = fn; };
     const focusLast = sel => setTimeout(()=>{ const ins = document.querySelectorAll('#pmPage ' + sel); if(ins.length) ins[ins.length-1].focus(); }, 30);
