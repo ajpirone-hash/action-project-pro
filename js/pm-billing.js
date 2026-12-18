@@ -18,6 +18,13 @@ const PMB = window.PMB = {
     return {id:PM.rid(), date:today(), forPM: last ? last.forPM : '', by: last ? last.by : '', name: j.name||'', comments:'', status:'Draft', sentDate:'',
       lines:[this.blankLine(j, lastLine)]};
   },
+  /* v1.13: typing the % complete fills the amount: contract to date x % (cumulative, the form says "to date"), less what the SENT
+     requests on this job already billed for the same phase. Still editable afterwards. */
+  fromPct(j, b, l){
+    const ph = s => String(s||'').trim().toLowerCase(), total = PM.contract(j).total;
+    const prev = this.d(j).bills.filter(x=>x!==b && x.status==='Sent').reduce((t,x)=>t+(x.lines||[]).filter(y=>ph(y.phase)===ph(l.phase)).reduce((u,y)=>u+(+y.amt||0),0),0);
+    return PM.r2(Math.max(0, total * (+l.pct||0) / 100 - prev));
+  },
   /* total billed on requests already sent */
   sent(j){ return PM.r2(this.d(j).bills.filter(b=>b.status==='Sent').reduce((t,b)=>t+this.tot(b),0)); },
   counts(j){ const n = this.d(j).bills.filter(b=>b.status!=='Sent').length; return {n, hot:false}; },
@@ -56,6 +63,7 @@ const PMB = window.PMB = {
           ${f('comments','Billing comments',{wide:true, type:'area', rows:5, ph:'Anything the billing office needs to know. Do not put these in the email.'})}
         </div>
         <div class="pmsub" style="margin-top:0">Lines · total ${money(T)}</div>
+        <p class="pmnote" style="margin:0 0 8px">Type the % complete to date and the amount fills in: contract to date ${money(PM.contract(j).total)} x %, less what earlier sent requests billed for the same phase. You can still type over the amount.</p>
         <div><table class="pmtbl rows"><thead><tr><th>Job number</th><th>Phase</th><th>% complete</th><th>Amount</th><th>Final</th><th>Bill to customer</th><th>PO number</th></tr></thead>
           <tbody>${(b.lines||[]).map(lrow).join('')}</tbody></table></div>
         <div class="pmbtns pmedit">
@@ -85,7 +93,8 @@ const PMB = window.PMB = {
     q('[data-pmb-l],[data-pmb]', i=>i.onchange=()=>{
       const b = get(i.dataset.id); if(!b) return; this.openId = b.id;
       let v = i.type==='checkbox' ? i.checked : i.value; if(typeof v==='string' && i.tagName!=='TEXTAREA') v = v.trim();
-      if(i.dataset.pmbL!==undefined){ const l = b.lines[+i.dataset.pmbL]; if(!l) return; if(i.dataset.k==='amt') v = v==='' ? '' : PM.r2(v); l[i.dataset.k] = v; }
+      if(i.dataset.pmbL!==undefined){ const l = b.lines[+i.dataset.pmbL]; if(!l) return; if(i.dataset.k==='amt') v = v==='' ? '' : PM.r2(v); l[i.dataset.k] = v;
+        if(i.dataset.k==='pct' && v!=='') l.amt = this.fromPct(j, b, l); }
       else b[i.dataset.k] = v;
       commit(); });
     q('[data-pmbadd]', x=>x.onclick=()=>{ const b = get(x.dataset.pmbadd); if(!b || b.lines.length>=this.MAXL) return; const p = b.lines[b.lines.length-1];
