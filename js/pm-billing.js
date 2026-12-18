@@ -8,7 +8,7 @@
    Billing is NOT the old schedule of values / pay apps (removed in v1.06): it is just this request form.
    ========================================================================== */
 const PMB = window.PMB = {
-  MAXL: 13, openId: null,
+  MAXL: 13, openId: null, editing: new Set(),
   d(j){ const p = PM.data(j); p.bills = p.bills||[]; return p; },
   list(j){ return this.d(j).bills.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || String(b.id).localeCompare(String(a.id))); },
   tot(b){ return PM.r2((b.lines||[]).reduce((t,l)=>t+(+l.amt||0),0)); },
@@ -39,7 +39,21 @@ const PMB = window.PMB = {
       <div class="pmwarn" style="margin:0"><span>Do not put unrelated jobs on one request. Do not put billing notes in the email; put them in Billing comments.</span></div></div>
       ${L.length ? L.map(card).join('') : `<div class="pmcard pmempty"><b>No billing requests on this job yet</b>${ed?'Press + New billing request. The job number and name are filled in for you.':'Nothing has been requested for this job.'}</div>`}`;
   },
+  /* v1.14: a request marked Sent shows as a short summary; it only opens for typing after Edit is pressed */
+  summary(j, b, ed, open){
+    const T = this.tot(b), L = (b.lines||[]).filter(l=>l.phase||l.pct!==''||l.amt!==''||l.billTo||l.po);
+    const row = l => `<tr><td data-l="Phase">${esc(l.phase||'—')}</td><td class="nw num" data-l="% complete">${l.pct!==''&&l.pct!=null?esc(l.pct)+'%':'—'}</td><td class="nw r num" data-l="Amount">${l.amt!==''&&l.amt!=null?money(l.amt):'—'}</td><td class="nw" data-l="Final">${esc(l.final||'—')}</td><td data-l="Bill to">${esc(l.billTo||'—')}</td><td data-l="PO">${esc(l.po||'—')}</td></tr>`;
+    return `<details class="pmmt pmbill" data-bill="${esc(b.id)}" ${open?'open':''}>
+      <summary><span><b>${b.date?fdate(b.date):'No date'}</b> <span class="when">· ${money(T)} · ${(b.lines||[]).length} line${(b.lines||[]).length===1?'':'s'}${b.forPM?' · for '+esc(b.forPM):''}</span></span><span>${PMT.tag('ok','Sent' + (b.sentDate?' '+PMT.short(b.sentDate):''))}</span></summary>
+      <div class="body">
+        <div class="pmkpi"><span>Job <b>${esc(b.name||'—')}</b></span><span>Requested for <b>${esc(b.forPM||'—')}</b></span><span>Requested by <b>${esc(b.by||'—')}</b></span><span>Total <b class="num">${money(T)}</b></span></div>
+        ${String(b.comments||'').trim() ? `<div class="pmsub" style="margin-top:0">Billing comments</div><div class="notes">${esc(b.comments)}</div>` : ''}
+        <div><table class="pmtbl stack"><thead><tr><th>Phase</th><th>% complete</th><th class="r">Amount</th><th>Final</th><th>Bill to</th><th>PO</th></tr></thead><tbody>${L.map(row).join('') || '<tr><td colspan="6" style="color:var(--muted)">No lines.</td></tr>'}</tbody></table></div>
+        <div class="pmbtns pmedit"><button type="button" class="btn primary" data-pmbpdf="${esc(b.id)}">PDF / Print</button>${ed ? `<button type="button" class="btn" data-pmbedit="${esc(b.id)}">Edit</button>` : ''}</div>
+      </div></details>`;
+  },
   card(j, b, ed, open){
+    if(b.status==='Sent' && !this.editing.has(b.id)) return this.summary(j, b, ed, open);
     const T = this.tot(b), dis = ed ? '' : 'disabled';
     const f = (k, label, o={}) => `<div class="${o.wide?'wide':''}"><label>${label}</label>${ed ? PMT.inp('bill', b.id, k, b[k], true, Object.assign({label}, o)).replace('data-pmt="bill"', 'data-pmb="1"') : `<div class="ro">${o.type==='date' ? (b[k]?fdate(b[k]):'—') : esc(b[k]||'—')}</div>`}</div>`;
     const lrow = (l, i) => `<tr>
@@ -69,6 +83,7 @@ const PMB = window.PMB = {
         <div class="pmbtns pmedit">
           ${ed ? `<button type="button" class="btn" data-pmbadd="${esc(b.id)}" ${(b.lines||[]).length>=this.MAXL?'disabled title="The form holds 13 lines. Make another request."':''}>+ Line</button>` : ''}
           <button type="button" class="btn primary" data-pmbpdf="${esc(b.id)}">PDF / Print</button>
+          ${ed && b.status==='Sent' ? `<button type="button" class="btn" data-pmbdone="${esc(b.id)}">Done editing</button>` : ''}
           ${ed ? (b.status==='Sent' ? `<button type="button" class="btn" data-pmbst="${esc(b.id)}">Mark not sent</button>` : `<button type="button" class="btn" data-pmbst="${esc(b.id)}">Mark sent</button>`) : ''}
           ${ed ? `<button type="button" class="btn ghost" data-pmbrm="${esc(b.id)}" style="margin-left:auto;color:var(--lost)">Delete request</button>` : ''}
         </div>
@@ -102,7 +117,9 @@ const PMB = window.PMB = {
     q('[data-pmbdel]', x=>x.onclick=()=>{ const b = get(x.dataset.pmbdel), i = +x.dataset.i; if(!b || !b.lines[i]) return; this.openId = b.id;
       const [g] = b.lines.splice(i,1); if(!b.lines.length) b.lines.push(this.blankLine(j)); commit();
       if(typeof undoToast==='function') undoToast('Line removed', ()=>{ b.lines.splice(i,0,g); if(b.lines.length>1 && !b.lines.some(l=>l.amt||l.phase||l.pct)) b.lines = b.lines.filter(l=>l===g); commit(); }); });
-    q('[data-pmbst]', x=>x.onclick=()=>{ const b = get(x.dataset.pmbst); if(!b) return; this.openId = b.id; if(b.status==='Sent'){ b.status = 'Draft'; b.sentDate = ''; } else { b.status = 'Sent'; b.sentDate = today(); } commit(); });
+    q('[data-pmbedit]', x=>x.onclick=()=>{ this.editing.add(x.dataset.pmbedit); this.openId = x.dataset.pmbedit; commit(); });
+    q('[data-pmbdone]', x=>x.onclick=()=>{ this.editing.delete(x.dataset.pmbdone); this.openId = x.dataset.pmbdone; commit(); });
+    q('[data-pmbst]', x=>x.onclick=()=>{ const b = get(x.dataset.pmbst); if(!b) return; this.openId = b.id; this.editing.delete(b.id); if(b.status==='Sent'){ b.status = 'Draft'; b.sentDate = ''; } else { b.status = 'Sent'; b.sentDate = today(); } commit(); });
     q('[data-pmbrm]', x=>x.onclick=async ()=>{ const i = d.bills.findIndex(b=>b.id===x.dataset.pmbrm); if(i<0) return;
       if(!await askSure('Delete this billing request?', 'It is removed from this job.', 'Delete request')) return;
       const [g] = d.bills.splice(i,1); commit(); if(typeof undoToast==='function') undoToast('Request deleted', ()=>{ d.bills.splice(i,0,g); commit(); }); });
