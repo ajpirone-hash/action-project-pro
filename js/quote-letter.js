@@ -125,13 +125,21 @@ const LetterTpl = {
       if(!items.length){ const nx = P.clarHead.nextElementSibling; if(nx && nx.localName==='p' && !P.T(nx).trim()) nx.remove(); P.clarHead.remove(); }
     }
     this.setText(P.total, `${L.label}: ${letterMoney(L.total)}`);
-    // v1.10: optional second price under the first (customer picks one), same look, own label
-    if(L.total2 > 0){ const n = this.setText(P.total.cloneNode(true), `${L.label2 || LETTER_ALT_LABEL}: ${letterMoney(L.total2)}`); P.total.after(n);
-      // v1.11: a little space between the two prices (a line's worth, set on the first so Word and the PDF both honor it)
-      const W2 = this.W, pPr = Array.from(P.total.children).find(e=>e.localName==='pPr');
-      if(pPr){ let sp = Array.from(pPr.children).find(e=>e.localName==='spacing');
+    // v1.10 second price + v1.12 cost breakdown: more lines under the total, all printed the same way (bold underlined "Label: $X.00")
+    const rows = (Array.isArray(L.breakdown) ? L.breakdown : []).filter(r=>r && String(r.label||'').trim() && +r.amount > 0);
+    if(L.total2 > 0 || rows.length){
+      const orig = P.total.cloneNode(true), seq = [{p:P.total, row:false}];
+      const add = (text, row) => { const n = this.setText(orig.cloneNode(true), text); seq[seq.length-1].p.after(n); seq.push({p:n, row}); };
+      if(L.total2 > 0) add(`${L.label2 || LETTER_ALT_LABEL}: ${letterMoney(L.total2)}`, false);
+      rows.forEach(r=>add(`${String(r.label).trim()}: ${letterMoney(r.amount)}`, true));
+      // space after each line so Word and the PDF both honor it: a line's worth between prices and before the breakdown, a little between breakdown lines
+      const W2 = this.W;
+      seq.slice(0,-1).forEach((x,i)=>{
+        const pPr = Array.from(x.p.children).find(e=>e.localName==='pPr'); if(!pPr) return;
+        let sp = Array.from(pPr.children).find(e=>e.localName==='spacing');
         if(!sp){ sp = P.doc.createElementNS(W2,'w:spacing'); const nx = Array.from(pPr.children).find(e=>['ind','contextualSpacing','mirrorIndents','jc','rPr'].includes(e.localName)); pPr.insertBefore(sp, nx||null); }
-        sp.setAttributeNS(W2,'w:after','240'); }
+        sp.setAttributeNS(W2,'w:after', x.row && seq[i+1].row ? '60' : '240');
+      });
     }
     // v0.71: a bullet (scope line or clarification) is never split across two pages, it moves whole (Nick's ask)
     Array.from(P.body.children).filter(e=>e.localName==='p').forEach(p=>{
@@ -456,6 +464,7 @@ async function openLetter(j){
   const today = new Date(), iso = new Date(today - today.getTimezoneOffset()*6e4).toISOString().slice(0,10);
   let date = iso;
   const amount = () => letterDollars(L.total!=null && L.total!=='' ? +L.total : (+j.bidTotal||0));
+  const bdRows = () => (Array.isArray(L.breakdown) ? L.breakdown : []);
   const amount2 = () => (+L.total2 > 0) ? letterDollars(L.total2) : 0;
   const lines = s => String(s||'').split(/\r?\n/).map(x=>x.trim().replace(/^[-•*]\s*/,'')).filter(Boolean);
   const fit = t => { if(!t.offsetWidth) return; t.style.height = 'auto'; t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px'; };
@@ -592,7 +601,7 @@ async function openLetter(j){
   const draw = ()=>{
     if(mode==='lib') return drawLib();
     const keepTop = $('#pickBox').scrollTop;
-    const scope = lines(L.scope), addr = lines(L.address), tot = amount();
+    const scope = lines(L.scope), addr = lines(L.address), tot = amount(), bd = bdRows(), bdSum = bd.reduce((a,r)=>a+(+r.amount>0 ? letterDollars(r.amount) : 0),0);
     const issues = [];
     if(!tpl) issues.push('Upload your blank quote letter (one time). It is saved for everyone who signs in.');
     if(!j.sv) issues.push('This job has no SV #.');
@@ -609,10 +618,13 @@ async function openLetter(j){
         <div class="f wide"><label for="ltTitle">Proposal line</label><div class="ltsv"><b>${esc(j.sv||'SV26-____')}</b><input id="ltTitle" value="${esc(L.title||'')}" placeholder="Proposal to install …"></div></div>
         <div class="f wide"><label for="ltScope">Scope of work <span class="lthint">one bullet per line. “Test to ensure Leak Free” is added last</span></label><textarea id="ltScope" rows="8" placeholder="Provide and install up to 200' of 4&quot; sch 40 PVC pipe&#10;Provide and install 2 floor drains">${esc(L.scope||'')}</textarea></div>
         <div class="f"><label for="ltTotal">Amount</label><input id="ltTotal" type="number" step="1" min="0" inputmode="numeric" value="${tot || ''}" placeholder="0"></div>
-        <div class="f ltamt"><label>Prints as</label><div class="ltprint">${esc(L.label)}: ${letterMoney(tot)}</div>${amount2() ? `<div class="ltprint">${esc(L.label2 || LETTER_ALT_LABEL)}: ${letterMoney(amount2())}</div>` : ''}${L.total!=null && L.total!=='' && letterDollars(L.total)!==letterDollars(j.bidTotal) ? `<button class="btn ghost sm" id="ltReset" type="button">Use bid total ${letterMoney(j.bidTotal||0)}</button>` : (Math.abs((+j.bidTotal||0) - tot) >= 0.005 && +j.bidTotal ? `<div class="note" style="margin-top:2px">Bid total ${money(j.bidTotal,2)}, rounded up to the whole dollar.</div>` : '')}</div>
+        <div class="f ltamt"><label>Prints as</label><div class="ltprint">${esc(L.label)}: ${letterMoney(tot)}</div>${amount2() ? `<div class="ltprint">${esc(L.label2 || LETTER_ALT_LABEL)}: ${letterMoney(amount2())}</div>` : ''}${bd.filter(r=>String(r.label||'').trim() && +r.amount>0).map(r=>`<div class="ltprint">${esc(smartQ(String(r.label).trim()))}: ${letterMoney(r.amount)}</div>`).join('')}${L.total!=null && L.total!=='' && letterDollars(L.total)!==letterDollars(j.bidTotal) ? `<button class="btn ghost sm" id="ltReset" type="button">Use bid total ${letterMoney(j.bidTotal||0)}</button>` : (Math.abs((+j.bidTotal||0) - tot) >= 0.005 && +j.bidTotal ? `<div class="note" style="margin-top:2px">Bid total ${money(j.bidTotal,2)}, rounded up to the whole dollar.</div>` : '')}</div>
         <div class="f wide ltsec"><div class="ltsechd"><b>Second price</b><span class="lthint">optional. Prints under the first so the customer can pick one</span></div>
           <div class="ltsecrow"><div class="f"><label for="ltTotal2">Amount</label><input id="ltTotal2" type="number" step="1" min="0" inputmode="numeric" value="${amount2() || ''}" placeholder="Leave blank for one price"></div>
           <div class="f"><label for="ltLabel2">Label</label><input id="ltLabel2" value="${esc(L.label2||'')}" placeholder="${LETTER_ALT_LABEL}" ${amount2() ? '' : 'disabled'} autocomplete="off"></div></div></div>
+        <div class="f wide ltsec"><div class="ltsechd"><b>Cost breakdown</b><span class="lthint">optional. Prints under the price, one line each, in the same style</span></div>
+          ${bd.map((r,i)=>`<div class="ltbdrow"><input data-bdl="${i}" value="${esc(r.label||'')}" placeholder="Line ${i+1} label" aria-label="Breakdown line ${i+1} label" autocomplete="off"><input data-bda="${i}" type="number" step="1" min="0" inputmode="numeric" value="${r.amount>0 ? letterDollars(r.amount) : ''}" placeholder="Amount" aria-label="Breakdown line ${i+1} amount"><button type="button" class="ltclb" data-bdx="${i}" aria-label="Remove line ${i+1}" title="Remove">✕</button></div>`).join('')}
+          <div class="ltbdfoot"><button class="btn ghost sm" id="bdAdd" type="button">+ Add a line</button>${bdSum ? `<span class="note">Lines add to ${letterMoney(bdSum)}${Math.abs(bdSum-tot)>=1 ? ` (the total is ${letterMoney(tot)})` : ', matches the total'}</span>` : ''}</div></div>
       </div>
       ${tableHtml()}
       ${clarHtml()}
@@ -658,6 +670,10 @@ async function openLetter(j){
     $('#ltTotal').onchange = e=>{ const v = e.target.value; L.total = v==='' || letterDollars(v)===letterDollars(j.bidTotal) ? null : letterDollars(v); Store.save(); draw(); };
     $('#ltTotal2').onchange = e=>{ const v = e.target.value; L.total2 = v==='' || !(+v>0) ? null : letterDollars(v); Store.save(); draw(); };
     $('#ltLabel2').onchange = e=>{ L.label2 = smartQ(e.target.value.trim()); Store.save(); draw(); };
+    document.querySelectorAll('#pickBox [data-bdl]').forEach(el=>el.onchange = ()=>{ L.breakdown[+el.dataset.bdl].label = smartQ(el.value.trim()); Store.save(); draw(); });
+    document.querySelectorAll('#pickBox [data-bda]').forEach(el=>el.onchange = ()=>{ L.breakdown[+el.dataset.bda].amount = el.value==='' || !(+el.value>0) ? null : letterDollars(el.value); Store.save(); draw(); });
+    document.querySelectorAll('#pickBox [data-bdx]').forEach(el=>el.onclick = ()=>{ L.breakdown.splice(+el.dataset.bdx,1); Store.save(); draw(); });
+    $('#bdAdd').onclick = ()=>{ if(!Array.isArray(L.breakdown)) L.breakdown = []; L.breakdown.push({label:'', amount:null}); Store.save(); draw(); setTimeout(()=>{ const els = document.querySelectorAll('#pickBox [data-bdl]'); if(els.length) els[els.length-1].focus(); }, 30); };
     $('#ltDate').onchange = e=>{ date = e.target.value || iso; draw(); };
     if($('#ltReset')) $('#ltReset').onclick = ()=>{ L.total = null; Store.save(); draw(); };
     if($('#ltUp2')){ $('#ltUp2').onclick = ()=>$('#ltFile2').click();
@@ -665,7 +681,7 @@ async function openLetter(j){
         try{ tpl = await LetterTpl.upload(f); toast('Quote letter form saved'); draw(); }catch(err){ toast(err.message||String(err)); } }; }
     $('#ltClose').onclick = ()=>{ $('#pick').classList.remove('open'); $('#pickBox').style.width = 'min(520px,94%)'; };
     const make = () => LetterTpl.build(tpl, {date: letterDate(date), address: lines(L.address).map(smartQ), svLine: (j.sv + ' ' + smartQ((L.title||'').trim())).trim(),
-          scope: lines(L.scope).map(smartQ), clar: L.clar.map(c=>smartQ(String(c||'').trim())).filter(Boolean), table: L.table, label: L.label, total: amount(), label2: L.label2, total2: amount2()});
+          scope: lines(L.scope).map(smartQ), clar: L.clar.map(c=>smartQ(String(c||'').trim())).filter(Boolean), table: L.table, label: L.label, total: amount(), label2: L.label2, total2: amount2(), breakdown: bdRows()});
     const baseName = () => { const rv = j.revisions.length; return safeName(`${j.sv} ${j.name} Quote Letter${rv?' '+revName(rv):''}`); };
     const subLine = extra => [String(j.sv||'').toUpperCase(), j.name, extra].filter(Boolean).join(' · ');
     // v0.62: Preview shows the letter as its PDF pages before anything is saved

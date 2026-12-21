@@ -471,6 +471,7 @@ html.dark #tfBox .f.need label .src{color:var(--gold,#e8a317)}
 .ltprint{font-weight:700;text-decoration:underline;font-size:13.5px;padding:8px 0 2px;font-variant-numeric:tabular-nums}
 .ltamt .btn{align-self:flex-start}
 .ltsec{border-top:1px solid var(--line,rgba(128,128,128,.25));padding-top:10px;margin-top:2px}.ltsechd{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:8px}.ltsechd b{font-size:13px}
+.ltbdrow{display:grid;grid-template-columns:1fr 130px 32px;gap:8px;margin-bottom:8px;align-items:center}.ltbdfoot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}@media(max-width:520px){.ltbdrow{grid-template-columns:1fr 100px 32px}}
 .ltsecrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:520px){.ltsecrow{grid-template-columns:1fr}}
 .ltclar{margin-top:12px;font-size:13px;color:var(--muted)}.ltclar summary{cursor:pointer;font-weight:600}.ltclar ul{margin:6px 0 0;padding-left:18px}
 .viewonly #letterBtn{display:none!important}
