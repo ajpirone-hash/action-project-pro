@@ -48,6 +48,7 @@ async function open(page, fb, url = '/index.html') {
   await page.route(/^https?:\/\/(?!localhost)/, r => r.abort());
   await page.route(/\/sdk\/firebase-.*\.js/, r => r.fulfill({ contentType: 'text/javascript', body: /app-compat/.test(r.request().url()) ? FAKE : '' }));
   await page.addInitScript(v => { if (location.pathname !== '/local.html') window.__fb = v; }, Object.assign({ writes: [], reads: [] }, fb));
+  await page.addInitScript(() => { try { localStorage.setItem('apHowTour:sam@example.com', '1'); } catch (_) {} });   // the first-time walk-through has its own tests (foreman-guide.spec.js)
   await page.goto(url);
 }
 const office = (F, role, extra = {}) => ({ user: 'boss@example.com', server: Object.assign({ 'members': { 'boss@example.com': { role } }, 'ws/main/jobs': F.jobs, 'ws/main/pm': F.pm, 'ws/main/meta': F.meta }, extra) });
