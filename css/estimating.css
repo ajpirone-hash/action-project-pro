@@ -6,6 +6,8 @@ body.eston #estPage{display:block}
 header .btn#btnEst.on{background:rgba(255,255,255,.1);color:#fff}
 @media (min-width:1181px){ header .btn#btnEst{order:2;margin-bottom:8px} }
 @media (max-width:640px){ header #btnEst{display:none} }
+/* v1.16: the phone tab is made hidden and only shown to titles that can open Estimating, but the tab bar's own display rule won over "hidden", so everyone saw it */
+#iostab button[hidden]{display:none!important}
 .est .seg2{display:inline-flex;background:var(--fill);border-radius:999px;padding:3px;gap:2px}
 .est .seg2 button{border:0;background:none;color:var(--muted);font:600 13.5px var(--font);padding:7px 14px;border-radius:999px;cursor:pointer}
 .est .seg2 button.on{background:var(--panel-solid,var(--panel));color:var(--ink);box-shadow:var(--shadow)}

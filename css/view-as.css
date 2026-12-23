@@ -1,0 +1,55 @@
+/* v1.16 View as (owner only): the menu under the owner's name and the yellow bar shown while a view is on. See js/view-as.js. */
+.vxscrim{position:fixed;inset:0;z-index:96;background:var(--scrim,rgba(13,27,46,.38))}
+.vxmenu{position:fixed;z-index:97;box-sizing:border-box;background:var(--panel-solid,var(--bg));color:var(--ink);border:1px solid var(--line2,var(--line));font-family:var(--font,inherit);
+  box-shadow:0 18px 50px rgba(0,0,0,.35);padding:14px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.vxmenu.box{width:340px;max-width:calc(100vw - 16px);max-height:calc(100dvh - var(--vxh,0px) - 16px);border-radius:16px}
+.vxmenu.sheet{left:0;right:0;bottom:0;max-height:calc(100dvh - var(--vxh,0px) - 12px);border-radius:20px 20px 0 0;border-bottom:0;padding:16px 16px max(18px,env(safe-area-inset-bottom))}
+.vxhead{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px}
+.vxhead>div{flex:1;min-width:0}
+.vxmenu h4{margin:0 0 2px;font-size:15px;font-weight:700;color:var(--ink)}
+.vxem{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.vxx{flex:none;width:44px;height:44px;margin:-8px -8px 0 0;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:17px;cursor:pointer}
+.vxx:hover{background:var(--field)}
+.vxlab{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:6px 2px}
+.vxrow{display:flex;align-items:center;gap:11px;width:100%;box-sizing:border-box;min-height:50px;padding:8px 12px;margin:2px 0;border:1.5px solid transparent;border-radius:12px;background:transparent;
+  color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.vxrow.vxgroup{cursor:default;min-height:46px;padding-bottom:4px}
+button.vxrow:hover{background:var(--field)}
+.vxrow .vxn{display:block;font-size:15px;font-weight:650;line-height:1.25}
+.vxrow small{display:block;font-size:12.5px;font-weight:500;line-height:1.3;color:var(--muted)}
+.vxrow.on{border-color:var(--accent);background:var(--accent-soft,var(--field))}
+.vxdot{flex:none;width:18px;height:18px;box-sizing:border-box;border-radius:50%;border:2px solid var(--line2,var(--muted))}
+.vxrow.on .vxdot{border:6px solid var(--accent)}
+.vxsub{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0 0 6px 41px}
+.vxchip{min-height:40px;padding:8px 14px;border:1.5px solid var(--line2,var(--line));border-radius:999px;background:var(--field);color:var(--ink);font:600 13.5px var(--font,inherit);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vxchip:hover{border-color:var(--accent)}
+.vxchip.on{border-color:var(--accent);background:var(--accent);color:var(--accent-ink,#fff)}
+.vxnote{font-size:12.5px;line-height:1.35;color:var(--muted)}
+.vxfoot{display:flex;align-items:center;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.vxfoot .vxnote{flex:1}
+.vxout{flex:none;min-height:44px;padding:8px 16px;border:1.5px solid var(--line2,var(--line));border-radius:11px;background:transparent;color:#c0392b;font:700 14px var(--font,inherit);cursor:pointer}
+html.dark .vxout{color:#ff8a7a}
+.vxout:hover{background:var(--field)}
+.vxmenu :focus-visible,#vxBar :focus-visible{outline:2.5px solid var(--focus,var(--accent));outline-offset:2px}
+
+/* the bar: same yellow in light and dark so it can't be missed */
+#vxBar{position:fixed;left:0;right:0;top:0;z-index:98;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:max(7px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 7px max(12px,env(safe-area-inset-left));
+  background:#f5b301;color:#1d1400;font-family:var(--font,system-ui,sans-serif);box-shadow:0 2px 10px rgba(0,0,0,.28)}
+#vxBar .vxeye{font-size:17px;flex:none}
+#vxBar .vxtxt{flex:1;min-width:0;line-height:1.25}
+#vxBar b{display:block;font-size:14px;font-weight:750;overflow-wrap:anywhere}
+#vxBar small{display:block;font-size:12.5px;font-weight:600;opacity:.9}
+#vxBar .vxhit{display:none}
+#vxBar.hit .vxhit{display:inline} #vxBar.hit .vxidle{display:none}
+#vxBar.hit{background:#ffd24a}
+#vxBack{flex:none;min-height:38px;padding:7px 14px;border:0;border-radius:999px;background:#1d1400;color:#fff;font:700 13.5px var(--font,system-ui,sans-serif);white-space:nowrap;cursor:pointer}
+@media(min-width:701px){ #vxBar small{display:inline;margin-left:10px} #vxBar b{display:inline} }
+@media print{ #vxBar,.vxmenu,.vxscrim{display:none!important} }
+
+/* make room for the bar: the page, and everything pinned to the top of the screen */
+html.viewing body{padding-top:var(--vxh,52px)}
+html.viewing .drawer{top:var(--vxh,52px);height:calc(100% - var(--vxh,52px))}
+html.viewing .modal,html.viewing .scrim,html.viewing .lv,html.viewing .pa,html.viewing #tsWin,html.viewing #login,html.viewing .hxscrim{top:var(--vxh,52px)}
+html.viewing .aa{top:calc(var(--vxh,52px) + 14px)}
+html.viewing .modal .box{max-height:min(90vh,calc(100dvh - var(--vxh,52px) - 24px))}
+@media(min-width:1181px){ html.viewing header,html.viewing header::before,html.viewing header::after{top:var(--vxh,52px)} }

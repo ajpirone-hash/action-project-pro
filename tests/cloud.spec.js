@@ -113,44 +113,89 @@ test('Actions menu copies a link to the job', async ({ page }) => {
   expect(o).toBeLessThanOrEqual(1);
 });
 
-/* v1.15: the blank warehouse forms move out of the page and into Firebase (js/toolform-store.js) */
+/* The blank warehouse forms live in Firebase, never in the app's code (js/toolform-store.js). v1.15 moved them there;
+   v1.16 took the copy out of the code. The tests use made-up stand-in workbooks: our real blanks must not be in the repo. */
 const formDocs = page => page.evaluate(() => window.__fb.writes.filter(w => w.path === 'ws/main/files').map(w => w.id).sort());
+const formReads = page => page.evaluate(() => window.__fb.reads.filter(r => /^ws\/main\/files\/toolform-/.test(r)));
+const AT = '2026-12-01T00:00:00.000Z';
+// Three small made-up Excel-style zip files, built with the app's own zip writer. Call after fixtures() (it loads a page).
+const standIns = page => page.evaluate(async at => {
+  const enc = new TextEncoder(), files = { 'toolform-meta': { at, by: 'boss@example.com', from: 'test' } };
+  for (const k of ['truck', 'stock', 'tool']) {
+    const ents = ['[Content_Types].xml', 'xl/workbook.xml', 'xl/worksheets/sheet1.xml', 'xl/sharedStrings.xml', 'made-up-' + k + '.txt'].map(n => {
+      const data = enc.encode('<x>' + (n + ' ').repeat(12) + '</x>');
+      return { flags: 0x800, method: 0, time: 0, date: 33, crc: Zip.crc(data), csize: data.length, usize: data.length, nameBytes: enc.encode(n), data };
+    });
+    const u8 = new Uint8Array(await Zip.write(ents).arrayBuffer()); let bin = ''; u8.forEach(c => bin += String.fromCharCode(c));
+    files['toolform-' + k] = { b64: btoa(bin) };
+  }
+  return files;
+}, AT);
+const noFormsInCode = page => { const asked = []; page.on('request', r => { if (/toolform-templates/.test(r.url())) asked.push(r.url()); }); return asked; };
 
-test('the blank warehouse forms are no longer loaded with the page, and still open when needed', async ({ page }) => {
-  await page.route(/^https?:\/\/(?!localhost)/, r => r.abort());
-  const asked = []; page.on('request', r => { if (/toolform-templates/.test(r.url())) asked.push(r.url()); });
-  await page.goto('/local.html');
-  await expect(page.locator('#btnNew')).toBeAttached();
-  expect(asked).toEqual([]);                                             // not part of opening the app
-  const parts = await page.evaluate(async () => Promise.all(['truck', 'tool', 'stock'].map(async k => Zip.read(ToolForms.b64(await ToolTpl.get(k))).length)));
-  parts.forEach(n => expect(n).toBeGreaterThan(3));                       // each one is a real workbook
-  expect(asked.length).toBe(1);                                          // fetched once, only when a form is made
+test('the blank warehouse forms are not in the app\'s code', async ({ request }) => {
+  expect(fs.existsSync(path.join(__dirname, '..', 'js', 'toolform-templates.js'))).toBe(false);
+  expect((await request.get('/js/toolform-templates.js')).status()).toBe(404);
+  for (const f of ['index.html', 'sw.js', 'js/toolform-store.js', 'js/tools-and-contacts.js'])
+    expect(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).not.toMatch(/TOOLFORM_TPL|toolform-templates\.js['"?]/);
 });
 
-test('the first editor to open the app copies the forms into Firebase, once', async ({ page }) => {
+test('the blank warehouse forms come from Firebase and are kept on the device for when there is no signal', async ({ page }) => {
   test.setTimeout(45000);
-  const F = await fixtures(page);
-  const base = { 'members': { 'boss@example.com': { role: 'manager' } }, 'ws/main/jobs': { 'job-a': { json: F.a, by: 'x' } }, 'ws/main/meta': meta(F) };
-  await open(page, { delay: 100, cache: {}, server: base });
+  const F = await fixtures(page), files = await standIns(page), asked = noFormsInCode(page);
+  await open(page, { delay: 100, cache: {},
+    server: { 'members': { 'boss@example.com': { role: 'manager' } }, 'ws/main/jobs': { 'job-a': { json: F.a, by: 'x' } }, 'ws/main/meta': meta(F), 'ws/main/files': files } });
   await expect(page.locator('#grid .tile')).toHaveCount(1);
-  await expect.poll(() => formDocs(page), { timeout: 15000 }).toEqual(['toolform-meta', 'toolform-stock', 'toolform-tool', 'toolform-truck']);
-  const saved = await page.evaluate(() => { const s = window.__fb.server['ws/main/files']; return { truck: s['toolform-truck'].b64.length, by: s['toolform-meta'].by }; });
-  expect(saved.truck).toBeGreaterThan(50000);
-  expect(saved.by).toBe('boss@example.com');
-  expect(await page.evaluate(() => ToolTpl.migrate())).toBe('there');     // a second run finds them and writes nothing
-  expect((await formDocs(page)).length).toBe(4);
+  // a few seconds after opening, the forms are on this device without anyone asking for them
+  await expect.poll(() => page.evaluate(() => IDB.get('toolformTpl').then(t => (t && t.at) || '')), { timeout: 15000 }).toBe(AT);
+  const got = await page.evaluate(async () => Promise.all(['truck', 'tool', 'stock'].map(async k => Zip.read(ToolForms.b64(await ToolTpl.get(k))).map(e => e.name).pop())));
+  expect(got).toEqual(['made-up-truck.txt', 'made-up-tool.txt', 'made-up-stock.txt']);   // each is the workbook Firebase holds, whole
+  // later visits only ask Firebase which copy it holds; the three big files are not read again
+  await page.evaluate(() => { window.__fb.reads.length = 0; });
+  expect(await page.evaluate(() => ToolTpl.migrate())).toBe('there');
+  expect(await formReads(page)).toEqual(['ws/main/files/toolform-meta']);
+  // no signal and nothing in memory: the device's own copy still makes the forms
+  await page.evaluate(() => { window.__fb.deny = ['ws/main/files']; ToolTpl.mem = null; });
+  expect(await page.evaluate(async () => Zip.read(ToolForms.b64(await ToolTpl.get('truck'))).length)).toBe(5);
+  expect(await formDocs(page)).toEqual([]);                               // the app never writes these docs
+  expect(asked).toEqual([]);
 });
 
-test('forms already in Firebase are used as they are; a view-only login copies nothing', async ({ page }) => {
+test('a newer copy in Firebase replaces the one on the device', async ({ page }) => {
+  const F = await fixtures(page), files = await standIns(page);
+  await open(page, { delay: 100, cache: {},
+    server: { 'members': { 'boss@example.com': { role: 'manager' } }, 'ws/main/jobs': { 'job-a': { json: F.a, by: 'x' } }, 'ws/main/meta': meta(F), 'ws/main/files': files } });
+  await expect(page.locator('#grid .tile')).toHaveCount(1);
+  expect(await page.evaluate(() => ToolTpl.migrate())).toBe('there');
+  const before = await page.evaluate(async () => (await ToolTpl.get('truck')).length);
+  await page.evaluate(() => { const f = window.__fb.server['ws/main/files']; f['toolform-meta'].at = '2027-01-05T00:00:00.000Z'; f['toolform-truck'].b64 += 'QUJD'; });
+  expect(await page.evaluate(() => ToolTpl.migrate())).toBe('there');
+  expect(await page.evaluate(async () => (await ToolTpl.get('truck')).length)).toBe(before + 4);
+  expect(await page.evaluate(() => IDB.get('toolformTpl').then(t => t.at))).toBe('2027-01-05T00:00:00.000Z');
+  expect(await formDocs(page)).toEqual([]);
+});
+
+test('with no copy in Firebase and none on the device, the app says so and writes nothing', async ({ page }) => {
+  const F = await fixtures(page), asked = noFormsInCode(page);
+  await open(page, { delay: 100, cache: {},
+    server: { 'members': { 'boss@example.com': { role: 'manager' } }, 'ws/main/jobs': { 'job-a': { json: F.a, by: 'x' } }, 'ws/main/meta': meta(F) } });
+  await expect(page.locator('#grid .tile')).toHaveCount(1);
+  expect(await page.evaluate(() => ToolTpl.migrate())).toBe('none');
+  expect(await page.evaluate(() => ToolTpl.get('truck').then(() => 'got one', e => e.message))).toMatch(/blank warehouse forms could not be loaded/);
+  expect(await formDocs(page)).toEqual([]);
+  expect(asked).toEqual([]);
+});
+
+test('a view-only login reads the forms from Firebase when it needs them and writes nothing', async ({ page }) => {
   const F = await fixtures(page);
   const fake = 'A'.repeat(2000);
   const files = { 'toolform-meta': { at: '2026-12-01T00:00:00.000Z', by: 'boss@example.com' }, 'toolform-truck': { b64: fake + 'T' }, 'toolform-stock': { b64: fake + 'S' }, 'toolform-tool': { b64: fake + 'L' } };
-  const asked = []; page.on('request', r => { if (/toolform-templates/.test(r.url())) asked.push(r.url()); });
+  const asked = noFormsInCode(page);
   await open(page, { delay: 100, user: 'crew@example.com', cache: {},
     server: { 'members': { 'crew@example.com': { role: 'dept' } }, 'ws/main/jobs': { 'job-a': { json: F.a, by: 'x' } }, 'ws/main/meta': meta(F), 'ws/main/files': files } });
   await expect(page.locator('#grid .tile')).toHaveCount(1);
   expect(await page.evaluate(() => ToolTpl.migrate())).toBe('skip');
   expect(await page.evaluate(async () => (await ToolTpl.get('truck')).slice(-1))).toBe('T');
-  expect(asked).toEqual([]);                                             // the copy in the app's code is not touched
+  expect(asked).toEqual([]);
   expect(await page.evaluate(() => window.__fb.writes.length)).toBe(0);
 });
