@@ -143,6 +143,7 @@ const VA = window.ViewAs = {
   go(role, who){
     if(role==='owner') this.clear();
     else { try{ sessionStorage.setItem(KEY, JSON.stringify({role, who:who||''})); }catch(_){ return toast('This browser would not remember the view. Try again.'); } }
+    try{ history.replaceState(null, '', location.pathname + location.search); }catch(_){}     // each view starts on its own first screen, not on a page or job the last one had open
     location.reload();
   },
   label(v){ v = v || this.pick; if(!v) return 'Owner'; const r = ROLES[v.role]; return v.role==='foreman' ? 'Foreman · ' + (v.who ? Cloud.nameOf(v.who) : 'all foreman jobs') : r.label; },
