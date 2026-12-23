@@ -313,4 +313,6 @@ renderDrawer = function(){
 };
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && $1('#crewPick').classList.contains('open')){ e.stopPropagation(); $1('#crewPick').classList.remove('open'); C.pick = null; } }, true);
 C.test = {fillJob, fillRange, setCell, newRows, stats, planned, monday, add, iso, panel};
+/* v1.16: the week grid and one-cell change, for the foreman's job page and for filing a foreman's hours (js/foreman.js) */
+C.grid = weekGrid; C.setCell = setCell; C.monday = monday; C.addDays = add; C.today = todayL;
 })();

@@ -5,9 +5,12 @@
      cache   {'ws/main/jobs': {id: {json, by}}, ...}   what this device saved on an earlier visit
      server  same shape: what the server holds
      delay   ms until the server answers; -1 = no signal (it never answers)
-   window.__fb.writes collects every write the app sends: {path, id, data|null}. */
+   window.__fb.writes collects every write the app sends: {path, id, data|null}.
+   window.__fb.reads collects every place the app asks to read (a collection path, or collection/doc for one doc).
+   window.__fb.deny: collection paths the "rules" refuse, e.g. ['ws/main/jobs']. Reading one fails with permission-denied. */
 (function(){
-  const F = window.__fb = Object.assign({user:null, cache:{}, server:{}, delay:0, writes:[]}, window.__fb || {});
+  const F = window.__fb = Object.assign({user:null, cache:{}, server:{}, delay:0, writes:[], reads:[], deny:[]}, window.__fb || {});
+  const denied = path => (F.deny||[]).includes(path), no = () => Object.assign(new Error('Missing or insufficient permissions.'), {code:'permission-denied'});
   const clone = o => JSON.parse(JSON.stringify(o || {}));
   const docSnap = (id, data, pending) => ({id, exists: data!==undefined, data: () => data, metadata: {hasPendingWrites: !!pending}, ref: null});
   const listeners = {};          // path -> [fn]
@@ -20,8 +23,10 @@
   function query(path){
     const q = {
       orderBy: () => q, limit: () => q, limitToLast: () => q, where: () => q,
-      onSnapshot(a, b){
-        const next = typeof a==='function' ? a : b;
+      onSnapshot(a, b, c){
+        const next = typeof a==='function' ? a : b, fail = typeof a==='function' ? b : c;
+        F.reads.push(path);
+        if(denied(path)){ setTimeout(()=>{ if(fail) fail(no()); }, 10); return ()=>{}; }
         const cached = clone(F.cache[path]), has = Object.keys(cached).length > 0;
         let shown = {}, off = false;
         if(has) setTimeout(()=>{ if(off) return; shown = cached; next(colSnap(path, {}, cached, true)); }, 5);
@@ -31,7 +36,7 @@
         (listeners[path] = listeners[path] || []).push(live);
         return ()=>{ off = true; };
       },
-      async get(){ if(F.delay < 0) return colSnap(path, {}, clone(F.cache[path]), true); return colSnap(path, {}, clone(F.server[path]), false); },
+      async get(){ F.reads.push(path); if(denied(path)) throw no(); if(F.delay < 0) return colSnap(path, {}, clone(F.cache[path]), true); return colSnap(path, {}, clone(F.server[path]), false); },
       doc(id){ return docRef(path, id || ('auto' + Math.random().toString(36).slice(2))); },
       async add(data){ const r = this.doc(); await r.set(data); return r; }
     };
@@ -43,12 +48,13 @@
       id, path: full,
       collection: name => query(full + '/' + name),
       async get(opts){
+        F.reads.push(full); if(denied(path)) throw no();
         const src = opts && opts.source, c = (F.cache[path]||{})[id], s = (F.server[path]||{})[id];
         if(src==='cache'){ if(c===undefined) throw Object.assign(new Error('not in cache'), {code:'unavailable'}); return Object.assign(docSnap(id, c), {ref:r}); }
         if(F.delay < 0){ if(src==='server' || c===undefined) throw Object.assign(new Error('offline'), {code:'unavailable'}); return Object.assign(docSnap(id, c), {ref:r}); }
         return Object.assign(docSnap(id, s), {ref:r});
       },
-      onSnapshot(a, b){ const next = typeof a==='function' ? a : b; setTimeout(()=>next(docSnap(id, (F.server[path]||F.cache[path]||{})[id])), 15); return ()=>{}; },
+      onSnapshot(a, b){ F.reads.push(full); const next = typeof a==='function' ? a : b; setTimeout(()=>next(docSnap(id, (F.server[path]||F.cache[path]||{})[id])), 15); return ()=>{}; },
       async set(data){ write(path, id, data); }, async update(data){ write(path, id, Object.assign({}, (F.server[path]||{})[id], data)); }, async delete(){ write(path, id, null); }
     };
     return r;

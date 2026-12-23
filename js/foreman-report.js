@@ -185,7 +185,7 @@ async function openForemanReport(j, startId){
   const box = () => $('#pickBox');
   const close = () => { $('#pick').classList.remove('open'); box().style.width = 'min(520px,94%)'; box().classList.remove('rfwin'); render(); renderDrawer(); };
   const head = sub => `<div class="rfhd"><div><div class="rfkick">Foreman's report${sub?' · '+esc(sub):''}</div><h3>${esc(j.name)}</h3><div class="rfmeta">${esc([jnum(j) ? 'Job '+jnum(j) : '', String(j.sv||'').toUpperCase()].filter(Boolean).join(' · '))}</div></div><button type="button" class="btn ghost sm" id="frX" aria-label="Close">✕</button></div>`;
-  const status = r => r.src==='upload' ? ['up','Uploaded'] : r.made ? ['ans','Made'] : ['draft','Draft'];
+  const status = r => r.src==='upload' ? ['up','Uploaded'] : r.made ? ['ans','Made'] : r.sent ? ['up','Sent in'] : ['draft','Draft'];   // v1.16 Sent in: a foreman sent it from the foreman login, no PDF made yet
   const sorted = () => j.foremanReports.slice().sort((a,b)=>String(b.week).localeCompare(String(a.week)) || String(b.at).localeCompare(String(a.at)));
   const view = r => { const e = FR.files(j, r).find(x=>JobDocs.ext(x.name)==='pdf'); if(e) LetterView.openFile(j, e); };
   /* saves a PDF to Files; a re-made report replaces its earlier copy */
@@ -263,7 +263,7 @@ async function openForemanReport(j, startId){
     const r = cur, keepTop = box().scrollTop, ro = ed ? '' : 'disabled', [sk, st] = status(r), fs = FR.files(j, r);
     const v = k => esc(r[k]||'');
     box().innerHTML = head(r.week ? 'Week ending ' + fdate(r.week) : 'New') + `
-      <div class="rfstrip"><span class="rfst rfst-${sk}">${st}</span>${r.made ? `<span>Made ${esc(fdate(String(r.made.at).slice(0,10)))}</span>` : r.src==='upload' ? '<span>Read from the uploaded PDF</span>' : '<span>Not made yet</span>'}${fs.length ? `<button type="button" class="linkbtn" id="frSee">View PDF</button>` : ''}${ed ? `<button type="button" class="linkbtn" id="frQs2">Questions (${FR.secsOf(j, r).length})</button>` : ''}<button type="button" class="linkbtn" id="frAll">All reports (${j.foremanReports.length})</button></div>
+      <div class="rfstrip"><span class="rfst rfst-${sk}">${st}</span>${r.made ? `<span>Made ${esc(fdate(String(r.made.at).slice(0,10)))}</span>` : r.src==='upload' ? '<span>Read from the uploaded PDF</span>' : r.sent ? `<span>Sent in by ${esc(typeof Cloud!=='undefined' ? Cloud.nameOf(r.sent.by) : (r.sent.by||''))} ${esc(fdate(String(r.sent.at||'').slice(0,10)))} · PDF not made yet</span>` : '<span>Not made yet</span>'}${fs.length ? `<button type="button" class="linkbtn" id="frSee">View PDF</button>` : ''}${ed ? `<button type="button" class="linkbtn" id="frQs2">Questions (${FR.secsOf(j, r).length})</button>` : ''}<button type="button" class="linkbtn" id="frAll">All reports (${j.foremanReports.length})</button></div>
       <div class="form ltform rfgrid frg3">
         <div class="f"><label for="frForeman">Foreman</label><input id="frForeman" value="${v('foreman')}" placeholder="Name" autocomplete="name" ${ro}></div>
         <div class="f"><label for="frWeek">Week ending</label><input type="date" id="frWeek" value="${v('week')}" ${ro}></div>

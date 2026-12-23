@@ -14,13 +14,15 @@
    ========================================================================== */
 const CLOUD_CONFIG = {"firebase": {"apiKey": "AIzaSyCGvTCBJVSUc-V6655Ukbqjomnv6d_a9t0", "authDomain": "action-project-pro-d38d9.firebaseapp.com", "projectId": "action-project-pro-d38d9", "storageBucket": "action-project-pro-d38d9.firebasestorage.app", "messagingSenderId": "328180623566", "appId": "1:328180623566:web:7a9595d6477f33fbf4489f"}, "owner": "austinpironeaec1@gmail.com", "workspace": "main", "sdkBase": "sdk/"};
 
-/* Access titles. edit: 'all' = everything, 'pm' = Project Manager page only, 'none' = view only.
+/* Access titles. edit: 'all' = everything, 'pm' = Project Manager page only, 'none' = view only,
+   'field' = the foreman's job page (v1.16, js/foreman.js): that login never reads a job, only its field copy.
    Older member docs say 'editor' / 'viewer'; those read as Plumbing manager / Plumbing department. */
 const ROLES = {
   manager:   {label:'Plumbing manager',         short:'Manager',         edit:'all',  what:'Can edit everything'},
   estimator: {label:'Plumbing estimator',       short:'Estimator',       edit:'all',  what:'Can edit everything'},
   pm:        {label:'Plumbing project manager', short:'Project manager', edit:'pm',   what:'Edits the Project Manager page (logs, RFIs, new change orders), views jobs'},
   dept:      {label:'Plumbing department',      short:'View only',       edit:'none', what:'Views everything, changes nothing'},
+  foreman:   {label:'Foreman',                  short:'Foreman',         edit:'field', what:'Sees awarded jobs only, with no prices. Fills in the weekly report, field checks and crew hours'},
   reader:    {label:'Read only (Claude)',       short:'Read only',       edit:'none', what:'Opens jobs and files, can add new files to a job, and can edit the Estimating page. Can\'t change or delete jobs'}
 };
 const roleKey = r => ROLES[r] ? r : r==='editor' ? 'manager' : 'dept';
@@ -194,6 +196,7 @@ const Cloud = {
     }
     this.login('Loading jobs…', true);
     this.ws = this.db.collection('ws').doc(CLOUD_CONFIG.workspace || 'main');
+    if(this.role==='foreman') return Foreman.start();   // v1.16: a foreman loads the field copies only (js/foreman.js). The rules refuse everything else.
     /* v1.15: open with the jobs saved on this device, then take the server's changes as they arrive. Before this the app
        waited for the server on every open (a full 8 seconds with no signal). A device with no saved jobs still waits.
        Until the server has answered (this.fresh), nothing is sent: a change made in that moment is held, and sent only
@@ -220,6 +223,7 @@ const Cloud = {
     this.ready = true;
     JobChat.startBadges();
     this.watchUploads();
+    if(window.Field) Field.watch();                      // v1.16: the foremen's copies of awarded jobs, and what foremen send in
     document.body.classList.toggle('viewonly', !this.canEdit());
     document.body.classList.toggle('pmrole', this.role==='pm');
     $('#login').classList.remove('open');
@@ -239,6 +243,7 @@ const Cloud = {
     if(this.held || this.canEdit()){ this.held = false; Store.save(); }   // sends what was held; for editors it also writes settings the first time
     this.freshJobs.splice(0).forEach(fn=>{ try{ fn(); }catch(e){ console.warn(e); } });
     this.adoptUploads(); this.pill();
+    if(window.Field){ Field.sync(); Field.adopt(); }
     if(window.JobLink) JobLink.arrive();
   },
   sortTrash: a => a.sort((x,y)=>y.deletedAt-x.deletedAt),
@@ -283,8 +288,9 @@ const Cloud = {
 
   /* ---------- outgoing: write only what changed ---------- */
   save(){
-    if(!this.ready) return;
+    if(!this.ready || this.role==='foreman') return;           // v1.16: a foreman's entries go through Foreman.send, never through a job save
     if(!this.fresh){ this.held = true; return this.pill(); }   // v1.15: wait for the server's copy first (see signedIn)
+    if(window.Field) Field.sync();                             // v1.16: keep the foremen's copies in step
     const ops = [];
     const diff = (c, cur, dels=true, cmp=this.synced[c])=>{
       const map = this.synced[c];
@@ -335,7 +341,7 @@ const Cloud = {
   /* ---------- header bits ---------- */
   pill(){
     const p = $('#syncPill'); if(!p) return;
-    const [cls, txt] = !navigator.onLine ? ['off','Offline · will sync'] : !this.fresh ? ['busy','Checking for updates…'] : this.pending ? ['busy','Saving…'] : this.failed ? ['off','Not saved'] : ['ok', this.canEdit()?'Saved · live':this.canEditPM()?'Live · project manager edits':'Live · view only'];
+    const [cls, txt] = !navigator.onLine ? ['off','Offline · will sync'] : !this.fresh ? ['busy','Checking for updates…'] : this.pending ? ['busy','Saving…'] : this.failed ? ['off','Not saved'] : ['ok', this.canEdit()?'Saved · live':this.canEditPM()?'Live · project manager edits':this.role==='foreman'?'Live':'Live · view only'];
     p.className = 'syncpill '+cls; p.textContent = txt;
   },
   header(){
@@ -371,7 +377,9 @@ const Cloud = {
         <select class="inl" data-prole="${esc(m.id)}" aria-label="Title for ${esc(m.id)}">${opts(k)}</select>
         <span class="pplbtns"><button class="btn sm" data-plink="${esc(m.id)}">Email reset link</button> <button class="btn sm danger" data-pdel="${esc(m.id)}">Remove</button></span></div>`; }).join('')
         : `<div class="note">Nobody else yet.</div>`;
-      $('#pplRows').querySelectorAll('[data-prole]').forEach(s=>s.onchange=async ()=>{ await this.db.collection('members').doc(s.dataset.prole).set({role:s.value}, {merge:true}); toast(`${s.dataset.prole} is now ${ROLES[s.value].label}`); });
+      $('#pplRows').querySelectorAll('[data-prole]').forEach(s=>{ let was = s.value; s.onchange=async ()=>{
+        if(s.value==='foreman' && !await this.foremanOk()){ s.value = was; return; }
+        await this.db.collection('members').doc(s.dataset.prole).set({role:s.value}, {merge:true}); was = s.value; toast(`${s.dataset.prole} is now ${ROLES[s.value].label}`); }; });
       $('#pplRows').querySelectorAll('[data-plink]').forEach(b=>b.onclick=async ()=>{ if(await askSure('Send a reset email?', `Firebase will email ${b.dataset.plink} a link to set a new password. It comes from Firebase's address, so tell them to check Junk.`, 'Send it')) this.sendLink(b.dataset.plink); });
       $('#pplRows').querySelectorAll('[data-pdel]').forEach(b=>b.onclick=async ()=>{
         if(!await askSure('Remove this person?', `${b.dataset.pdel} won't be able to see the jobs anymore.`, 'Remove')) return;
@@ -381,6 +389,7 @@ const Cloud = {
     $('#pAdd').onclick = async ()=>{
       const em = $('#pEmail').value.trim().toLowerCase();
       if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return toast('Enter their email address');
+      if($('#pRole').value==='foreman' && !await this.foremanOk()) return;
       try{
         const role = $('#pRole').value, reader = role==='reader', temp = reader ? this.strongPassword() : this.tempPassword();
         const isNew = await this.makeAccount(em, temp);
@@ -410,6 +419,15 @@ const Cloud = {
     const A = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
     return Array.from(crypto.getRandomValues(new Uint32Array(24)), n=>A[n%A.length]).join('').replace(/(.{6})(?!$)/g,'$1-');
   },
+  /* v1.16: a Foreman is only kept away from prices by the Firebase rules of this version. With older rules published, a foreman
+     login could read whole jobs, so nobody can be given that title until the rules check says the new rules are live. */
+  async foremanOk(){
+    let r = null; try{ r = this.checkRules ? await this.checkRules() : null; }catch(_){}
+    if(r && r.fs==='ok' && (r.st==='ok' || r.st==='none')) return true;
+    toast(r && (r.fs==='old' || r.st==='old') ? 'Publish the new Firebase rules first (see the rules check below). Until then a foreman login could see prices.' : "Couldn't check the Firebase rules, so the Foreman title is held back for now. Check your connection and try again.");
+    const t = $('#toast'); if(t){ clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 9000); }
+    return false;
+  },
   readerCard(em, pw){
     const settings = 'https://claude.ai/code/project/chan_01V1GRgiRFWY5CCELnFJfVj5';
     $('#pickBox').innerHTML = `<h3>Read-only login ready</h3>
@@ -432,7 +450,7 @@ const Cloud = {
   },
   appUrl(){ return location.origin + location.pathname; },
   accessText(role){ const e = ROLES[roleKey(role)].edit;
-    return e==='all' ? 'view and edit our bids and jobs' : e==='pm' ? 'view our bids and jobs and keep the job logs on the Project Manager page' : 'view our bids and jobs'; },
+    return e==='all' ? 'view and edit our bids and jobs' : e==='field' ? 'see your jobs and send in the weekly report, field checks and crew hours' : e==='pm' ? 'view our bids and jobs and keep the job logs on the Project Manager page' : 'view our bids and jobs'; },
   inviteFrom(){ try{ return localStorage.getItem('apInviteFrom') || 'Action E&M'; }catch(_){ return 'Action E&M'; } },
   /* The invite email, styled like the app. Inline styles and tables so it looks right in Outlook and Gmail. */
   inviteHTML(em, role, temp){
@@ -505,7 +523,7 @@ if(Cloud.on){
   const _settings = $('#btnSettings').onclick; $('#btnSettings').onclick = function(){ _settings(); Cloud.people(); };
   document.addEventListener('focusout', ()=>setTimeout(()=>{ if(Cloud.holdDrawer && !Cloud.typing()){ Cloud.holdDrawer=false; if(openId) renderDrawer(); } }, 0));
   /* View only: lock the fields so nobody types into something that won't save. */
-  new MutationObserver(()=>{ if(Cloud.ready && !Cloud.canEdit()) document.querySelectorAll('#drawer input,#drawer select,#drawer textarea,#grid select,#settingsBox input,#settingsBox select').forEach(el=>{ if(!el.disabled && !el.closest('.chatin')) el.disabled = true; }); })
+  new MutationObserver(()=>{ if(Cloud.ready && !Cloud.canEdit()) document.querySelectorAll('#drawer input,#drawer select,#drawer textarea,#grid select,#settingsBox input,#settingsBox select').forEach(el=>{ if(!el.disabled && !el.closest('.chatin,.fmedit')) el.disabled = true; }); })
     .observe(document.body, {childList:true, subtree:true});
   $('#lGo').onclick = ()=>Cloud.doSignIn();
   document.querySelectorAll('#login .lgLogo').forEach(im=>im.src = document.querySelector('header .brand img').src);

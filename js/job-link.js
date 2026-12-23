@@ -15,7 +15,7 @@ const JL = window.JobLink = {
     const j = Store.get(id);
     if(!j){
       if(typeof Cloud!=='undefined' && Cloud.on && !Cloud.fresh) return;      // the saved copy may be older than the link: look again when the server answers
-      this.clear(); return toast('That job isn\'t in the app anymore.');
+      this.clear(); return toast(window.Foreman && Foreman.on() ? 'That job isn\'t one of the awarded jobs you can open.' : 'That job isn\'t in the app anymore.');
     }
     this.clear();
     if(document.body.classList.contains('pmon') && window.PM) PM.hide();

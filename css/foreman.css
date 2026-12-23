@@ -1,0 +1,53 @@
+/* v1.16 Foreman login (js/foreman.js). Uses the app's own color tokens, so light and dark both work. */
+/* what a foreman never needs: bids, the office pages, settings, backups */
+.foremanrole #btnPM,.foremanrole #btnIntake,.foremanrole #btnSettings,.foremanrole #btnExport,.foremanrole #btnImport,
+.foremanrole #btnNew,.foremanrole #btnNewCO,.foremanrole #btnWalk,.foremanrole #btnEst,.foremanrole #btnAssist,.foremanrole #cloudBanner,
+.foremanrole #kpis,.foremanrole .iostab{display:none!important}
+.foremanrole #bar{display:block}
+.foremanrole #bar .search{width:100%;max-width:520px}
+
+.fmtile{cursor:pointer}
+.fmtile .fmtags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fmtile .fmtags .pill:not(.ok):not(.warn){background:var(--fill);color:var(--muted)}
+
+.fminfo{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.fminfo .wide{grid-column:1 / -1}
+.fminfo div{background:var(--fill);border-radius:var(--rs,8px);padding:8px 10px;min-width:0}
+.fminfo span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.fminfo b{font-size:14.5px;font-weight:600;overflow-wrap:anywhere;line-height:1.4}
+.fminfo .fmmap{font-size:12.5px;font-weight:600;margin-left:6px;white-space:nowrap}
+
+.fmacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
+.fmact{appearance:none;font:inherit;text-align:left;text-decoration:none;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 14px;
+  border:1px solid var(--line2,var(--line));border-radius:var(--r,12px);background:var(--field,var(--panel));transition:border-color .15s,transform .1s}
+.fmact:hover{border-color:var(--accent)} .fmact:active{transform:scale(.99)}
+.fmact:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fmact i{font-style:normal;font-size:20px;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft,var(--fill));color:var(--accent);flex:none}
+.fmact span{display:flex;flex-direction:column;min-width:0}
+.fmact b{font-size:14.5px;font-weight:650}
+.fmact small{font-size:12.5px;color:var(--muted);line-height:1.35}
+.fmact.off{cursor:default;opacity:.7}.fmact.off:hover{border-color:var(--line2,var(--line))}
+
+.fmstack{display:flex;flex-direction:column;gap:14px}
+.fmstack:empty{display:none}
+#bfCard.fmstack .oi{grid-template-columns:44px minmax(0,1fr)}
+#bfCard.fmstack .oi>span:last-child{display:none}
+#bfCard.fmstack .fmoit{font-weight:500;font-size:14px;overflow-wrap:anywhere}
+#bfCard.fmstack .oi.done .fmoit{text-decoration:line-through;color:var(--muted)}
+#bfCard.fmstack .oi .t{align-items:baseline;padding:4px 7px 0;flex-wrap:wrap}
+#bfCard.fmstack textarea.bfin.ans{border-color:var(--line);background:var(--field,var(--panel));min-height:34px;margin-top:4px;font-size:14px}
+#bfCard.fmstack .fmml .bfr{grid-template-columns:34px minmax(0,1fr) 52px 64px;align-items:start;padding:3px 6px}
+#bfCard.fmstack .fmml .bfr.hd{align-items:center}
+#bfCard.fmstack .fmtxt{padding:5px 7px;font-size:13px;overflow-wrap:anywhere}
+#bfCard.fmstack .fmml .no{padding-top:6px}
+#bfCard.fmstack .fmsec{background:var(--fill)}
+#bfCard.fmstack .fmsec b{grid-column:2 / 5;padding:6px 7px;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+
+#crewPanel.fmcrew{margin:0;padding:0;border-bottom:0}
+#crewPanel.fmcrew .crc:disabled{opacity:.55}
+
+/* office: the switch that shows a file to foremen */
+.fmshare{white-space:nowrap}
+.fmshare.on{border-color:var(--won,#1f9d55);color:var(--won,#1f9d55)}
+.viewonly .fmshare{display:none!important}
+.foremanrole #aaJobBtn,.foremanrole #aaPanel{display:none!important}
