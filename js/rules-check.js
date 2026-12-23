@@ -1,7 +1,7 @@
 /* v1.07 Rules check (owner only). The published Firebase rules can't be read from the app, so the rules files carry a "canary":
    a read-only path named after the rules revision (rulecheck/<RULES_REV>). If the rules that are live include that revision, the read
    is allowed; older rules refuse it. When the rules change, bump RULES_REV here and in firestore.rules / storage.rules together.
-   v1.16: the path is now rulesrev/<RULES_REV>, and the rules allow that one name only. Before this the rules allowed
+   v1.15: the path is now rulesrev/<RULES_REV>, and the rules allow that one name only. Before this the rules allowed
    rulecheck/<any name>, so rules that were out of date still showed as Current after a bump. */
 (function(){
   if(typeof Cloud==='undefined' || !Cloud.on) return;

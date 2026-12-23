@@ -422,6 +422,15 @@ const MLG = [
   {k:'onsite', t:'On site', s:'everything shipped, returns included'}];
 const gOf = r => r.g==='return' || r.g==='onsite' ? r.g : 'order';
 const ordL = j => (j.mlist||[]).filter(r=>gOf(r)==='order');
+/* v1.15: a foreman ticks an On site line when it arrives (r.rcv = {at, by}). When a list is read in again, a line that is the
+   same (description and unit) keeps its tick. */
+const rcvKey = r => String(r.desc||'').trim().toUpperCase() + '|' + String(r.unit||'').trim().toUpperCase();
+function carryRcv(prev, next){
+  const m = new Map(); (prev||[]).forEach(r=>{ if(r.rcv && r.t!=='sec' && gOf(r)==='onsite') m.set(rcvKey(r), r.rcv); });
+  if(m.size) next.forEach(r=>{ if(!r.rcv && r.t!=='sec' && gOf(r)==='onsite' && m.has(rcvKey(r))) r.rcv = m.get(rcvKey(r)); });
+  return next;
+}
+const rcvNote = r => r.rcv ? `<span class="bfgot">On the job ${fdate(String(r.rcv.at||'').slice(0,10))}${r.rcv.by?' · '+esc(who(r.rcv.by)):''}</span>` : '';
 const mlShut = () => { try{ return new Set(JSON.parse(localStorage.getItem('bf.mlShut.v1')||'[]')); }catch(_){ return new Set(); } };
 const mlShutSave = S => { try{ localStorage.setItem('bf.mlShut.v1', JSON.stringify([...S])); }catch(_){} };
 function mlView(j){
@@ -437,7 +446,7 @@ function mlView(j){
   const rowsOf = g => { let no = 0; return L.filter(r=>gOf(r)===g).map((r, i)=> r.t==='sec'
     ? `<div class="bfr sec" data-row="${r.id}"><span class="no"></span><input class="bfin secin" data-f="desc" value="${esc(r.desc)}" ${ed?'':'disabled'} aria-label="Section name"><span></span><span></span>${ed?`<button type="button" class="bfx qedit" data-del="${r.id}" aria-label="Delete section">✕</button>`:'<span></span>'}</div>`
     : `<div class="bfr ${cov && !cov(r) ? 'nosub' : ''}" data-row="${r.id}"><span class="no">${++no}</span>
-        <span class="dcell"><input class="bfin" data-f="desc" value="${esc(r.desc)}" ${ed?'':'disabled'} aria-label="Description">${cov && !cov(r) ? '<span class="bfwarn" title="No approved submittal covers this item">Not in an approved submittal</span>' : ''}</span>
+        <span class="dcell"><input class="bfin" data-f="desc" value="${esc(r.desc)}" ${ed?'':'disabled'} aria-label="Description">${cov && !cov(r) ? '<span class="bfwarn" title="No approved submittal covers this item">Not in an approved submittal</span>' : ''}${g==='onsite' ? rcvNote(r) : ''}</span>
         <input class="bfin unit" data-f="unit" value="${esc(r.unit||'')}" ${ed?'':'disabled'} aria-label="Unit">
         <input class="bfin qty" data-f="qty" inputmode="decimal" value="${esc(r.qty??'')}" ${ed?'':'disabled'} aria-label="Quantity">
         ${ed?`<button type="button" class="bfx qedit" data-del="${r.id}" aria-label="Delete line">✕</button>`:'<span></span>'}</div>`).join(''); };
@@ -449,6 +458,11 @@ function mlView(j){
           ${n ? (G.k==='order' ? (ed?`<button type="button" class="btn sm primary qedit" id="bfRfq">Make ${nextLbl} PDF</button>`:'') : `<button type="button" class="btn sm" data-glpdf="${G.k}">PDF</button>`) : ''}</div>
         ${rs.length ? `<div class="bftable ml"><div class="bfr hd"><span class="no">#</span><span>Description</span><span>Unit</span><span class="r">Qty</span><span></span></div>${rowsOf(G.k)}</div>` : `<div class="bfempty sm">Nothing in ${G.t.toLowerCase()} yet.</div>`}
       </div></details>`; };
+  /* v1.15: material a foreman added from the foreman login (j.fieldBuys). The office reads it here and can clear a line. */
+  const FB = j.fieldBuys||[];
+  const buysH = FB.length ? `<details class="mlg g-crew" open><summary><span class="gt"><b>Picked up by the crew</b><span class="gs">added by foremen, not on the lists above</span></span><span class="gn">${FB.length} line${FB.length===1?'':'s'}</span></summary>
+      <div class="mlgb"><div class="bftable ml fbt"><div class="bfr hd"><span class="no">#</span><span>Description</span><span>Unit</span><span class="r">Qty</span><span></span></div>
+      ${FB.map((b, i)=>`<div class="bfr"><span class="no">${i+1}</span><span class="dcell"><span class="fbd">${esc(b.desc)}</span><span class="bfgot">${fdate(String(b.at||'').slice(0,10))}${b.by?' · '+esc(who(b.by)):''}${b.from?' · from '+esc(b.from):''}</span></span><span class="fbc">${esc(b.unit||'')}</span><span class="fbc r">${esc(b.qty??'')}</span>${ed?`<button type="button" class="bfx qedit" data-fbdel="${esc(b.id)}" aria-label="Delete line">✕</button>`:'<span></span>'}</div>`).join('')}</div></div></details>` : '';
   const qOpts = (j.qcomp||[]).map((Q,i)=>`<option value="q${i}">Lines of ${esc(Q.sup||'quote '+(i+1))}</option>`).join('');
   const pdfOpts = pdfFiles(j).map(e=>`<option value="f:${esc(e.id)}">${esc(e.name)}</option>`).join('');
   const imp = BF.ui.mlImport ? `<div class="bfpanel">
@@ -464,7 +478,7 @@ function mlView(j){
       <div class="btns"><button type="button" class="btn sm ghost" id="mlAll" data-mlall="${shut.size>=MLG.length?'open':'shut'}">${shut.size>=MLG.length?'Expand all':'Collapse all'}</button></div></div>
     ${loadBar}
     ${imp}
-    <div class="mlgs">${MLG.map(grpH).join('')}</div>
+    <div class="mlgs">${MLG.map(grpH).join('')}${buysH}</div>
     ${L.length ? '' : `<div class="bfempty">No material list yet. ${ed?'Press <b>Paste / read a list</b> under Order, or add lines one at a time.':''}</div>`}
     ${BF.ui.rfqPrev ? rfqPreview(j) : ''}
     ${revs.length ? `<details class="bfrevs"><summary>RFQ revisions (${revs.length})</summary>${revs.slice().reverse().map(r=>`<div class="bfrev"><b>${r.no?'Rev '+r.no:'Original'}</b><span>${fdate(String(r.at).slice(0,10))} · ${esc(who(r.by))} · ${r.items.filter(x=>x.t!=='sec').length} lines</span>${r.changes&&r.changes.length?`<ul>${r.changes.slice(0,12).map(c=>`<li class="k-${c.k}">${esc(c.t)}</li>`).join('')}${r.changes.length>12?`<li>…and ${r.changes.length-12} more</li>`:''}</ul>`:''}<button type="button" class="btn sm" data-revpdf="${r.no}">PDF</button></div>`).join('')}</details>` : ''}
@@ -593,7 +607,7 @@ async function loadListFile(j, e){
       : 'The Material list is empty now, so nothing is replaced.'), 'Load list')) return;
     const prev = j.mlist||[], prevFrom = j.mlistFrom, kept = stashList(j, 'Replaced by ' + e.name);
     if(kept) kept.changes = ch.slice(0, 80), kept.nch = ch.length;
-    j.mlist = kept0.concat(L); j.mlistFrom = {id:e.id, name:e.name, at:nowIso(), by:me()};
+    j.mlist = carryRcv(prev, kept0.concat(L)); j.mlistFrom = {id:e.id, name:e.name, at:nowIso(), by:me()};
     BF.tab = 'ml'; BF.ui.mlImport = false; save(j); redraw(j);
     undo(`Loaded ${n} lines from ${e.name}`, ()=>{ j.mlist = prev; j.mlistFrom = prevFrom; if(kept) j.mlistOld = (j.mlistOld||[]).filter(x=>x!==kept); if(!j.mlistFrom) delete j.mlistFrom; save(j); redraw(j); });
   } finally { BF.loading = false; }
@@ -795,7 +809,9 @@ function wire(j){
     if(!await askSure('Put this list back?', `The ${n}-line list from ${fdate(String(o.at).slice(0,10))} goes back into the Material list.${had?` The ${had} line${had>1?'s':''} there now move to Earlier lists.`:''}`, 'Put back')) return;
     const cur = j.mlistFrom; j.mlistOld = j.mlistOld.filter(x=>x!==o);
     const kept = stashList(j, cur ? 'Loaded from ' + cur.name : 'Replaced when an earlier list was put back'); if(kept && cur) kept.fromId = cur.id;
-    j.mlist = o.items; delete j.mlistFrom; save(j); redraw(j); toast('Earlier list put back'); });
+    const was = j.mlist||[]; j.mlist = carryRcv(was, o.items); delete j.mlistFrom; save(j); redraw(j); toast('Earlier list put back'); });
+  on('[data-fbdel]', 'onclick', el=>{ const L = j.fieldBuys||[], i = L.findIndex(b=>b.id===el.dataset.fbdel); if(i<0) return; const [gone] = L.splice(i,1); save(j); redraw(j);
+    undo(`Deleted ${String(gone.desc||'line').slice(0,40)}`, ()=>{ (j.fieldBuys = j.fieldBuys||[]).splice(i,0,gone); save(j); redraw(j); }); });
   on('[data-addline]', 'onclick', el=>addRow('item', el.dataset.addline));
   on('[data-addsec]', 'onclick', el=>addRow('sec', el.dataset.addsec));
   on('[data-impg]', 'onclick', el=>{ BF.ui.mlGrp = el.dataset.impg; BF.ui.mlImport = true; redraw(j); const t = $1('#bfPaste'); if(t){ t.focus(); t.scrollIntoView({block:'nearest'}); } });
@@ -819,7 +835,7 @@ function wire(j){
       if(own && own.some(r=>r.t==='item')){
         const g = own.grp || BF.ui.mlGrp || 'order', G = MLG.find(x=>x.k===g), had = (j.mlist||[]).filter(r=>gOf(r)===g && r.t!=='sec').length, n = own.filter(r=>r.t==='item').length;
         if(had && !await askSure('Replace ' + G.t + '?', `${name} has ${n} line${n>1?'s':''} for ${G.t}. It replaces the ${had} line${had>1?'s':''} under ${G.t} now. Undo is offered right after.`, 'Replace')) return;
-        const before = j.mlist||[]; own.forEach(r=>{ r.g = g; }); j.mlist = before.filter(r=>gOf(r)!==g).concat(own); BF.ui.mlImport = false; save(j); redraw(j);
+        const before = j.mlist||[]; own.forEach(r=>{ r.g = g; }); j.mlist = carryRcv(before, before.filter(r=>gOf(r)!==g).concat(own)); BF.ui.mlImport = false; save(j); redraw(j);
         undo(`Read ${n} lines into ${G.t} from ${name}`, ()=>{ j.mlist = before; save(j); redraw(j); }); return; }
       const lines = await pdfLines(u8); let L = parseList(lines);
       if(!L.filter(r=>r.t==='item').length){ const Q = parseQuote(lines); L = Q.map(l=>({id:uid(), t:'item', desc:l.d, unit:(l.u||'ea').toLowerCase(), qty:l.q})); }

@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs'), path = require('path');
 
-/* v1.16 Foreman login, run against tests/fake-firebase.js with made-up jobs. Nothing here reaches the real Firebase.
+/* v1.15 Foreman login, run against tests/fake-firebase.js with made-up jobs. Nothing here reaches the real Firebase.
    Every price in the made-up job is MONEY (or a number made of the same digits), so a leak is easy to spot. */
 const FAKE = fs.readFileSync(path.join(__dirname, 'fake-firebase.js'), 'utf8');
 const MONEY = 987654;
@@ -14,7 +14,7 @@ async function fixtures(page) {
     const t = Crew.today(), d = n => Crew.addDays(t, n), fri = FR.friday();
     const wd = [d(-1), d(-2), d(-3)].find(x => { const w = new Date(x + 'T00:00:00').getDay(); return w >= 1 && w <= 5; });   // the last weekday before today
     const a = normalizeJob({ id: 'job-a', sv: 'SV26-0101', jobNo: '26-114', name: 'Alpha Clinic plumbing', customer: 'Northside Builders', recapLocation: '100 Main St, Atlanta',
-      recapDesc: 'Domestic water and waste for a clinic', bidStatus: 'Awarded', bidTotal: MONEY, awardDate: '2026-12-01', notes: 'secret margin note',
+      recapDesc: 'Domestic water and waste for a clinic', bidStatus: 'Awarded', bidTotal: MONEY, awardDate: '2026-12-01', notes: 'secret margin note', foremen: ['sam@example.com'],
       markup: { matOP: 98.7654 }, rates: { name: 'Own rates', list: [{ cls: 'Journeyman', st: 987.654, hw: 9.87654 }] },
       quotes: [{ supplier: 'Supply House', amount: MONEY, use: 'Yes' }], materials: [{ quote: 'PO-1', desc: 'pipe order', cost: MONEY }],
       materialItems: [{ pn: 'BV2', desc: 'valve', qty: 2, price: MONEY }], changeOrders: [{ no: '1', desc: 'added sink', amount: MONEY, status: 'Approved' }],
@@ -33,12 +33,13 @@ async function fixtures(page) {
         { id: 'd4', path: 'docs/main/job-a/d4.pdf', url: 'https://files.example/d4', name: 'RFI 001 cost impact.pdf', size: 88000, kind: 'rfi', at: '2026-12-07T10:00:00Z', by: 'boss@example.com', from: 'generated' }] });
     const b = normalizeJob({ id: 'job-b', sv: 'SV26-0102', name: 'Bravo School boiler', bidStatus: 'Bid Sent', bidTotal: MONEY, sentDate: '2026-12-10' });
     const c = normalizeJob({ id: 'job-c', sv: 'SV26-0103', name: 'Charlie Lofts repipe', bidStatus: 'Awarded', bidTotal: MONEY, awardDate: '2026-11-01', completedDate: '2026-12-15' });
-    const e = normalizeJob({ id: 'job-e', sv: 'SV26-0105', jobNo: '26-120', name: 'Echo Labs gas piping', customer: 'Peachtree GC', bidStatus: 'Awarded', bidTotal: MONEY, awardDate: '2026-12-12' });
-    Store.jobs = [a, b, c, e];
+    const e = normalizeJob({ id: 'job-e', sv: 'SV26-0105', jobNo: '26-120', name: 'Echo Labs gas piping', customer: 'Peachtree GC', bidStatus: 'Awarded', bidTotal: MONEY, awardDate: '2026-12-12', foremen: ['Lee@Example.com', 'sam@example.com'] });
+    const g = normalizeJob({ id: 'job-g', sv: 'SV26-0107', name: 'Golf Clinic med gas', bidStatus: 'Awarded', bidTotal: MONEY, awardDate: '2026-12-14', foremen: ['lee@example.com'] });   // another foreman's job
+    Store.jobs = [a, b, c, e, g];
     const doc = j => { const { pm, ...rest } = j; return { json: JSON.stringify(rest), by: 'boss@example.com' }; };
-    const fld = j => ({ json: Field.json(j), v: Field.V, by: 'boss@example.com' });
-    return { jobs: { 'job-a': doc(a), 'job-b': doc(b), 'job-c': doc(c), 'job-e': doc(e) }, pm: { 'job-a': { json: JSON.stringify(a.pm), by: 'x' } },
-      field: { 'job-a': fld(a), 'job-e': fld(e) }, fieldC: fld(Object.assign({}, c, { completedDate: '' })),
+    const fld = j => ({ json: Field.json(j), who: Field.who(j), v: Field.V, by: 'boss@example.com' });
+    return { jobs: { 'job-a': doc(a), 'job-b': doc(b), 'job-c': doc(c), 'job-e': doc(e), 'job-g': doc(g) }, pm: { 'job-a': { json: JSON.stringify(a.pm), by: 'x' } },
+      field: { 'job-a': fld(a), 'job-e': fld(e), 'job-g': fld(g) }, fieldC: fld(Object.assign({}, c, { completedDate: '' })),
       meta: { settings: { json: JSON.stringify(Store.settings), by: 'x' }, intake: { json: JSON.stringify({ assign: {}, filed: [] }), by: 'x' } },
       today: t, workday: wd, friday: fri };
   }, MONEY);
@@ -50,9 +51,10 @@ async function open(page, fb, url = '/index.html') {
   await page.goto(url);
 }
 const office = (F, role, extra = {}) => ({ user: 'boss@example.com', server: Object.assign({ 'members': { 'boss@example.com': { role } }, 'ws/main/jobs': F.jobs, 'ws/main/pm': F.pm, 'ws/main/meta': F.meta }, extra) });
-/* a foreman's Firebase: the rules refuse everything but the field copies (the real rules do the same) */
+/* a foreman's Firebase: the rules refuse everything but the field copies of that foreman's own jobs, asked for by name (the real rules do the same) */
+const MINE = { 'ws/main/field': 'who array-contains sam@example.com', 'ws/main/fieldin': 'by == sam@example.com' };
 const OFFICE_ONLY = ['ws/main/jobs', 'ws/main/meta', 'ws/main/pm', 'ws/main/trash', 'ws/main/uploads', 'ws/main/files', 'jobchat/main/jobs', 'toollinks', 'walklinks', 'est/main/prices', 'est/main/assemblies'];
-const foreman = (F, extra = {}) => ({ user: 'sam@example.com', deny: OFFICE_ONLY, server: Object.assign({ 'members': { 'sam@example.com': { role: 'foreman' } }, 'ws/main/field': F.field }, extra) });
+const foreman = (F, extra = {}) => ({ user: 'sam@example.com', deny: OFFICE_ONLY, must: MINE, server: Object.assign({ 'members': { 'sam@example.com': { role: 'foreman' } }, 'ws/main/field': F.field }, extra) });
 const writes = (page, p) => page.evaluate(p => window.__fb.writes.filter(w => w.path === p), p);
 const noMoney = async (page, where) => {
   const t = await page.locator(where).innerText();
@@ -76,10 +78,11 @@ test('an office login keeps a field copy of each awarded, open job and of nothin
   const F = await fixtures(page);
   await open(page, office(F, 'manager', { 'ws/main/field': { 'job-c': F.fieldC } }));   // job-c was completed since its copy was made
   await expect(page.locator('#syncPill')).toHaveText('Saved · live');
-  await expect.poll(async () => (await writes(page, 'ws/main/field')).length).toBe(3);
+  await expect.poll(async () => (await writes(page, 'ws/main/field')).length).toBe(4);
   const w = await writes(page, 'ws/main/field');
-  expect(w.map(x => [x.id, x.data === null ? 'removed' : 'saved']).sort()).toEqual([['job-a', 'saved'], ['job-c', 'removed'], ['job-e', 'saved']]);
+  expect(w.map(x => [x.id, x.data === null ? 'removed' : 'saved']).sort()).toEqual([['job-a', 'saved'], ['job-c', 'removed'], ['job-e', 'saved'], ['job-g', 'saved']]);
   expect(w.find(x => x.id === 'job-a').data.json).toBe(F.field['job-a'].json);
+  expect(['job-a', 'job-e', 'job-g'].map(id => w.find(x => x.id === id).data.who)).toEqual([['sam@example.com'], ['lee@example.com', 'sam@example.com'], ['lee@example.com']]);   // who each copy is for
   expect(await writes(page, 'ws/main/jobs')).toEqual([]);                             // jobs themselves are not touched
   expect(errs).toEqual([]);
 });
@@ -96,7 +99,7 @@ test('copies that are already right are left alone, and a view-only login writes
   expect(await writes(page, 'ws/main/field')).toEqual([]);
 });
 
-test('a foreman opens the awarded jobs, reads only the field copies and sees no prices', async ({ page }) => {
+test('a foreman opens the jobs assigned to them, reads only those field copies and sees no prices', async ({ page }) => {
   const errs = []; page.on('pageerror', e => errs.push(e.message));
   const F = await fixtures(page);
   await open(page, foreman(F));
@@ -108,6 +111,7 @@ test('a foreman opens the awarded jobs, reads only the field copies and sees no 
   await expect(page.locator('#grid')).toContainText('Alpha Clinic plumbing');
   await expect(page.locator('#grid')).not.toContainText('Bravo School');              // a bid
   await expect(page.locator('#grid')).not.toContainText('Charlie Lofts');             // completed
+  await expect(page.locator('#grid')).not.toContainText('Golf Clinic');               // another foreman's job
   await noMoney(page, 'main');
   await page.locator('#grid .tile', { hasText: 'Alpha Clinic' }).click();
   const D = page.locator('#drawer');
@@ -119,19 +123,24 @@ test('a foreman opens the awarded jobs, reads only the field copies and sees no 
   await noMoney(page, '#drawer');
   expect(await page.evaluate(() => document.querySelector('#drawer').scrollWidth <= innerWidth + 1)).toBe(true);   // nothing pushes the page sideways
   const reads = await page.evaluate(() => [...new Set(window.__fb.reads)]);
-  expect(reads.filter(p => !/^(members\/sam@example\.com|ws\/main\/field|ws\/main\/fieldin|jobchat\/main\/jobs\/job-a\/msgs|jobchat\/main\/seen\/sam@example\.com)$/.test(p))).toEqual([]);
+  expect(reads.filter(p => !/^(members\/sam@example\.com|ws\/main\/field\?who array-contains sam@example\.com|ws\/main\/fieldin\?by == sam@example\.com|jobchat\/main\/jobs\/job-a\/msgs|jobchat\/main\/seen\/sam@example\.com)$/.test(p))).toEqual([]);
   expect(await page.evaluate(() => window.__fb.writes.length)).toBe(0);               // looking around sends nothing
   expect(errs).toEqual([]);
 });
 
-test('a job link opens that job for a foreman; a link to a bid opens nothing', async ({ page }) => {
+test("a job link opens that job for a foreman; a link to a bid or to another foreman's job opens nothing", async ({ page }) => {
   const F = await fixtures(page);
   await open(page, foreman(F), '/index.html#job/job-e');
   await expect(page.locator('#drawer h2')).toHaveText('Echo Labs gas piping');
   await page.goto('about:blank');
   await open(page, foreman(F), '/index.html#job/job-b');
   await expect(page.locator('#grid .tile')).toHaveCount(2);
-  await expect(page.locator('#toast')).toContainText("isn't one of the awarded jobs");
+  await expect(page.locator('#toast')).toContainText("isn't one of the jobs assigned to you");
+  await expect(page.locator('#drawer')).not.toHaveClass(/open/);
+  await page.goto('about:blank');
+  await open(page, foreman(F), '/index.html#job/job-g');
+  await expect(page.locator('#grid .tile')).toHaveCount(2);
+  await expect(page.locator('#toast')).toContainText("isn't one of the jobs assigned to you");
   await expect(page.locator('#drawer')).not.toHaveClass(/open/);
 });
 
@@ -252,6 +261,33 @@ test('the Foreman title is held back until the new Firebase rules are live', asy
   expect(errs).toEqual([]);
 });
 
+test('the owner picks which jobs a foreman sees, from the People list', async ({ page }) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  const F = await fixtures(page);
+  await open(page, { user: OWNER, server: { 'members': { 'sam@example.com': { role: 'foreman' }, 'pat@example.com': { role: 'dept' } }, 'ws/main/jobs': F.jobs, 'ws/main/pm': F.pm, 'ws/main/meta': F.meta, 'ws/main/field': F.field } });
+  await expect(page.locator('#syncPill')).toHaveText('Saved · live');
+  await page.evaluate(() => document.querySelector('#btnSettings').click());
+  await expect(page.locator('#pplRows [data-pjobs]')).toHaveCount(1);                 // only next to a foreman
+  const btn = page.locator('#pplRows [data-pjobs="sam@example.com"]');
+  await expect(btn).toHaveText('Jobs (2)');
+  await btn.click();
+  const rows = page.locator('#fmAsg .fmasr');
+  await expect(rows).toHaveCount(3);                                                  // awarded and open only: no bid, no completed job
+  await expect(page.locator('#fmAsg')).not.toContainText('Bravo School'); await expect(page.locator('#fmAsg')).not.toContainText('Charlie Lofts');
+  expect(await page.locator('#fmAsg input').evaluateAll(L => L.map(c => [c.value, c.checked]))).toEqual([['job-a', true], ['job-e', true], ['job-g', false]]);
+  await page.locator('#fmAsg input[value="job-a"]').uncheck();
+  await page.locator('#fmAsg input[value="job-g"]').check();
+  await page.locator('#fmAsgOk').click();
+  await expect(page.locator('#pick')).not.toHaveClass(/open/);
+  expect(await page.evaluate(() => ['job-a', 'job-e', 'job-g'].map(id => Store.get(id).foremen))).toEqual([undefined, ['Lee@Example.com', 'sam@example.com'], ['lee@example.com', 'sam@example.com']]);
+  await expect.poll(async () => (await writes(page, 'ws/main/field')).map(w => [w.id, w.data.who]).sort()).toEqual([['job-a', []], ['job-g', ['lee@example.com', 'sam@example.com']]]);
+  const jw = await writes(page, 'ws/main/jobs');
+  expect([...new Set(jw.map(w => w.id))].sort()).toEqual(['job-a', 'job-g']);
+  expect(JSON.parse(jw.find(w => w.id === 'job-a').data.json).bidTotal).toBe(MONEY);  // the job itself is saved whole, as always
+  await expect(page.locator('#pplRows [data-pjobs="sam@example.com"]')).toHaveText('Jobs (2)');
+  expect(errs).toEqual([]);
+});
+
 test('the office turns a file on for foremen from the Files card; price files have no switch', async ({ page }) => {
   const errs = []; page.on('pageerror', e => errs.push(e.message));
   const F = await fixtures(page);
@@ -269,5 +305,87 @@ test('the office turns a file on for foremen from the Files card; price files ha
   const fw = await writes(page, 'ws/main/field');
   expect(JSON.parse(fw[0].data.json).docFiles.map(f => f.name).sort()).toEqual(['P-101 plumbing plan.pdf', 'Riser diagram.pdf']);
   expect(await page.evaluate(() => Store.get('job-a').docFiles.map(f => f.field))).toEqual([true, undefined, undefined, undefined]);
+  expect(errs).toEqual([]);
+});
+
+test('a foreman ticks what arrived on the On site list only, and adds material the crew had to get', async ({ page }) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  const F = await fixtures(page);
+  await open(page, foreman(F));
+  await page.locator('#grid .tile', { hasText: 'Alpha Clinic' }).click();
+  const mat = page.locator('#fmMat');
+  await expect(mat.locator('.g-order [data-fmrcv]')).toHaveCount(0);                  // the Order list (what RFQs are made from) can't be ticked
+  await expect(mat.locator('.g-onsite .gn')).toHaveText('0 of 1 here');
+  await mat.locator('.g-onsite [data-fmrcv="m3"]').check();
+  await expect(mat.locator('.g-onsite .gn')).toHaveText('1 of 1 here');
+  await expect(mat.locator('.g-onsite .fmgot')).toContainText('Here');
+  // material the crew had to get
+  await mat.locator('#fbAdd').click();                                                // nothing typed: nothing sent
+  await mat.locator('#fbDesc').fill('3/4 in copper 90'); await mat.locator('#fbQty').fill('12'); await mat.locator('#fbFrom').fill('Supply House');
+  await mat.locator('#fbAdd').click();
+  await expect(mat.locator('.fmbr')).toHaveCount(1);
+  await expect(mat.locator('.fmbr')).toContainText('3/4 in copper 90'); await expect(mat.locator('.fmbr .meta')).toContainText('12 ea · from Supply House');
+  await expect(mat.locator('#fbDesc')).toHaveValue('');
+  let w = await writes(page, 'ws/main/fieldin');
+  expect(w.map(x => x.data.op)).toEqual(['ms', 'ma']);
+  expect(JSON.parse(w[0].data.json)).toEqual({ id: 'm3', on: true });
+  const add = JSON.parse(w[1].data.json);
+  expect([add.desc, add.qty, add.unit, add.from, /^fb[a-z0-9]{4,30}$/.test(add.id)]).toEqual(['3/4 in copper 90', 12, 'ea', 'Supply House', true]);
+  await mat.locator('.fmbr [data-fbdel]').click();                                    // and takes their own line back off
+  await expect(mat.locator('.fmbr')).toHaveCount(0);
+  w = await writes(page, 'ws/main/fieldin');
+  expect([w[2].data.op, JSON.parse(w[2].data.json)]).toEqual(['md', { id: add.id }]);
+  await mat.locator('.g-onsite [data-fmrcv="m3"]').uncheck();
+  await expect(mat.locator('.g-onsite .gn')).toHaveText('0 of 1 here');
+  await noMoney(page, '#drawer');
+  expect(errs).toEqual([]);
+});
+
+test('another feature can add its own kind of foreman entry and its own fields on the field copy', async ({ page }) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  const F = await fixtures(page);
+  await page.addInitScript(() => { window.addEventListener('DOMContentLoaded', () => {
+    Field.ext.zz = (j, d, x) => { (j.zzLog = j.zzLog || []).push([String(d.n).slice(0, 5), x.by, x.office]); return 'a test entry'; };
+    Field.more.push((j, o) => { if (j.zzLog) o.zzLog = j.zzLog; });
+  }); });
+  await open(page, office(F, 'manager', { 'ws/main/field': F.field, 'ws/main/fieldin': {
+    e1: { job: 'job-a', op: 'zz', json: '{"n":"seven"}', by: 'sam@example.com', at: '2026-12-23T11:00:00.000Z' },
+    e2: { job: 'job-a', op: 'yy', json: '{"n":"x"}', by: 'sam@example.com', at: '2026-12-23T12:00:00.000Z' } } }));
+  await expect.poll(async () => (await writes(page, 'ws/main/fieldin')).length).toBe(1);
+  expect((await writes(page, 'ws/main/fieldin')).map(w => w.id)).toEqual(['e1']);       // the unknown kind (yy) stays for an app that knows it
+  expect(await page.evaluate(() => Store.get('job-a').zzLog)).toEqual([['seven', 'sam@example.com', true]]);
+  const fw = await writes(page, 'ws/main/field');
+  expect(JSON.parse(fw[fw.length - 1].data.json).zzLog).toEqual([['seven', 'sam@example.com', true]]);
+  expect(errs).toEqual([]);
+});
+
+test("the office files the foremen's material marks: only On site lines take a tick, and the Order list is untouched", async ({ page }) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  const F = await fixtures(page);
+  const ent = (op, o, n, by = 'sam@example.com') => ({ job: 'job-a', op, json: JSON.stringify(o), by, at: `2026-12-23T1${n}:00:00.000Z` });
+  await open(page, office(F, 'manager', { 'ws/main/field': F.field, 'ws/main/fieldin': {
+    e1: ent('ms', { id: 'm3', on: true }, 1),
+    e2: ent('ms', { id: 'm2', on: true }, 2),                                        // an Order line: refused
+    e3: ent('ma', { id: 'fbabc123', desc: '3/4 in copper 90', qty: 12, unit: 'ea', from: 'Supply House', price: 5, g: 'order' }, 3),
+    e4: ent('ma', { id: 'fbzzz999', desc: 'Hanger rod', qty: 4, unit: 'ea' }, 4, 'lee@example.com'),
+    e5: ent('md', { id: 'fbzzz999' }, 5),                                            // not Sam's line: stays
+    e6: ent('ma', { id: 'bad id', desc: 'x' }, 6),
+    e7: ent('zz', { id: 'x' }, 7) } }));                                             // a kind this version doesn't know: left alone, not cleared
+  await expect.poll(async () => (await writes(page, 'ws/main/fieldin')).length).toBe(6);
+  expect((await writes(page, 'ws/main/fieldin')).map(w => w.id).sort()).toEqual(['e1', 'e2', 'e3', 'e4', 'e5', 'e6']);
+  const j = await page.evaluate(() => { const j = Store.get('job-a'); return { m: j.mlist.map(r => [r.id, r.g, !!r.rcv, r.rcv && r.rcv.by]), b: j.fieldBuys }; });
+  expect(j.m).toEqual([['m1', 'order', false, undefined], ['m2', 'order', false, undefined], ['m3', 'onsite', true, 'sam@example.com']]);
+  expect(j.b.map(b => [b.id, b.desc, b.qty, b.unit, b.from, b.by, b.price, b.g])).toEqual([['fbabc123', '3/4 in copper 90', 12, 'ea', 'Supply House', 'sam@example.com', undefined, undefined], ['fbzzz999', 'Hanger rod', 4, 'ea', '', 'lee@example.com', undefined, undefined]]);
+  const fw = await writes(page, 'ws/main/field'), copy = JSON.parse(fw[fw.length - 1].data.json);
+  expect([copy.mlist[2].rcv.by, copy.fieldBuys.length]).toEqual(['sam@example.com', 2]);       // the foremen's copy follows
+  // the office sees both on the job's Material list
+  await page.evaluate(() => { location.hash = '#job/job-a'; });
+  await expect(page.locator('#bfCard .g-crew')).toHaveCount(1);                       // (the section may be folded shut, so look at what is drawn)
+  await expect(page.locator('#bfCard .g-crew .gt b')).toHaveText('Picked up by the crew');
+  await expect(page.locator('#bfCard .g-onsite .bfgot')).toContainText('On the job');
+  await expect(page.locator('#bfCard .g-order .bfgot')).toHaveCount(0);
+  await expect(page.locator('#bfCard .g-crew .bfr:not(.hd)')).toHaveCount(2);
+  await page.locator('#bfCard .g-crew [data-fbdel="fbzzz999"]').evaluate(el => el.click());
+  expect(await page.evaluate(() => Store.get('job-a').fieldBuys.map(b => b.id))).toEqual(['fbabc123']);
   expect(errs).toEqual([]);
 });

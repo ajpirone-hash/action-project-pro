@@ -185,7 +185,7 @@ async function openForemanReport(j, startId){
   const box = () => $('#pickBox');
   const close = () => { $('#pick').classList.remove('open'); box().style.width = 'min(520px,94%)'; box().classList.remove('rfwin'); render(); renderDrawer(); };
   const head = sub => `<div class="rfhd"><div><div class="rfkick">Foreman's report${sub?' · '+esc(sub):''}</div><h3>${esc(j.name)}</h3><div class="rfmeta">${esc([jnum(j) ? 'Job '+jnum(j) : '', String(j.sv||'').toUpperCase()].filter(Boolean).join(' · '))}</div></div><button type="button" class="btn ghost sm" id="frX" aria-label="Close">✕</button></div>`;
-  const status = r => r.src==='upload' ? ['up','Uploaded'] : r.made ? ['ans','Made'] : r.sent ? ['up','Sent in'] : ['draft','Draft'];   // v1.16 Sent in: a foreman sent it from the foreman login, no PDF made yet
+  const status = r => r.src==='upload' ? ['up','Uploaded'] : r.made ? ['ans','Made'] : r.sent ? ['up','Sent in'] : ['draft','Draft'];   // v1.15 Sent in: a foreman sent it from the foreman login, no PDF made yet
   const sorted = () => j.foremanReports.slice().sort((a,b)=>String(b.week).localeCompare(String(a.week)) || String(b.at).localeCompare(String(a.at)));
   const view = r => { const e = FR.files(j, r).find(x=>JobDocs.ext(x.name)==='pdf'); if(e) LetterView.openFile(j, e); };
   /* saves a PDF to Files; a re-made report replaces its earlier copy */

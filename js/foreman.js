@@ -1,5 +1,5 @@
 /* ==========================================================================
-   v1.16 FOREMEN
+   v1.15 FOREMEN
    A Foreman login sees awarded jobs with no prices, and the Firebase rules enforce it: that login cannot read a job,
    the settings, the Project Manager data, Estimating or the saved price files at all.
 
@@ -35,12 +35,22 @@ const typing = () => { const a = document.activeElement; return !!(a && a.closes
 /* ---------------- what foremen get, and filing what they send ---------------- */
 const Field = window.Field = {
   V: 1,                    // bump when copy() changes what it writes, so an older app never undoes a newer app's copies
-  OPS: ['fr','oi','hrs'],
+  OPS: ['fr','oi','hrs','ms','ma','md'],   // weekly report, open item, hours, material ticked on site, material added, added line taken off
+  /* Hooks for other features (the time sheet):
+     Field.ext.<kind> = (j, d, {by, at, office}) => 'what it was' or ''   files one entry of that kind onto a job. It runs in the office
+       app (office true, j is the real job) and on a foreman's phone (office false, j is the field copy), can run twice for one
+       entry, and must give the same result each time. Never trust d: take only the fields you know, cut to size.
+     Field.more.push((j, o) => { ... })   adds that feature's fields to a job's field copy o. No prices: a foreman reads all of o. */
+  ext: {}, more: [],
+  knows(op){ return this.OPS.includes(op) || (/^[a-z]{2,8}$/.test(String(op)) && typeof this.ext[op]==='function'); },
   docs: new Map(),         // field copies as the server has them: job doc id -> {json, v}
   inbox: new Map(),        // foreman entries not filed yet: id -> {job, op, json, by, at}
   live: false, adopting: false, sent: {},
 
   shown(j){ return !!j && j.bidStatus==='Awarded' && !folderJob(j).completedDate; },
+  /* The foremen a job is assigned to (j.foremen, emails; a change order also goes to its parent job's foremen). It is kept on the
+     field copy as its own field, who, and the Firebase rules let a foreman read a copy only when their email is in it. */
+  who(j){ const top = folderJob(j); return [...new Set([].concat(j.foremen||[], top!==j ? top.foremen||[] : []).map(e=>String(e||'').trim().toLowerCase()).filter(Boolean))].sort(); },
   /* weekly report PDFs and the walkthrough's prints are for the field already; any other file only when the office turns it on */
   auto(j, e){ return e.kind==='foreman' || ((j.walk||{}).prints||[]).includes(e.id); },
   fileOn(j, e){ return e.field===true || (e.field!==false && this.auto(j, e)); },
@@ -56,7 +66,8 @@ const Field = window.Field = {
       if(Array.isArray(r.files) && r.files.length) x.files = r.files.slice();
       FR.secsOf(j, r).forEach(s=>{ if(r[s.k]) x[s.k] = str(r[s.k], 6000); }); return x; });
     if((j.openItems||[]).length) o.openItems = j.openItems.map(x=>pick(x, ['id','kind','text','ans','done','at','by','doneAt','doneBy']));
-    if((j.mlist||[]).length) o.mlist = j.mlist.map(r=>pick(r, ['id','t','desc','unit','qty','g']));
+    if((j.mlist||[]).length) o.mlist = j.mlist.map(r=>{ const x = pick(r, ['id','t','desc','unit','qty','g']); if(r.rcv) x.rcv = pick(r.rcv, ['at','by']); return x; });
+    if((j.fieldBuys||[]).length) o.fieldBuys = j.fieldBuys.map(b=>pick(b, ['id','desc','unit','qty','from','at','by']));
     const c = j.crew;
     if(c && c.set && (c.members||[]).length){
       o.crew = Object.assign(pick(c, ['set','on','days','hrs','wkHrs','otAfter']), {members:c.members.map(m=>pick(m, ['id','name','cls','start','end','hrs','thru','off']))});
@@ -68,15 +79,17 @@ const Field = window.Field = {
     if(j.toolLink && j.toolLink.t) o.toolLink = {t:str(j.toolLink.t,64)};
     const F = (j.docFiles||[]).filter(e=>e && e.url && this.fileOn(j, e));
     if(F.length) o.docFiles = F.map(e=>pick(e, ['id','name','size','kind','at','by','url']));
+    this.more.forEach(f=>{ try{ f(j, o); }catch(e){ console.warn('field copy extra', e); } });
     return o;
   },
   json(j){ return JSON.stringify(this.copy(j)); },
 
   /* ---- one foreman entry onto a job (the office's job, or a foreman's field copy). Returns what it was, or '' ---- */
-  apply(j, e){
+  apply(j, e, office){
     let d = null; try{ d = JSON.parse(e.json); }catch(_){}
-    if(!d || typeof d!=='object' || !this.OPS.includes(e.op)) return '';
+    if(!d || typeof d!=='object' || !this.knows(e.op)) return '';
     const by = str(e.by, 200), at = iso(e.at);
+    if(!this.OPS.includes(e.op)) return String(this.ext[e.op](j, d, {by, at, office:!!office}) || '');
     if(e.op==='fr'){
       const id = str(d.id, 40); if(!/^fr[a-z0-9]{4,30}$/.test(id) || !day(d.week)) return '';
       const L = Array.isArray(j.foremanReports) ? j.foremanReports : (j.foremanReports = []);
@@ -99,6 +112,25 @@ const Field = window.Field = {
       if(!m || !dt || !(h>=0) || h>24 || !Array.isArray(j.labor)) return '';
       return Crew.setCell(j, m, dt, h ? String(h) : '') ? 'crew hours' : '';
     }
+    if(e.op==='ms'){                                   // only a line on the On site list: what the office sent to the job
+      const r = (j.mlist||[]).find(r=>r.id===str(d.id, 60) && r.t!=='sec' && r.g==='onsite'); if(!r) return '';
+      if(d.on){ if(!r.rcv) r.rcv = {at, by}; } else delete r.rcv;
+      return 'material ticked on site';
+    }
+    if(e.op==='ma'){                                   // material the crew had to get. Its own list (j.fieldBuys), apart from the office's lists
+      const id = str(d.id, 40), desc = str(d.desc, 200).trim(), qty = +d.qty; if(!/^fb[a-z0-9]{4,30}$/.test(id) || !desc) return '';
+      const L = Array.isArray(j.fieldBuys) ? j.fieldBuys : (j.fieldBuys = []);
+      let b = L.find(x=>x.id===id);
+      if(b && b.by!==by) return '';
+      if(!b){ if(L.length>=300) return ''; b = {id, at, by}; L.push(b); }
+      b.desc = desc; b.unit = str(d.unit, 12).trim(); b.qty = qty>=0 && qty<=1e6 ? qty : 0; b.from = str(d.from, 80).trim();
+      return 'material the crew had to get';
+    }
+    if(e.op==='md'){                                   // the foreman takes back a line of their own
+      const L = j.fieldBuys||[], i = L.findIndex(x=>x.id===str(d.id, 40) && x.by===by); if(i<0) return '';
+      L.splice(i, 1); if(!L.length) delete j.fieldBuys;
+      return 'a material line taken off';
+    }
     return '';
   },
 
@@ -108,7 +140,7 @@ const Field = window.Field = {
     const ws = Cloud.ws;
     this.un = [
       ws.collection('field').onSnapshot({includeMetadataChanges:true}, snap=>{
-        snap.docChanges().forEach(ch=>{ if(ch.type==='removed') this.docs.delete(ch.doc.id); else { const d = ch.doc.data(); this.docs.set(ch.doc.id, {json:d.json, v:+d.v||0}); } });
+        snap.docChanges().forEach(ch=>{ if(ch.type==='removed') this.docs.delete(ch.doc.id); else { const d = ch.doc.data(); this.docs.set(ch.doc.id, {json:d.json, v:+d.v||0, who:(d.who||[]).join('|')}); } });
         if(!snap.metadata.fromCache && !this.live){ this.live = true; this.sync(); }
       }, e=>console.warn('field copies:', e.message)),
       ws.collection('fieldin').onSnapshot(snap=>{
@@ -121,16 +153,16 @@ const Field = window.Field = {
   sync(){
     if(!cloud() || !Cloud.ready || !Cloud.fresh || !this.live || !Cloud.live.has('jobs') || !Cloud.canEditPM()) return;
     const want = new Map(), ops = [], now = Date.now();
-    Store.jobs.forEach(j=>{ if(this.shown(j)){ try{ want.set(Cloud.enc(j.id), this.json(j)); }catch(e){ console.warn('field copy', j.id, e); } } });
+    Store.jobs.forEach(j=>{ if(this.shown(j)){ try{ want.set(Cloud.enc(j.id), {json:this.json(j), who:this.who(j)}); }catch(e){ console.warn('field copy', j.id, e); } } });
     const calm = id => { const s = this.sent[id] || (this.sent[id] = []); while(s.length && now - s[0] > 60000) s.shift(); if(s.length >= 12) return false; s.push(now); return true; };   // never a write loop
-    want.forEach((json, id)=>{ const cur = this.docs.get(id); if(cur && (cur.json===json || cur.v > this.V)) return; if(json.length > 900000 || !calm(id)) return; ops.push([id, json]); });
+    want.forEach((w, id)=>{ const cur = this.docs.get(id); if(cur && ((cur.json===w.json && cur.who===w.who.join('|')) || cur.v > this.V)) return; if(w.json.length > 900000 || !calm(id)) return; ops.push([id, w]); });
     if(Cloud.canEdit()) this.docs.forEach((cur, id)=>{ if(!want.has(id) && !(cur.v > this.V) && calm(id)) ops.push([id, null]); });
     if(!ops.length) return;
     const by = Cloud.email, at = firebase.firestore.FieldValue.serverTimestamp();
     for(let i=0;i<ops.length;i+=400){
       const b = Cloud.db.batch();
-      ops.slice(i,i+400).forEach(([id, json])=>{ const ref = Cloud.ws.collection('field').doc(id);
-        if(json===null){ b.delete(ref); this.docs.delete(id); } else { b.set(ref, {json, v:this.V, by, at}); this.docs.set(id, {json, v:this.V}); } });
+      ops.slice(i,i+400).forEach(([id, w])=>{ const ref = Cloud.ws.collection('field').doc(id);
+        if(w===null){ b.delete(ref); this.docs.delete(id); } else { b.set(ref, {json:w.json, who:w.who, v:this.V, by, at}); this.docs.set(id, {json:w.json, v:this.V, who:w.who.join('|')}); } });
       b.commit().catch(e=>console.warn('field copies not saved:', e.code || e.message));     // quiet: with the older rules a project manager can't write them
     }
   },
@@ -140,8 +172,9 @@ const Field = window.Field = {
     try{
       const done = [], said = [];
       [...this.inbox].map(([id, e])=>Object.assign({id}, e)).sort(byAt).forEach(e=>{
+        if(!this.knows(e.op)) return;                        // a kind this version doesn't know (a newer app's): leave it for an app that does
         const j = Store.jobs.find(x=>Cloud.enc(x.id)===e.job);
-        if(j && this.shown(j)){ let what = ''; try{ what = this.apply(j, e); }catch(err){ console.warn('foreman entry', err); } if(what) said.push([e.by, what, j.name]); }
+        if(j && this.shown(j)){ let what = ''; try{ what = this.apply(j, e, true); }catch(err){ console.warn('foreman entry', err); } if(what) said.push([e.by, what, j.name]); }
         done.push(e.id); });
       if(said.length){
         Store.save(); render();
@@ -155,7 +188,7 @@ const Field = window.Field = {
 };
 
 /* ---------------- the foreman's own app ---------------- */
-const MLG = [['return','Return','goes back to the supplier'], ['order','Order','still to buy'], ['onsite','On site','on the job now']];
+const MLG = [['return','Return','goes back to the supplier'], ['order','Order','still to buy'], ['onsite','On site','sent to the job. Tick what has arrived']];
 const gOf = r => r.g==='return' || r.g==='onsite' ? r.g : 'order';
 const kb = n => n ? (n>=1048576 ? (n/1048576).toFixed(1)+' MB' : Math.max(1, Math.round(n/1024))+' KB') : '';
 const EDIT_DAYS = 14;        // a foreman can change hours this many days back
@@ -181,7 +214,9 @@ const FM = window.Foreman = {
     };
     const fresh = ()=>{ if(C.fresh) return; C.fresh = true; if(painted){ C.pill(); if(window.JobLink) JobLink.arrive(); } };
     setTimeout(()=>{ paint(); fresh(); }, 8000);                         // no signal: go on with what's saved
-    C.ws.collection('field').onSnapshot({includeMetadataChanges:true}, snap=>{
+    const me = String(C.email||'').toLowerCase();
+    /* only the jobs this foreman is assigned to, and only their own entries: the rules refuse a wider question */
+    C.ws.collection('field').where('who', 'array-contains', me).onSnapshot({includeMetadataChanges:true}, snap=>{
       snap.docChanges().forEach(ch=>{ if(ch.type==='removed') Field.docs.delete(ch.doc.id); else { const d = ch.doc.data(); Field.docs.set(ch.doc.id, {json:d.json, v:+d.v||0}); } });
       const live = !snap.metadata.fromCache;
       if(live || Field.docs.size) paint();
@@ -190,7 +225,7 @@ const FM = window.Foreman = {
       if(!painted) C.login(err.code==='permission-denied' ? "Your login is set up as a foreman, but the app's access rules aren't updated yet. Ask the office to publish them." : 'Could not load your jobs: ' + (err.message||err));
       else toast('Lost the live connection: ' + err.message);
     });
-    C.ws.collection('fieldin').onSnapshot(snap=>{
+    C.ws.collection('fieldin').where('by', '==', me).onSnapshot(snap=>{
       snap.docChanges().forEach(ch=>{ if(ch.type==='removed') Field.inbox.delete(ch.doc.id); else Field.inbox.set(ch.doc.id, ch.doc.data({serverTimestamps:'estimate'})); });
       if(painted) this.rebuild();
     }, e=>console.warn('foreman entries:', e.message));
@@ -246,7 +281,7 @@ const FM = window.Foreman = {
   grid(){
     const J = this.jobs(), g = $('#grid');
     g.innerHTML = J.length ? J.map(j=>this.tile(j)).join('')
-      : `<div class="empty">${query.trim() ? 'No jobs match that.' : Cloud.fresh ? 'No jobs here yet. Awarded jobs show up as soon as the office has the app open.' : 'Checking for your jobs…'}</div>`;
+      : `<div class="empty">${query.trim() ? 'No jobs match that.' : Cloud.fresh ? 'No jobs assigned to you yet. The office picks which jobs you see.' : 'Checking for your jobs…'}</div>`;
     g.querySelectorAll('.tile').forEach(el=>{ el.onclick = ()=>openJob(el.dataset.id); el.onkeydown = e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); openJob(el.dataset.id); } }; });
   },
   render(){
@@ -298,13 +333,39 @@ const FM = window.Foreman = {
       <div class="crfoot">You can change hours for the last ${EDIT_DAYS} days. The office sees every change.</div></div></div>`;
   },
   material(j){
-    const L = j.mlist||[]; if(!L.some(r=>r.t!=='sec')) return '';
-    return `<div class="card"><h4>Material list</h4><div class="mlgs">${MLG.map(([k, t, s])=>{ const rs = L.filter(r=>gOf(r)===k), n = rs.filter(r=>r.t!=='sec').length; if(!n) return '';
+    const L = j.mlist||[], B = j.fieldBuys||[], mine = typeof Cloud!=='undefined' ? Cloud.email : '';
+    const groups = MLG.map(([k, t, s])=>{ const rs = L.filter(r=>gOf(r)===k), its = rs.filter(r=>r.t!=='sec'), n = its.length; if(!n) return '';
+      const tick = k==='onsite', got = its.filter(r=>r.rcv).length;      // only the On site list (what the office sent) can be ticked
       let no = 0;
-      return `<details class="mlg g-${k}" ${k==='return'?'':'open'}><summary><span class="gt"><b>${t}</b><span class="gs">${s}</span></span><span class="gn">${n} line${n===1?'':'s'}</span></summary>
-        <div class="mlgb"><div class="bftable ml fmml"><div class="bfr hd"><span class="no">#</span><span>Description</span><span>Unit</span><span class="r">Qty</span></div>
+      return `<details class="mlg g-${k}" ${k==='return'?'':'open'}><summary><span class="gt"><b>${t}</b><span class="gs">${s}</span></span><span class="gn">${tick ? `${got} of ${n} here` : `${n} line${n===1?'':'s'}`}</span></summary>
+        <div class="mlgb"><div class="bftable ml fmml ${tick?'fmtick':''}"><div class="bfr hd"><span class="no">${tick?'Here':'#'}</span><span>Description</span><span>Unit</span><span class="r">Qty</span></div>
         ${rs.map(r=>r.t==='sec' ? `<div class="bfr fmsec"><span class="no"></span><b>${esc(r.desc)}</b></div>`
-          : `<div class="bfr"><span class="no">${++no}</span><span class="fmtxt">${esc(r.desc)}</span><span class="fmtxt">${esc(r.unit||'')}</span><span class="fmtxt qty">${esc(r.qty??'')}</span></div>`).join('')}</div></div></details>`; }).join('')}</div></div>`;
+          : `<div class="bfr ${r.rcv?'got':''}">${tick ? `<label class="fmrc"><input type="checkbox" data-fmrcv="${esc(r.id)}" ${r.rcv?'checked':''} aria-label="On the job: ${esc(r.desc)}"></label>` : `<span class="no">${++no}</span>`}<span class="fmtxt">${esc(r.desc)}${r.rcv ? `<span class="fmgot">Here ${fdate(String(r.rcv.at||'').slice(0,10))}${r.rcv.by?' · '+esc(who(r.rcv.by)):''}</span>` : ''}</span><span class="fmtxt">${esc(r.unit||'')}</span><span class="fmtxt qty">${esc(r.qty??'')}</span></div>`).join('')}</div></div></details>`; }).join('');
+    const d = this.fb[j.id] || {};
+    return `<div class="card fmedit" id="fmMat"><h4>Material list</h4>${groups ? `<div class="mlgs">${groups}</div>` : '<div class="bfempty sm">The office hasn\'t put a material list on this job yet.</div>'}
+      <div class="fmbuy"><div class="fmbh"><b>Material we had to get</b><span class="gs">picked up or bought for this job, not on the lists above. The office sees it.</span></div>
+        ${B.map(b=>`<div class="fmbr"><div class="m"><span class="fmbd">${esc(b.desc)}</span><span class="meta">${esc(b.qty??'')} ${esc(b.unit||'')}${b.from?' · from '+esc(b.from):''} · ${fdate(String(b.at||'').slice(0,10))}${b.by?' · '+esc(who(b.by)):''}</span></div>${b.by===mine ? `<button type="button" class="bfx" data-fbdel="${esc(b.id)}" aria-label="Take off: ${esc(b.desc)}">✕</button>` : ''}</div>`).join('')}
+        <div class="fmbf"><input class="bfin" id="fbDesc" maxlength="200" placeholder="What you got" aria-label="What you got" value="${esc(d.desc||'')}">
+          <input class="bfin" id="fbQty" inputmode="decimal" maxlength="9" placeholder="Qty" aria-label="Quantity" value="${esc(d.qty||'')}">
+          <input class="bfin" id="fbUnit" maxlength="12" placeholder="Unit" aria-label="Unit" value="${esc(d.unit==null ? 'ea' : d.unit)}">
+          <input class="bfin" id="fbFrom" maxlength="80" placeholder="Where from (optional)" aria-label="Where from" value="${esc(d.from||'')}">
+          <button type="button" class="btn primary" id="fbAdd">Add</button></div></div></div>`;
+  },
+  fb: {},                                             // the add row as typed so far, by job, so a redraw doesn't wipe it
+  wireMaterial(j){
+    const box = $('#fmMat'); if(!box) return;
+    box.querySelectorAll('[data-fmrcv]').forEach(c=>c.onchange = ()=>{ this.send(j, 'ms', {id:c.dataset.fmrcv, on:c.checked}); toast(c.checked ? 'Marked on the job' : 'Mark taken off'); });
+    box.querySelectorAll('[data-fbdel]').forEach(b=>b.onclick = ()=>this.send(j, 'md', {id:b.dataset.fbdel}));
+    const f = k => $('#fb' + k), read = () => ({desc:f('Desc').value, qty:f('Qty').value, unit:f('Unit').value, from:f('From').value});
+    ['Desc','Qty','Unit','From'].forEach(k=>{ f(k).oninput = ()=>{ this.fb[j.id] = read(); }; f(k).onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#fbAdd').click(); } }; });
+    $('#fbAdd').onclick = ()=>{
+      const v = read(), desc = v.desc.trim(), qty = parseFloat(String(v.qty).replace(/,/g,''));
+      if(!desc){ toast('Type what you got first.'); return f('Desc').focus(); }
+      if(v.qty.trim() && !(qty>=0)){ toast('Qty needs to be a number.'); return f('Qty').focus(); }
+      delete this.fb[j.id]; $('#fbAdd').focus();                                 // focus off the boxes, so the page redraws with the new line
+      this.send(j, 'ma', {id:'fb' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), desc, qty:qty>=0 ? qty : 0, unit:v.unit.trim(), from:v.from.trim()});
+      toast('Added. The office sees it.');
+    };
   },
   files(j){
     const L = (j.docFiles||[]).slice().sort((a,b)=>String(b.at||'').localeCompare(String(a.at||'')));
@@ -325,7 +386,7 @@ const FM = window.Foreman = {
     $('#dClose').onclick = closeJob;
     $('#fmReport').onclick = ()=>this.report(j);
     JobChat.wire(j);
-    this.wireItems(j); this.wireCrew(j);
+    this.wireItems(j); this.wireMaterial(j); this.wireCrew(j);
   },
   wireItems(j){
     const box = $('#fmOi'); if(!box) return;
@@ -434,6 +495,37 @@ if(typeof render==='function' && typeof renderDrawer==='function'){
     return r;
   };
 }
+
+/* Office: which jobs a foreman is assigned to. Picked from Rates & settings > People (Jobs, next to a foreman). The choice is saved
+   on each job (j.foremen) and travels to the field copy, where the Firebase rules read it. */
+window.FieldAssign = {
+  jobs(){ return Store.jobs.filter(j=>Field.shown(j) && folderJob(j)===j).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''))); },   // change orders follow their job
+  has(j, em){ return (j.foremen||[]).some(e=>String(e).toLowerCase()===em); },
+  count(em){ em = String(em).toLowerCase(); return this.jobs().filter(j=>this.has(j, em)).length; },
+  open(email){
+    const em = String(email).toLowerCase(), J = this.jobs();
+    return new Promise(done=>{
+      const close = ()=>{ $('#pick').classList.remove('open'); $('#pick').onclick = null; done(); };
+      $('#pickBox').innerHTML = `<h3>Jobs for ${esc(who(em))}</h3>
+        <div class="note">${esc(em)} sees only the jobs ticked here, with no prices. Awarded jobs that aren't completed are listed. A job's change orders come with it.</div>
+        ${J.length ? `<div class="fmasg" id="fmAsg">${J.map(j=>`<label class="fmasr"><input type="checkbox" value="${esc(j.id)}" ${this.has(j, em)?'checked':''}><span><b>${esc(j.name||'Job')}</b><span class="meta">${esc([j.jobNo ? 'Job ' + j.jobNo : '', j.sv, j.customer].filter(Boolean).join(' · '))}</span></span></label>`).join('')}</div>`
+          : '<div class="njempty">No awarded jobs yet. Come back here after a bid is marked Awarded.</div>'}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px"><button class="btn" id="fmAsgX">${J.length?'Cancel':'Close'}</button>${J.length?'<button class="btn primary" id="fmAsgOk">Save</button>':''}</div>`;
+      $('#pick').style.width = '';
+      $('#pick').classList.add('open');
+      $('#pick').onclick = e=>{ if(e.target.id==='pick') close(); };
+      $('#fmAsgX').onclick = close;
+      if(J.length) $('#fmAsgOk').onclick = ()=>{
+        let n = 0;
+        document.querySelectorAll('#fmAsg input').forEach(c=>{ const j = Store.get(c.value); if(!j || this.has(j, em)===c.checked) return;
+          const L = (j.foremen||[]).filter(e=>String(e).toLowerCase()!==em); if(c.checked) L.push(em);
+          if(L.length) j.foremen = L; else delete j.foremen; n++; });
+        if(n){ changed(); toast(`${who(em)} now sees ${this.count(em)} job${this.count(em)===1?'':'s'}`); }
+        close();
+      };
+    });
+  }
+};
 
 /* Office: the switch on a file in the job's Files card that lets foremen open it (awarded jobs, people who can edit). */
 const Share = window.FieldShare = {

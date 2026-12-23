@@ -7,10 +7,12 @@
      delay   ms until the server answers; -1 = no signal (it never answers)
    window.__fb.writes collects every write the app sends: {path, id, data|null}.
    window.__fb.reads collects every place the app asks to read (a collection path, or collection/doc for one doc).
-   window.__fb.deny: collection paths the "rules" refuse, e.g. ['ws/main/jobs']. Reading one fails with permission-denied. */
+   window.__fb.deny: collection paths the "rules" refuse, e.g. ['ws/main/jobs']. Reading one fails with permission-denied.
+   A read with .where(field, '==' | 'array-contains', value) gets only the matching docs and is recorded as 'path?field op value'.
+   window.__fb.must: {'ws/main/field': 'who array-contains sam@example.com'} = the "rules" refuse that collection unless asked that way. */
 (function(){
   const F = window.__fb = Object.assign({user:null, cache:{}, server:{}, delay:0, writes:[], reads:[], deny:[]}, window.__fb || {});
-  const denied = path => (F.deny||[]).includes(path), no = () => Object.assign(new Error('Missing or insufficient permissions.'), {code:'permission-denied'});
+  const deniedBy = (path, asked) => (F.deny||[]).includes(path) || !!((F.must||{})[path] && (F.must||{})[path]!==asked), no = () => Object.assign(new Error('Missing or insufficient permissions.'), {code:'permission-denied'});
   const clone = o => JSON.parse(JSON.stringify(o || {}));
   const docSnap = (id, data, pending) => ({id, exists: data!==undefined, data: () => data, metadata: {hasPendingWrites: !!pending}, ref: null});
   const listeners = {};          // path -> [fn]
@@ -20,12 +22,17 @@
     Object.keys(from).forEach(id=>{ if(!(id in to)) ch.push({type:'removed', doc:docSnap(id, from[id])}); });
     return {metadata:{fromCache}, docs:Object.keys(to).map(id=>docSnap(id, to[id])), docChanges:()=>ch, forEach(fn){ this.docs.forEach(fn); }, size:Object.keys(to).length, empty:!Object.keys(to).length};
   }
-  function query(path){
+  function query(path, wh){
+    wh = wh || [];
+    const asked = wh.map(w=>w.join(' ')).join('&'), name = path + (asked ? '?' + asked : '');
+    const ok = d => wh.every(([f, op, v])=> op==='array-contains' ? Array.isArray(d[f]) && d[f].includes(v) : op==='==' ? d[f]===v : true);
+    const clone = o => { const c = JSON.parse(JSON.stringify(o || {})); if(wh.length) Object.keys(c).forEach(id=>{ if(!ok(c[id])) delete c[id]; }); return c; };
+    const denied = p => deniedBy(p, asked);
     const q = {
-      orderBy: () => q, limit: () => q, limitToLast: () => q, where: () => q,
+      orderBy: () => q, limit: () => q, limitToLast: () => q, where: (f, op, v) => query(path, wh.concat([[f, op, v]])),
       onSnapshot(a, b, c){
         const next = typeof a==='function' ? a : b, fail = typeof a==='function' ? b : c;
-        F.reads.push(path);
+        F.reads.push(name);
         if(denied(path)){ setTimeout(()=>{ if(fail) fail(no()); }, 10); return ()=>{}; }
         const cached = clone(F.cache[path]), has = Object.keys(cached).length > 0;
         let shown = {}, off = false;
@@ -36,7 +43,7 @@
         (listeners[path] = listeners[path] || []).push(live);
         return ()=>{ off = true; };
       },
-      async get(){ F.reads.push(path); if(denied(path)) throw no(); if(F.delay < 0) return colSnap(path, {}, clone(F.cache[path]), true); return colSnap(path, {}, clone(F.server[path]), false); },
+      async get(){ F.reads.push(name); if(denied(path)) throw no(); if(F.delay < 0) return colSnap(path, {}, clone(F.cache[path]), true); return colSnap(path, {}, clone(F.server[path]), false); },
       doc(id){ return docRef(path, id || ('auto' + Math.random().toString(36).slice(2))); },
       async add(data){ const r = this.doc(); await r.set(data); return r; }
     };
@@ -48,7 +55,7 @@
       id, path: full,
       collection: name => query(full + '/' + name),
       async get(opts){
-        F.reads.push(full); if(denied(path)) throw no();
+        F.reads.push(full); if(deniedBy(path)) throw no();
         const src = opts && opts.source, c = (F.cache[path]||{})[id], s = (F.server[path]||{})[id];
         if(src==='cache'){ if(c===undefined) throw Object.assign(new Error('not in cache'), {code:'unavailable'}); return Object.assign(docSnap(id, c), {ref:r}); }
         if(F.delay < 0){ if(src==='server' || c===undefined) throw Object.assign(new Error('offline'), {code:'unavailable'}); return Object.assign(docSnap(id, c), {ref:r}); }
