@@ -221,7 +221,8 @@ const FM = window.Foreman = {
     setTimeout(()=>{ paint(); fresh(); }, 8000);                         // no signal: go on with what's saved
     const me = String(C.email||'').toLowerCase();
     /* only the jobs this foreman is assigned to, and only their own entries: the rules refuse a wider question */
-    C.ws.collection('field').where('who', 'array-contains', me).onSnapshot({includeMetadataChanges:true}, snap=>{
+    const all = !!(window.ViewAs && ViewAs.all());       // v1.16: the owner viewing "All foreman jobs" (js/view-as.js). A real foreman never gets here.
+    (all ? C.ws.collection('field') : C.ws.collection('field').where('who', 'array-contains', me)).onSnapshot({includeMetadataChanges:true}, snap=>{
       snap.docChanges().forEach(ch=>{ if(ch.type==='removed') Field.docs.delete(ch.doc.id); else { const d = ch.doc.data(); Field.docs.set(ch.doc.id, {json:d.json, v:+d.v||0}); } });
       const live = !snap.metadata.fromCache;
       if(live || Field.docs.size) paint();
@@ -230,7 +231,7 @@ const FM = window.Foreman = {
       if(!painted) C.login(err.code==='permission-denied' ? "Your login is set up as a foreman, but the app's access rules aren't updated yet. Ask the office to publish them." : 'Could not load your jobs: ' + (err.message||err));
       else toast('Lost the live connection: ' + err.message);
     });
-    C.ws.collection('fieldin').where('by', '==', me).onSnapshot(snap=>{
+    (all ? C.ws.collection('fieldin') : C.ws.collection('fieldin').where('by', '==', me)).onSnapshot(snap=>{
       snap.docChanges().forEach(ch=>{ if(ch.type==='removed') Field.inbox.delete(ch.doc.id); else Field.inbox.set(ch.doc.id, ch.doc.data({serverTimestamps:'estimate'})); });
       if(painted) this.rebuild();
     }, e=>console.warn('foreman entries:', e.message));

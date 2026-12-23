@@ -194,6 +194,7 @@ const Cloud = {
       this.role = roleKey(m.data().role);
       if(m.data().mustChange && this.role!=='reader') await this.choosePassword(u, m.ref);
     }
+    if(window.ViewAs) ViewAs.enter(this);            // v1.16: the owner may be looking at the app as another title (js/view-as.js). From here on nothing is saved.
     this.login('Loading jobs…', true);
     this.ws = this.db.collection('ws').doc(CLOUD_CONFIG.workspace || 'main');
     if(this.role==='foreman') return Foreman.start();   // v1.15: a foreman loads the field copies only (js/foreman.js). The rules refuse everything else.
@@ -341,7 +342,7 @@ const Cloud = {
   /* ---------- header bits ---------- */
   pill(){
     const p = $('#syncPill'); if(!p) return;
-    const [cls, txt] = !navigator.onLine ? ['off','Offline · will sync'] : !this.fresh ? ['busy','Checking for updates…'] : this.pending ? ['busy','Saving…'] : this.failed ? ['off','Not saved'] : ['ok', this.canEdit()?'Saved · live':this.canEditPM()?'Live · project manager edits':this.role==='foreman'?'Live':'Live · view only'];
+    const [cls, txt] = !navigator.onLine ? ['off','Offline · will sync'] : !this.fresh ? ['busy','Checking for updates…'] : window.ViewAs && ViewAs.on() ? ['busy','Viewing · not saving'] : this.pending ? ['busy','Saving…'] : this.failed ? ['off','Not saved'] : ['ok', this.canEdit()?'Saved · live':this.canEditPM()?'Live · project manager edits':this.role==='foreman'?'Live':'Live · view only'];
     p.className = 'syncpill '+cls; p.textContent = txt;
   },
   header(){
@@ -539,7 +540,9 @@ if(Cloud.on){
   $('#lEmail').onkeydown = e=>{ if(e.key==='Enter') $('#lPass').focus(); };
   $('#lPass').onkeydown = e=>{ if(e.key==='Enter') Cloud.doSignIn(); };
   $('#lReset').onclick = e=>{ e.preventDefault(); Cloud.doReset(); };
-  $('#btnAccount').onclick = async ()=>{ if(await askSure('Sign out?', `You're signed in as ${Cloud.email}.`, 'Sign out')) Cloud.auth.signOut(); };
+  $('#btnAccount').onclick = async ()=>{
+    if(window.ViewAs && ViewAs.owner()) return ViewAs.menu();          // v1.16: the owner's name opens the views and Sign out
+    if(await askSure('Sign out?', `You're signed in as ${Cloud.email}.`, 'Sign out')) Cloud.auth.signOut(); };
   $('#cbImport').onclick = ()=>$('#fileImport').click();
   Cloud.start();
 } else {
