@@ -148,7 +148,7 @@ test('hours typed on the time sheet go into Labor hours as typed: straight time 
   expect((await labor(page)).filter(x => x.startsWith('12-16'))).toEqual(['12-16 Pat Example ST 10 m1']);
   await fits(page);
   // back on the Labor tab the same hours are in the list
-  await page.locator('#tsWin [data-ts="close"]').click();
+  await page.locator('#tsWin .tsclose').click();
   await expect(page.locator('#tsWin')).toBeHidden();
   await expect(page.locator('#drawer [data-log="lab"]')).toContainText('Lee Madeup');
   expect(errs).toEqual([]);
@@ -204,7 +204,7 @@ test('Fill 8s fills only the empty weekday boxes up to today, and Add people put
   await expect(box(page, 'pat example', '14')).toHaveValue('8');
   expect((await labor(page)).length).toBe(7);
   // a job with nobody on it starts with Add people
-  await page.locator('#tsWin [data-ts="close"]').click();
+  await page.locator('#tsWin .tsclose').click();
   await page.evaluate(() => { openJob('j2'); });
   await openSheet(page);
   await expect(page.locator('#tsWin .tsempty')).toContainText('Nobody is on this job yet');
@@ -296,7 +296,7 @@ test('sending opens the person\'s own mail with both addresses and is marked as 
   expect(await page.evaluate(() => window.__copied)).toBe('office@example.com, service@example.com');
   // last week's sheet with hours and no email shows on the Labor tab
   await page.locator('#tsWin [data-ts="sendx"]').click();
-  await page.locator('#tsWin [data-ts="close"]').click();
+  await page.locator('#tsWin .tsclose').click();
   await page.evaluate(() => { const j = Store.get('j1'); j.labor.push({ date: '2026-12-09', cls: 'Foreman', employee: 'Pat Example', timeType: 'Straight Time', hours: 8, notes: '', crew: 'm1' }); renderDrawer(); });
   await expect(page.locator('#crewPanel .crts')).toContainText("Last week's time sheet");
   await page.locator('#crewPanel .crts button').click();
@@ -308,7 +308,7 @@ test('Rates & settings takes the blank form and the addresses, and refuses a fil
   await openSheet(page);
   await expect(page.locator('#tsWin .tswarn')).toContainText('has not been uploaded yet');
   await expect(page.locator('#tsWin [data-ts="send"]')).toBeDisabled();
-  await page.locator('#tsWin [data-ts="close"]').click();
+  await page.locator('#tsWin .tsclose').click();
   await page.evaluate(() => { closeJob(); document.querySelector('#btnSettings').onclick(); });
   const B = page.locator('#tsBox');
   await expect(B).toContainText('Upload the blank');

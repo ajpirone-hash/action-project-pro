@@ -2,3 +2,8 @@
 html.jobopen,html.jobopen body{overflow:hidden;overscroll-behavior:none}
 .drawer .db{overscroll-behavior:contain}
 html.touch .drawer.open{will-change:transform}
+/* v1.17: while a job page is drawn again it is kept as tall as it was, so the scroll position still fits and the page does not jump (holdScroll in js/ui-core.js).
+   Chrome's own "keep what is on screen in view" is off for the job page: it can't follow cards that are all replaced, and moved the page down after a redraw.
+   iPhone and iPad never had it, so every browser now does the same thing. */
+.drawer .db{overflow-anchor:none}
+.drawer .db.holding::after{content:"";display:block;flex:none;height:var(--hold,0px)}

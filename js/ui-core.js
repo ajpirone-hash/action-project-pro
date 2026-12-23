@@ -686,11 +686,22 @@ function familyTabs(j){
   return `<div class="jtabs"><div class="jscroll">${tab(P,'Main job','')}${kids.map((k,i)=>tab(k,`CO ${i+1}`,k.name)).join('')}</div>
     <span class="jsum">Revised <b>${money(totals(P).revised)}</b></span></div>`;
 }
+/* v1.17 A redraw must not move the job page. While the page is being drawn again it is shorter for a moment: cards are added
+   after this function (Buyout & field, the job's sections), and answer boxes get their full height last. A browser moves a scroll
+   position that no longer fits, so the page used to jump back up to one spot (iPhone and iPad), or down (Chrome, which tries to keep
+   what is on screen in view while the cards arrive; that is now off for the job page in css/job-open.css). holdScroll() keeps the
+   page as tall as it was until everything is drawn. db: the scrolling part. tall: how tall the page was before the redraw. */
+function holdScroll(db, tall){
+  if(!db || !(tall > 0)) return;
+  db.style.setProperty('--hold', tall + 'px'); db.classList.add('holding');               // css/job-open.css: an empty block that tall after the last card
+  queueMicrotask(()=>{ db.classList.remove('holding'); db.style.removeProperty('--hold'); });   // runs when the redraw is done, before anything is shown
+}
 function renderDrawer(){
   const j = Store.get(openId); if(!j) return closeJob();
   const c = sColor(shownStatus(j)), t = totals(j), awarded = j.bidStatus==='Awarded';
   const folder = FileLayer.folderPath(j);
-  const keepScroll = $('#drawer .db') ? $('#drawer .db').scrollTop : 0;
+  const oldDb = $('#drawer .db'), sameJob = !!oldDb && oldDb._job===j.id;       // another job opens at the top, not where the last one was left
+  const keepScroll = sameJob ? oldDb.scrollTop : 0, wasTall = sameJob ? oldDb.scrollHeight : 0;
   $('#drawer').style.setProperty('--c', c);
   $('#drawer').innerHTML = `
   <div class="dh"><div><div class="sv"><button class="idbtn" id="dIdBtn" type="button" aria-haspopup="menu" title="${jnum(j)?'Job number':'SV number'}: tap for options">${idHTML(j)}<span class="idcaret">▾</span></button> ${j.federal?'<span class="pill fed">Federal</span>':''}</div><h2>${esc(j.name)}</h2></div>
@@ -760,7 +771,8 @@ function renderDrawer(){
         : `<button class="btn" id="dMakeCO">↪ Add as change order to another job</button>`}
       <button class="btn" id="dDelete" style="color:var(--lost);border-color:#efc4bf">🗑 Delete this job</button></div>
   </div>`;
-  $('#drawer .db').scrollTop = keepScroll;
+  const newDb = $('#drawer .db'); newDb._job = j.id;
+  if(keepScroll){ holdScroll(newDb, wasTall); newDb.scrollTop = keepScroll; }
 
   $('#dClose').onclick = closeJob;
   FollowUp.datalist();

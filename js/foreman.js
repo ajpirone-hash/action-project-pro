@@ -382,13 +382,36 @@ const FM = window.Foreman = {
         <div class="njact"><a class="btn sm" href="${esc(e.url)}" target="_blank" rel="noopener" aria-label="Open ${esc(e.name)}">Open</a></div></div>`).join('')
         : `<div class="njempty">No files for the field on this job yet. The office picks which prints and files show here.</div>`}</div></div>`;
   },
+  /* v1.17: a redraw of the job that is already open keeps its scrolling part and changes only what is inside it, so the page stays where
+     the foreman left it and nothing here sets the scroll position. Before, every redraw built a new scrolling part and put the old
+     position back by script, while the answer boxes under Open items were still one line tall: the page was shorter for that moment,
+     so it jumped back up to one spot. A job also opened where the last one was left. holdScroll (js/ui-core.js) keeps the page as
+     tall as it was while the cards are swapped. A redraw that would change nothing is skipped. */
   drawer(){
     const j = Store.get(openId); if(!j) return closeJob();
-    const D = $('#drawer'), keep = $('#drawer .db') ? $('#drawer .db').scrollTop : 0;
+    const D = $('#drawer');
+    const head = `<div><div class="sv">${idHTML(j, '')}</div><h2>${esc(j.name)}</h2></div><button class="btn" id="dClose">Close</button>`;
+    const body = `${this.info(j)}${this.actions(j)}<div id="bfCard" class="fmstack">${this.openItems(j)}${this.material(j)}</div>${this.crew(j)}${this.files(j)}${chatCard(j)}`;
     D.style.setProperty('--c', sColor('Awarded'));
-    D.innerHTML = `<div class="dh"><div><div class="sv">${idHTML(j, '')}</div><h2>${esc(j.name)}</h2></div><button class="btn" id="dClose">Close</button></div>
-      <div class="db fmdb">${this.info(j)}${this.actions(j)}<div id="bfCard" class="fmstack">${this.openItems(j)}${this.material(j)}</div>${this.crew(j)}${this.files(j)}${chatCard(j)}</div>`;
-    $('#drawer .db').scrollTop = keep;
+    let dh = D.querySelector(':scope > .dh'), db = D.querySelector(':scope > .db.fmdb');
+    const same = !!(dh && db && db._job===j.id);
+    if(same && D.classList.contains('open') && db._html===body && dh._html===head) return;   // the open job, and nothing changed: leave the page alone
+    if(same){
+      const grp = {};                                                           // the groups stay open or closed the way they were left
+      db.querySelectorAll('details.mlg').forEach(d=>{ const k = (/\bg-(\w+)/.exec(d.className) || [])[1]; if(k) grp[k] = d.open; });
+      if(dh._html!==head) dh.innerHTML = head;
+      holdScroll(db, db.scrollHeight);
+      db.innerHTML = body;
+      db.querySelectorAll('details.mlg').forEach(d=>{ const k = (/\bg-(\w+)/.exec(d.className) || [])[1]; if(k in grp) d.open = grp[k]; });
+      this.wire(j);
+    } else {
+      D.innerHTML = `<div class="dh">${head}</div><div class="db fmdb">${body}</div>`;   // another job: a new page, at the top
+      dh = D.querySelector(':scope > .dh'); db = D.querySelector(':scope > .db.fmdb'); db._job = j.id;
+      this.wire(j);
+    }
+    dh._html = head; db._html = body;
+  },
+  wire(j){
     $('#dClose').onclick = closeJob;
     $('#fmReport').onclick = ()=>this.report(j);
     JobChat.wire(j);
