@@ -12,7 +12,7 @@ const PMB = window.PMB = {
   d(j){ const p = PM.data(j); p.bills = p.bills||[]; return p; },
   list(j){ return this.d(j).bills.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || String(b.id).localeCompare(String(a.id))); },
   tot(b){ return PM.r2((b.lines||[]).reduce((t,l)=>t+(+l.amt||0),0)); },
-  blankLine(j, prev){ return {job: jnum(j) || j.sv || '', phase:'', pct:'', amt:'', final:'', billTo: prev ? prev.billTo : '', po: prev ? prev.po : ''}; },
+  blankLine(j, prev){ return {job: jnum(j) || j.sv || '', phase:'', pct:'', amt:'', final:'', billTo: (prev && prev.billTo) || j.customer || '', po: prev ? prev.po : ''}; },
   fresh(j){
     const last = this.list(j)[0], lastLine = last && (last.lines||[]).slice().reverse().find(l=>l.billTo||l.po);
     return {id:PM.rid(), date:today(), forPM: last ? last.forPM : '', by: last ? last.by : '', name: j.name||'', comments:'', status:'Draft', sentDate:'',

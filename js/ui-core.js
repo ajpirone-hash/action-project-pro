@@ -55,9 +55,13 @@ function renderKPIs(){
   const won = by('Awarded'), lost = by('Lost'), sent = by('Bid Sent');
   const decided = won.length + lost.length;
   const backlog = won.reduce((a,j)=>a+totals(j).remaining,0);
-  $('#kpis').innerHTML = [
-    ['Estimating', by('Estimating').length, 'bids being worked up'],
-  ].map(([l,v,s])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+  // v1.15: a second box, "Waiting on an answer". A tap on either box shows those bids, most urgent first.
+  $('#kpis').innerHTML = FollowUp.kpis(J).map(([l,v,s,k])=>`<div class="kpi kpigo" role="button" tabindex="0" data-kpi="${k}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+  $('#kpis').querySelectorAll('[data-kpi]').forEach(el=>{
+    const go = ()=>{ if(el.dataset.kpi==='wait'){ filter = 'Bid Sent'; sortBy = 'waiting'; } else { filter = 'Estimating'; sortBy = J.some(j=>FollowUp.dueIn(j)!==null) ? 'due' : 'recent'; }
+      if(typeof PM!=='undefined' && document.body.classList.contains('pmon')) PM.hide(); render(); };
+    el.onclick = go; el.onkeydown = e=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); go(); } };
+  });
 }
 
 function renderBar(){
@@ -67,8 +71,8 @@ function renderBar(){
   chips.splice(5, 0, [DONE_STATUS.k, DONE_STATUS.c, cnt('Completed')]);   // right after Awarded
   $('#bar').innerHTML = chips.map(([k,c,n])=>`<button class="chip ${filter===k?'on':''}" data-f="${k}">${c?`<span class="dot" style="background:${c}"></span>`:''}${k}<span class="n">${n}</span></button>`).join('')
     + `<button class="chip trashchip ${filter==='Trash'?'on':''}" data-f="Trash">🗑 Recently deleted<span class="n">${Store.trash.length}</span></button>`
-    + `<input class="search" id="q" placeholder="Search name, SV # or job #" value="${esc(query)}">`
-    + `<select class="sort" id="sort"><option value="recent">Newest first</option><option value="value">Bid value</option><option value="name">Job name</option><option value="priority">Priority</option></select>`;
+    + `<input class="search" id="q" placeholder="Search name, number, customer, notes, files" title="Looks at job name, SV #, job #, customer, location, description, notes and file names" value="${esc(query)}">`
+    + `<select class="sort" id="sort"><option value="recent">Newest first</option><option value="value">Bid value</option><option value="name">Job name</option><option value="priority">Priority</option><option value="waiting">Waiting longest</option><option value="due">Bid due soonest</option></select>`;
   $('#sort').value = sortBy;
   $('#bar').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{filter=b.dataset.f; render();});
   $('#q').oninput = e=>{query=e.target.value; renderGrid();};
@@ -80,13 +84,14 @@ function visibleJobs(){
   if(filter==='Active') J = J.filter(j=>['Estimating','Bid Sent','Awarded'].includes(shownStatus(j)));
   else if(filter!=='All') J = J.filter(j=>shownStatus(j)===filter);
   const q = query.trim().toLowerCase();
-  if(q) J = J.filter(j=>(j.name+' '+j.sv+' '+jnum(j)).toLowerCase().includes(q));
+  if(q) J = J.filter(j=>FollowUp.match(j, q));                       // v1.15: also customer, location, description, notes, file names
   const pr = {High:0,Normal:1,Low:2};
   const cmp = {
     recent:(a,b)=>(b.startDate||'').localeCompare(a.startDate||''),
     value:(a,b)=>(+b.bidTotal||0)-(+a.bidTotal||0),
     name:(a,b)=>a.name.localeCompare(b.name),
     priority:(a,b)=>(pr[a.priority]??1)-(pr[b.priority]??1),
+    waiting:FollowUp.sorts.waiting, due:FollowUp.sorts.due,
   }[sortBy];
   return J.sort(cmp);
 }
@@ -97,12 +102,14 @@ function tileHTML(j){
     <div class="top"><span class="sv">${idHTML(j)}${j.revisions.length?` · <span class="revtag">${revName(j.revisions.length-1)}</span>`:''}</span>
       <span style="display:flex;gap:4px">${j.federal?'<span class="pill fed">Bond</span>':''}<span class="pri" style="color:${PRI[j.priority]||'#888'}">${esc(j.priority)}</span></span></div>
     <h3>${esc(j.name)}</h3>
+    ${(j.customer||'').trim()?`<div class="cust">${esc(j.customer)}</div>`:''}
     ${JobChat.badge(j)}
     ${childrenOf(j.id).length?`<div><span class="pill co">+${childrenOf(j.id).length} change order${childrenOf(j.id).length>1?'s':''}</span></div>`:''}
     ${isChild(j)?`<div><span class="pill co">Change order of ${esc(parentOf(j).name)}</span></div>`:''}
     ${j.completedDate?`<div><span class="pill done">✓ Job completed ${fdate(j.completedDate)}</span></div>`:''}
     <div class="money">${j.bidTotal?money(j.bidTotal):'<span class="note">No bid total yet</span>'}</div>
     <div class="meta"><span>Started ${fdate(j.startDate)}</span><span>Sent ${fdate(j.sentDate)}</span></div>
+    ${FollowUp.tile(j)}
     ${j.bidStatus==='Estimating' ? `<div><div class="meta" style="justify-content:space-between"><span>Estimate</span><span>${j.pct||0}%</span></div><div class="prog"><i style="width:${j.pct||0}%"></i></div></div>`:''}
     ${awarded ? `<div class="awardrow"><div>Revised total<b>${money(t.revised)}</b></div><div>Remaining<b style="color:${t.remaining<0?'var(--lost)':'var(--won)'}">${money(t.remaining)}</b></div></div>`
               : `<div class="locked-hint">🔒 Job tracking unlocks when Awarded</div>`}
@@ -189,6 +196,7 @@ async function setStatus(id, status){
   Store.save(); render();
   if(openId===id) renderDrawer();
   else if(status==='Awarded' && was!=='Awarded') openJob(id);
+  if(status==='Lost' && was!=='Lost' && !(j.lostReason||'').trim()) FollowUp.askLost(j);   // v1.15
 }
 
 /* ---------------- v0.33 job number menu (tap the SV # in the job header) ---------------- */
@@ -697,11 +705,14 @@ function renderDrawer(){
         ${fld('Job name','name',j.name)}
         ${fld('Job location','recapLocation',j.recapLocation||'')}
         ${fld('Job description','recapDesc',j.recapDesc||'')}
+        ${FollowUp.field(j)}
         ${fld('P&amp;P bond','federal',null,'select',`<option value="no" ${!j.federal?'selected':''}>No bond</option><option value="yes" ${j.federal?'selected':''}>Add bond</option>`)}
         ${fld('Priority','priority',null,'select',opts(['Low','Normal','High'],j.priority))}
         ${fld('Estimate status','estStatus',null,'select',opts(['Not Started','In Progress','Deferred','Complete'],j.estStatus))}
         ${fld('Start date','startDate',j.startDate,'date')}
+        ${fld('Bid due','bidDue',j.bidDue||'','date')}
         ${fld('Sent date','sentDate',j.sentDate,'date')}
+        ${j.bidStatus==='Lost' ? fld('Why it was lost','lostReason',j.lostReason||'') : ''}
         ${fld('% complete','pct',null,'select',[0,25,50,75,100].map(p=>`<option value="${p}" ${+j.pct===p?'selected':''}>${p}%</option>`).join(''))}
         ${fld('Bid total ($)','bidTotal',j.bidTotal,'number')}
         ${fld('Notes','notes',j.notes,'textarea')}
@@ -752,6 +763,7 @@ function renderDrawer(){
   $('#drawer .db').scrollTop = keepScroll;
 
   $('#dClose').onclick = closeJob;
+  FollowUp.datalist();
   $('#dIdBtn').onclick = e=>{ e.stopPropagation(); idMenu(j, e.currentTarget); };
   document.querySelectorAll('#drawer [data-copypath]').forEach(b=>b.onclick = async ()=>{
     const t = b.dataset.copypath;
@@ -792,7 +804,7 @@ function renderDrawer(){
     const k = el.dataset.k; let v = el.value;
     if(k==='bidTotal'||k==='pct') v = v===''?0:+v;
     if(k==='federal') v = v==='yes';
-    if(k==='sv') v = v.trim();
+    if(k==='sv' || k==='customer' || k==='lostReason') v = v.trim();
     if(k==='jobNo'){ v = v.trim(); if(v && !jobNoFree(j, v)) { toast(`Job ${v} is already used by another job.`); el.value = j.jobNo||''; return; } if(v !== jnum(j)) j.jobNoAt = v ? today() : ''; }
     j[k] = v; Store.save(); render();
     if(['bidTotal','name','sv','federal','jobNo'].includes(k)) renderDrawer();

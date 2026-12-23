@@ -457,6 +457,8 @@ async function openLetter(j){
   const L = j.letter;
   // a change order starts from its original bid's address
   if(!(L.address||'').trim() && par && par.letter && (par.letter.address||'').trim()) L.address = par.letter.address;
+  // v1.15: a new letter starts from the address on the last letter made for this job's customer
+  if(!(L.address||'').trim() && (j.customer||'').trim() && typeof FollowUp!=='undefined') L.address = FollowUp.addressFor(j);
   if(!L.label) L.label = LETTER_LABELS[0];
   // v0.64: a letter starts with the clarifications starred in the shared list
   if(!Array.isArray(L.clar)) L.clar = ClarLib.std();
@@ -712,7 +714,9 @@ async function openLetter(j){
           try{ for(const f of files) await FileLayer.writeFile([FileLayer.folderName(home), sub, f.name], f.blob);
             where += ` and saved to ${FileLayer.folderName(home)}\\${sub}`; }catch(_){}
         }
-        L.made = {at:new Date().toISOString(), name: files.map(f=>f.name).join(', '), total:amount(), total2:amount2()||undefined}; Store.save();
+        L.made = {at:new Date().toISOString(), name: files.map(f=>f.name).join(', '), total:amount(), total2:amount2()||undefined};
+        if(!(j.customer||'').trim() && typeof FollowUp!=='undefined'){ const c = FollowUp.firstLine(L.address); if(c) j.customer = c; }   // v1.15: the customer box fills from the letter when it was left empty
+        Store.save();
         $('#pick').classList.remove('open'); $('#pickBox').style.width = 'min(520px,94%)'; toast(where + ': ' + files.map(f=>f.name.slice(base.length+1)).join(' + ') + ' · ' + base);
         LetterView.openMade({title: base, sub: subLine('Made ' + fdate(new Date().toISOString().slice(0,10))),
           pdf: pdfB ? {blob: pdfB, name: base + '.pdf'} : null, word: {blob: made.blob, name: base + '.docx'}});

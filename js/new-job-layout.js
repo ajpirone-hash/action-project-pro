@@ -258,6 +258,8 @@ const Guided = NJ.Guided = {
           <div class="f"><label>SV number</label><input id="nSv" placeholder="SV26-____"></div>
           <div class="f"><label>Job location</label><input id="nLoc" placeholder="City, State"></div>
           <div class="f"><label>Priority</label><select id="nPri">${opts(['Low','Normal','High'],'Normal')}</select></div>
+          <div class="f"><label>Customer</label><input id="nCust" list="custList" autocomplete="off" placeholder="Who the bid is for"></div>
+          <div class="f"><label>Bid due</label><input id="nDue" type="date"></div>
         </div>
         <details class="svreq" id="svReq"><summary>✉ Need an SV #? Email a request</summary>
           <div class="form">
@@ -272,7 +274,7 @@ const Guided = NJ.Guided = {
       </div>
       <div class="ff"><button class="btn" id="njCancel">Cancel</button><span class="njerr" id="njErr"></span><span class="sp"></span><button class="btn primary" id="njNext">Create bid &amp; next →</button></div>`;
     $('#newBid').classList.add('open'); setTimeout(()=>{ if($('#nName')) $('#nName').focus(); }, 50);
-    svRequestWire('newBox');
+    svRequestWire('newBox'); FollowUp.datalist();
     $('#njCancel').onclick = ()=>this.close();
     $('#newBid').onclick = e=>{ if(e.target.id==='newBid') this.close(); };
     $('#njNext').onclick = ev=>{ ev.stopPropagation();
@@ -280,6 +282,8 @@ const Guided = NJ.Guided = {
       if(!name){ err.textContent = 'Type the job name.'; $('#nName').focus(); return; }
       const j = normalizeJob({id:'job-'+Date.now(), sv:$('#nSv').value.trim(), name, priority:$('#nPri').value, estStatus:'In Progress', startDate:today(), bidStatus:'Estimating', federal: false,
         recapLocation:($('#nLoc').value||'').trim(), recapDesc:($('#svDesc').value||'').trim()});
+      const cust = ($('#nCust').value||'').trim(), due = $('#nDue').value||'';
+      if(cust) j.customer = cust; if(due) j.bidDue = due;
       Store.jobs.unshift(j); Store.save(); filter = 'Active'; bidTab = 'bq'; render(); openJob(j.id);
       this.recapStep(j);
     };
