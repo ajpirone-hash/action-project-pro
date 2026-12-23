@@ -1,0 +1,164 @@
+/* v1.15 time sheet screen (js/timesheet.js). A full screen over the open job. Colors are the app's own tokens, so light and dark both work. */
+html.tsopen,html.tsopen body{overflow:hidden}
+#tsWin{position:fixed;inset:0;z-index:15;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:var(--font,inherit);font-size:14px;line-height:1.45;--ts-sheet:#fff;--ts-gold:color-mix(in srgb,var(--gold,#e8a317) 70%,var(--ink))}
+html.dark #tsWin{--ts-sheet:#f4f6fa}
+#tsWin[hidden]{display:none}
+#tsWin *{box-sizing:border-box}
+#tsWin button,#tsWin input,#tsWin select{font:inherit;color:inherit}
+#tsWin .linkbtn{color:var(--accent)}
+
+#tsWin .tshd{flex:none;background:linear-gradient(100deg,#0d1b2e 0%,#13294a 45%,#1b3a66 100%);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 11px;border-bottom:2px solid color-mix(in srgb,var(--gold,#e8a317) 60%,transparent)}
+#tsWin .tsno{font:500 12px/1 'Geist Mono',ui-monospace,Consolas,monospace;letter-spacing:.06em;opacity:.65}
+#tsWin .tshd h2{margin:5px 0 0;font-size:18px;font-weight:700;letter-spacing:-.01em;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tsWin .tscrumb{flex:none;display:flex;align-items:center;gap:10px;padding:8px 16px 0}
+#tsWin .tsback{appearance:none;border:0;background:none;color:var(--muted);font-weight:600;font-size:14px;min-height:40px;padding:0 6px 0 0;cursor:pointer}
+#tsWin .tscrumb h3{margin:0 0 0 auto;font-size:15px;font-weight:650;color:var(--ink)}
+
+#tsWin .tsmain{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:10px 16px 20px}
+#tsWin .tscol{display:flex;flex-direction:column;gap:14px;min-width:0}
+#tsWin .tsprev{display:none}
+#tsWin .tspanel{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--lift);overflow:hidden}
+#tsWin .tslbl{font-size:12px;font-weight:650;color:var(--muted)}
+
+#tsWin .tsbtn{appearance:none;border:1px solid var(--line2);background:var(--field);border-radius:10px;padding:0 14px;height:44px;font-weight:600;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;color:var(--ink)}
+#tsWin .tsbtn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+#tsWin .tsbtn.sm{height:38px;padding:0 12px;font-size:13px;border-radius:9px}
+#tsWin .tsbtn.wide{flex:1}
+#tsWin .tsbtn:disabled,#tsWin .tssign:disabled{opacity:.5;cursor:default}
+#tsWin button:focus-visible,#tsWin input:focus-visible,#tsWin select:focus-visible{outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 32%,transparent)}
+
+#tsWin .tsweek{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#tsWin .tsweek>b{font-size:14.5px;font-weight:650;flex:1;text-align:center;min-width:120px}
+#tsWin .tschip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;padding:4px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2);background:var(--field);white-space:nowrap}
+#tsWin .tschip i{width:7px;height:7px;border-radius:50%;background:var(--gold,#e8a317)}
+#tsWin .tschip.ok i{background:var(--won,#1f9d55)}
+#tsWin .tswarn{border:1px solid color-mix(in srgb,var(--gold,#e8a317) 55%,var(--line));background:color-mix(in srgb,var(--gold,#e8a317) 12%,var(--field));border-radius:10px;padding:10px 12px;font-size:13px;color:var(--ink)}
+
+#tsWin .tsstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#tsWin .tsstat{border:1px solid var(--line);border-radius:10px;background:var(--field);padding:8px 10px;min-width:0}
+#tsWin .tsstat span{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tsWin .tsstat b{display:block;font-size:18px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#tsWin .tsstat.ot{border-color:color-mix(in srgb,var(--gold,#e8a317) 55%,var(--line))}
+#tsWin .tsstat.ot b{color:var(--ts-gold)}
+
+/* the crew list: a person, then a box for each day */
+#tsWin .tsp{padding:11px 12px 12px;border-top:1px solid var(--line)}
+#tsWin .tsp:first-child{border-top:0}
+#tsWin .tstop{display:flex;align-items:baseline;gap:8px;min-width:0}
+#tsWin .tstop b{font-size:14.5px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tsWin .tstop span{font-size:12px;color:var(--muted);white-space:nowrap}
+#tsWin .tstop em{margin-left:auto;font-style:normal;font-weight:650;font-size:14.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#tsWin .tstop em small{font-size:11.5px;font-weight:600;color:var(--ts-gold);margin-left:6px}
+#tsWin .tsdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+#tsWin .tsd{display:block;border:1px solid var(--line);border-radius:8px;background:var(--fill);text-align:center;padding:4px 0 5px;min-width:0}
+#tsWin .tsd small{display:block;font-size:10.5px;font-weight:650;color:var(--muted)}
+#tsWin .tsd b{display:block;font-size:14px;font-weight:600;line-height:26px;font-variant-numeric:tabular-nums}
+#tsWin .tsd.off b{color:var(--muted);font-weight:500}
+#tsWin .tsd.in{background:var(--field);border-color:var(--line2);cursor:text;padding-bottom:3px}
+#tsWin .tsd.in:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 26%,transparent)}
+#tsWin .tsd.ot{border-color:color-mix(in srgb,var(--gold,#e8a317) 60%,var(--line));background:color-mix(in srgb,var(--gold,#e8a317) 14%,var(--field))}
+#tsWin .tsd.wk small{color:var(--ts-gold)}
+#tsWin .tsh{display:block;width:100%;height:28px;border:0;background:none;text-align:center;font-size:16px;font-weight:600;padding:0;margin:0;border-radius:6px;font-variant-numeric:tabular-nums;color:var(--ink)}
+#tsWin .tsh:focus-visible{box-shadow:none}
+#tsWin .tsh:disabled{opacity:.45}
+#tsWin .tsneed{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+#tsWin .tsneed label{font-size:12.5px;font-weight:600;color:var(--ink2)}
+#tsWin .tsneed select{height:44px;border:1px solid color-mix(in srgb,var(--gold,#e8a317) 60%,var(--line2));border-radius:10px;background:var(--field);padding:0 10px;font-size:16px}
+#tsWin .tsfrom{font-size:12px;color:var(--muted);margin-top:7px}
+#tsWin .tstools{display:flex;gap:8px;flex-wrap:wrap}
+#tsWin .tsempty{border:1px dashed var(--line2);border-radius:12px;padding:18px 14px;text-align:center;color:var(--muted);font-size:13.5px}
+#tsWin .tsnote{font-size:12.5px;color:var(--muted);line-height:1.5}
+#tsWin .tsnote:empty{display:none}
+
+/* phase, work done, equipment: rows that open */
+#tsWin .tsrow{border-top:1px solid var(--line)}
+#tsWin .tsrow:first-child{border-top:0}
+#tsWin .tsrowh{appearance:none;border:0;background:none;width:100%;text-align:left;display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:54px;cursor:pointer}
+#tsWin .tsrowh>div{min-width:0;flex:1}
+#tsWin .tsrowh b{display:block;font-size:14px;font-weight:600;color:var(--ink)}
+#tsWin .tsrowh span{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tsWin .tsrowh .tsgo{flex:none;color:var(--accent);font-weight:650;font-size:13.5px}
+#tsWin .tsrowb{padding:2px 12px 14px;display:flex;flex-direction:column;gap:10px}
+#tsWin .tshist .tsrowh{border-top:1px solid var(--line)}
+#tsWin .tshist .tsrowh:first-child{border-top:0}
+#tsWin .tsf{display:flex;flex-direction:column;gap:5px;min-width:0}
+#tsWin .tsf label{font-size:12.5px;font-weight:600;color:var(--ink2)}
+#tsWin .tsf input{height:44px;border:1px solid var(--line2);border-radius:10px;background:var(--field);padding:0 12px;font-size:16px;width:100%;min-width:0}
+#tsWin .tsf input:disabled{opacity:.7}
+#tsWin .tsf.big input{height:48px}
+#tsWin .tsot input{max-width:110px}
+#tsWin .tsgrid3{display:grid;grid-template-columns:1fr;gap:10px}
+#tsWin .tsacts{display:grid;grid-template-columns:1fr;gap:10px}
+#tsWin .tseq{display:flex;flex-direction:column;gap:14px}
+#tsWin .tseqr{display:flex;flex-direction:column;gap:6px}
+#tsWin .tseqh{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+#tsWin .tseqh label{display:block;text-align:center;min-width:0}
+#tsWin .tseqh small{display:block;font-size:10.5px;font-weight:650;color:var(--muted)}
+#tsWin .tseqh input{width:100%;height:38px;border:1px solid var(--line2);border-radius:8px;background:var(--field);text-align:center;padding:0;font-size:16px;-moz-appearance:textfield;appearance:textfield}
+#tsWin .tseqh input::-webkit-outer-spin-button,#tsWin .tseqh input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+
+#tsWin .tssign{appearance:none;border:1.5px dashed var(--line2);border-radius:12px;background:var(--field);min-height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:12px;text-align:center;cursor:pointer;width:100%}
+#tsWin .tssign b{font-size:14.5px;font-weight:650;color:var(--accent)}
+#tsWin .tssign span{font-size:12.5px;color:var(--muted)}
+#tsWin .tssigned{border:1px solid var(--line);border-radius:12px;background:var(--field);padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+#tsWin .tssigned b{font-size:14.5px;font-weight:650}
+#tsWin .tssigned span{font-size:12.5px;color:var(--muted)}
+
+#tsWin .tsbar{flex:none;display:flex;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--panel-solid);border-top:1px solid var(--line)}
+
+/* the form drawn beside the list (wide screens) */
+#tsWin .tssheet{background:var(--ts-sheet);border:1px solid var(--line2);border-radius:10px;overflow:hidden;box-shadow:var(--lift);min-height:200px;position:sticky;top:0}
+#tsWin .tssheet canvas{display:block;width:100%;height:auto}
+#tsWin .tsprevmsg{padding:14px;text-align:center;font-size:13px;color:#5f7090}
+
+/* signature and sending: a sheet over the screen */
+#tsWin .tsover{position:absolute;inset:0;z-index:2;background:rgba(6,10,18,.5);display:flex;align-items:stretch;justify-content:center}
+#tsWin .tsover[hidden]{display:none}
+#tsWin .tspad,#tsWin .tssend{background:var(--panel-solid);display:flex;flex-direction:column;gap:14px;padding:calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));width:100%;overflow-y:auto}
+#tsWin .tspadh{display:flex;align-items:center;gap:10px}
+#tsWin .tspadh h3{margin:0;font-size:18px;font-weight:700;flex:1;color:var(--ink)}
+#tsWin .tssum{font-size:14px;color:var(--ink2);line-height:1.5}
+#tsWin .tssum b{color:var(--ink);font-weight:650}
+#tsWin .tsink{flex:1;min-height:200px;border:1.5px solid var(--line2);border-radius:14px;background:var(--ts-sheet);position:relative;overflow:hidden;touch-action:none}
+#tsWin .tsink canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#tsWin .tsbase{position:absolute;left:18px;right:18px;bottom:52px;border-top:1.5px solid #9aa6b8;pointer-events:none}
+#tsWin .tsx{position:absolute;left:18px;bottom:56px;font-size:18px;color:#7b889c;font-weight:600;pointer-events:none}
+#tsWin .tshint{position:absolute;left:18px;right:18px;bottom:16px;font-size:12.5px;color:#5f7090;pointer-events:none}
+#tsWin .tsacts2{display:flex;gap:10px}
+#tsWin .tsto{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+#tsWin .tsaddr{display:flex;flex-direction:column;gap:4px;font-size:15px;font-weight:600;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+#tsWin .tsdone{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px;font-size:14px}
+#tsWin .tsdone[hidden]{display:none}
+
+@media (min-width:600px){
+  #tsWin .tsgrid3{grid-template-columns:repeat(3,1fr)}
+  #tsWin .tsacts{grid-template-columns:1fr 1fr}
+  #tsWin .tsmain{padding:12px 24px 24px}
+  #tsWin .tshd{padding-left:24px;padding-right:24px}
+  #tsWin .tscrumb{padding-left:24px;padding-right:24px}
+  #tsWin .tscrumb h3{margin-left:0}
+  #tsWin .tsbar{padding-left:24px;padding-right:24px;justify-content:flex-end}
+  #tsWin .tsbar .tsbtn.wide{flex:none;min-width:220px}
+  #tsWin .tsover{align-items:center;padding:24px}
+  #tsWin .tspad,#tsWin .tssend{max-width:640px;border-radius:16px;border:1px solid var(--line);box-shadow:var(--lift);max-height:100%;padding:18px}
+  #tsWin .tspad{height:min(600px,100%)}
+  #tsWin .tsh{height:32px}
+  #tsWin .tsd b{line-height:30px}
+}
+@media (min-width:1000px){
+  #tsWin .tsmain{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start;padding:14px 28px 28px}
+  #tsWin .tsprev{display:flex;position:sticky;top:0}
+  #tsWin .tshd,#tsWin .tscrumb,#tsWin .tsbar{padding-left:28px;padding-right:28px}
+}
+/* a phone turned sideways: the signature gets the room */
+@media (max-height:480px) and (orientation:landscape){
+  #tsWin .tspad{gap:8px;padding-top:8px;padding-bottom:8px}
+  #tsWin .tspad .tssum,#tsWin .tspad .tsnote{display:none}
+  #tsWin .tsink{min-height:120px}
+  #tsWin .tsf.big{flex-direction:row;align-items:center;gap:10px}
+  #tsWin .tsf.big input{height:40px}
+}
+@media (prefers-reduced-motion:no-preference){
+  #tsWin .tsd.in{transition:border-color .12s,box-shadow .12s}
+}
+#tsWin .tssend>.tsbtn.wide{flex:none}

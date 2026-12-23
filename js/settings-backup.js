@@ -29,10 +29,12 @@ $('#btnSettings').onclick = ()=>{
     <div id="ltBox"><div class="note">Loading…</div></div>
     <h4 style="margin:16px 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase">RFI form</h4>
     <div id="rfBox"><div class="note">Loading…</div></div>
+    <h4 style="margin:16px 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase">Time sheet form</h4>
+    <div id="tsBox"><div class="note">Loading…</div></div>
     <div style="display:flex;justify-content:space-between;margin-top:16px">
       <button class="btn ghost" id="sReset">Reset demo data</button>
       <button class="btn primary" id="sDone">Done</button></div>`;
-  $('#settings').classList.add('open'); RecapTpl.box(); LetterTpl.box(); if(window.RfiTpl) RfiTpl.box();
+  $('#settings').classList.add('open'); RecapTpl.box(); LetterTpl.box(); if(window.RfiTpl) RfiTpl.box(); if(window.TimeTpl) TimeTpl.box();
   $('#settingsBox').querySelectorAll('[data-s]').forEach(el=>el.onchange=()=>{
     const k=el.dataset.s; s[k] = k==='rootFolder' ? el.value : (+el.value)/(el.dataset.pct!==undefined?100:1);
     Store.save(); render(); if(openId) renderDrawer(); $('#btnSettings').onclick();
