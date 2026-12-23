@@ -134,7 +134,7 @@ test('a foreman types hours, gets the customer to sign and sends the sheet from 
   w = await writes(page, 'ws/main/fieldin');
   expect(JSON.parse(w[4].data.json)).toEqual({ id: sent.id, sent: { how: 'share' } });
   // back on the job page the card shows it
-  await page.locator('#tsWin [data-ts="close"]').click();
+  await page.locator('#tsWin .tsclose').click();
   await expect(page.locator('#fmTs')).toContainText('Sent');
   // the foreman never asked for anything the rules keep from them
   expect(await page.evaluate(() => window.__fb.reads.filter(r => r.denied).map(r => r.path))).toEqual([]);

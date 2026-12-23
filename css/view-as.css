@@ -53,3 +53,11 @@ html.viewing .modal,html.viewing .scrim,html.viewing .lv,html.viewing .pa,html.v
 html.viewing .aa{top:calc(var(--vxh,52px) + 14px)}
 html.viewing .modal .box{max-height:min(90vh,calc(100dvh - var(--vxh,52px) - 24px))}
 @media(min-width:1181px){ html.viewing header,html.viewing header::before,html.viewing header::after{top:var(--vxh,52px)} }
+/* v1.17: the bar already fills the space beside the camera, so what sits under it must not leave that space a second time */
+html.viewing header{padding-top:18px}
+html.viewing #tsWin .tshd{padding-top:12px}
+html.viewing #tsWin .tspad,html.viewing #tsWin .tssend{padding-top:14px}
+html.viewing .lvbar{padding-top:10px}
+@media (min-width:641px) and (max-width:1180px){ html.viewing header{padding-top:14px} }
+@media (max-width:640px){ html.viewing header{padding-top:10px} html.viewing .lvbar{padding-top:8px} html.viewing .njflow .fh{padding-top:12px} html.viewing #walkM .wkhd{padding-top:10px} }
+@media (max-height:500px) and (orientation:landscape){ html.viewing header{padding-top:8px} }

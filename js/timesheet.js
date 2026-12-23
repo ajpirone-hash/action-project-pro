@@ -346,7 +346,7 @@ const TS = window.TS = {
     const seen = new Set(), hist = others.filter(x=>!seen.has(x.week) && seen.add(x.week)).slice(0, 12);
     const was = this.el.querySelector('.tsmain'), top = was && this._drawn===j.id + mon ? was.scrollTop : 0; this._drawn = j.id + mon;
     this.el.innerHTML = `
-      <div class="tshd"><div class="tsno">${esc(String(jid(j)||'').toUpperCase())}</div><h2>${esc(j.name||'')}</h2></div>
+      <div class="tshd"><div class="tshdt"><div class="tsno">${esc(String(jid(j)||'').toUpperCase())}</div><h2>${esc(j.name||'')}</h2></div><button type="button" class="tsclose" data-ts="close" aria-label="Close the time sheet">Close</button></div>
       <div class="tscrumb"><button type="button" class="tsback" data-ts="close">‹ ${fm() ? 'Job' : 'Labor'}</button><h3>Time sheet</h3></div>
       <div class="tsmain"><div class="tscol">
         <div class="tsweek"><button type="button" class="tsbtn sm" data-ts="wk" data-n="-7" aria-label="Week before">‹</button><b>${esc(md(mon))} to ${esc(md(wk.end))}</b><button type="button" class="tsbtn sm" data-ts="wk" data-n="7" aria-label="Week after">›</button>${mon===thisWk ? '' : '<button type="button" class="tsbtn sm" data-ts="wk" data-n="0">This week</button>'}<span class="tschip ${sk}" id="tsStatus"><i></i>${esc(st)}</span></div>
@@ -460,8 +460,9 @@ const TS = window.TS = {
   },
   wire(){
     const el = this.el;
-    el.addEventListener('click', e=>{ const b = e.target.closest('[data-ts]'); if(!b || b.disabled) return; const a = b.dataset.ts, j = this.job(); if(!j) return;
-      if(a==='close') return this.close();
+    el.addEventListener('click', e=>{ const b = e.target.closest('[data-ts]'); if(!b || b.disabled) return; const a = b.dataset.ts;
+      if(a==='close') return this.close();            // v1.17: the way out works whatever state the job is in
+      const j = this.job(); if(!j) return;
       if(a==='wk'){ this.mon = +b.dataset.n ? add(this.mon, +b.dataset.n) : monday(this.today()); this.openRow = ''; return this.draw(); }
       if(a==='goto'){ this.mon = b.dataset.w; this.openRow = ''; this.draw(); return el.querySelector('.tsmain').scrollTo(0, 0); }
       if(a==='row'){ this.openRow = this.openRow===b.dataset.k ? '' : b.dataset.k; this.draw(); const h = el.querySelector(`.tsrowh[data-k="${b.dataset.k}"]`); return h && h.focus(); }
