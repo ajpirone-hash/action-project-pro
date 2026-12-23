@@ -267,8 +267,8 @@ const ToolAdd = {
   }
 };
 /* ---------------- Warehouse forms from a tool list (v0.50) ----------------
-   Fills the company's TOOL AND EQUIPMENT REQUISITION and TRUCK TRIP REQUEST (.xlsx, blank copies built in:
-   TOOLFORM_TPL) from a list the crew sent back. Anything the list or job doesn't say is asked in a window.
+   Fills the company's TOOL AND EQUIPMENT REQUISITION and TRUCK TRIP REQUEST (.xlsx, the blank copies come from
+   ToolTpl, js/toolform-store.js) from a list the crew sent back. Anything the list or job doesn't say is asked in a window.
    Remembers: per job j.truckTrip (T&M, timesheet, delivery contact/phone, truck needs),
    per pickup place Store.settings.truckSpots[place] (contact, phone, street, city), and j.toolForms[listId] = {at, by}. */
 const TRUCK_PLACES = ['ACTION WAREHOUSE','SHEET METAL SHOP','MILLWRIGHT SHOP','PIPE FITTER SHOP','JOB SITE','SUPPLIER - SEE NOTES','NONE'];
@@ -437,7 +437,7 @@ const ToolForms = {
   linesOf(kind){ return (this.list.lines||[]).filter((i,k)=>this.kind[k]===kind); },
   /* SHOP STOCK 1 holds 23 lines (rows 9-31); SS 2-4 hold 22 each (rows 8-29). One workbook = up to 89 lines. */
   async buildStock(v, L, part, parts){
-    const ents = Zip.read(this.b64(TOOLFORM_TPL.stock));
+    const ents = Zip.read(this.b64(await ToolTpl.get('stock')));
     const get = n => ents.find(x=>x.name===n);
     const chunks = [L.slice(0,23)]; for(let i=23; i<L.length && chunks.length<4; i+=22) chunks.push(L.slice(i,i+22));
     const pages = chunks.length, date = this.usd(v.reqDate), dreq = this.usd(v.delTo==='NONE'?'':v.delDate), treq = this.hm(v.delTo==='NONE'?'':v.delTime);
@@ -491,9 +491,9 @@ const ToolForms = {
     const go = $('#tfGo'); go.disabled = true; go.textContent = 'Making…';
     try{
       const files = [];
-      files.push(new File([await this.build(TOOLFORM_TPL.truck, this.truckCells(v))], this.fname('Truck Trip Request', v), {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+      files.push(new File([await this.build(await ToolTpl.get('truck'), this.truckCells(v))], this.fname('Truck Trip Request', v), {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
       const pages = this.toolPages(v);
-      for(const [i,c] of pages.entries()) files.push(new File([await this.build(TOOLFORM_TPL.tool, c)], this.fname('Tool Request', v, i+1, pages.length), {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+      for(const [i,c] of pages.entries()) files.push(new File([await this.build(await ToolTpl.get('tool'), c)], this.fname('Tool Request', v, i+1, pages.length), {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
       const S = this.linesOf('stock'), sn = Math.ceil(S.length/89);
       for(let i=0; i<sn; i++) files.push(new File([await this.buildStock(v, S.slice(i*89, i*89+89), i+1, sn)], this.fname('Shop Stock Ticket', v, i+1, sn), {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
       this.files = files;

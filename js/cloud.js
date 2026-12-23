@@ -224,21 +224,18 @@ const Cloud = {
     document.body.classList.toggle('pmrole', this.role==='pm');
     $('#login').classList.remove('open');
     this.header(); render(); renderIntakeBtn();
+    this.whenFresh(()=>{ if(typeof ToolTpl!=='undefined') setTimeout(()=>ToolTpl.migrate(), 3000); });   // v1.15: blank warehouse forms move into Firebase
     this.whenFresh(()=>{ if(this.canEdit()) FileLayer.init().then(()=>{ if(FileLayer.connected) Intake.sync(); if(openId) renderDrawer(); }); });
     window.addEventListener('online', ()=>this.pill()); window.addEventListener('offline', ()=>this.pill());
     this.pill();
     if(window.JobLink) JobLink.arrive();
+    if(this.fresh) this.afterFresh();
   },
   /* v1.15: the server has answered for jobs, deleted items, settings and project manager data (or 8 seconds passed with no signal). */
   fresh: false, held: false, live: new Set(), freshJobs: [],
   whenFresh(fn){ if(this.fresh && this.ready) fn(); else this.freshJobs.push(fn); },
-  gotFresh(){
-    if(this.fresh) return; this.fresh = true;
-    if(!this.ready) return setTimeout(()=>this.afterFresh(), 0);     // signedIn is about to finish
-    this.afterFresh();
-  },
+  gotFresh(){ if(this.fresh) return; this.fresh = true; if(this.ready) this.afterFresh(); },   // not ready yet: signedIn calls afterFresh when it finishes
   afterFresh(){
-    if(!this.ready) return setTimeout(()=>this.afterFresh(), 50);
     if(this.held || this.canEdit()){ this.held = false; Store.save(); }   // sends what was held; for editors it also writes settings the first time
     this.freshJobs.splice(0).forEach(fn=>{ try{ fn(); }catch(e){ console.warn(e); } });
     this.adoptUploads(); this.pill();

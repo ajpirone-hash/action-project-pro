@@ -654,3 +654,10 @@ html.dark .njk-rfi{--k:#5eead4}
 .kpi.kpigo{cursor:pointer;text-align:left}
 .kpi.kpigo:hover,.kpi.kpigo:focus-visible{border-color:var(--accent);outline:none}
 .fureasons{display:flex;flex-wrap:wrap;gap:6px}
+@media(max-width:640px){
+  /* two boxes side by side on a phone: the number on the left, its name and the small line stacked beside it */
+  .kpi.kpigo{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center;padding:8px 12px}
+  .kpi.kpigo .v{grid-row:1 / span 2}
+  .kpi.kpigo .l{font-size:11.5px;letter-spacing:.2px;line-height:1.25}
+  .kpi.kpigo .s{margin-left:0;font-size:11.5px;line-height:1.25}
+}

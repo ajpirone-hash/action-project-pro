@@ -1,12 +1,19 @@
 /* The app guide the assistant answers how-to questions from. Keep it in step with the app:
    when a feature changes, change its section here. One section = one topic; keys = extra words people use. */
 const AA_GUIDE = [
-{id:'jobs', t:'Jobs page (home screen)', k:'home main list cards tiles filter search sort find job kpi dashboard chips',
+{id:'jobs', t:'Jobs page (home screen)', k:'home main list cards tiles filter search sort find job kpi dashboard chips waiting answer follow up due date days customer',
  x:`The Jobs page (📋 Jobs) lists every bid and job as cards. Each card shows the SV # or job #, name, status color and bid total. Above the list:
 - Filter chips: Active (Estimating + Bid Sent + Awarded, not completed), All, Estimating, Bid Sent, Awarded, Completed, Lost, No Bid, and 🗑 Recently deleted.
-- Search box: type a job name, SV # or job # ("Search name, SV # or job #"). Searching also finds change orders.
-- Sort: Newest first, Bid value, Job name, Priority.
+- Two boxes at the top: **Estimating** (how many bids are being worked up, and how many are due within 7 days) and **Waiting on an answer** (sent bids, and how many have waited over 30 days). Tap a box to see those bids, most urgent first.
+- Search box: type any words from the job name, SV #, job #, customer, location, description, notes or a file name. Searching also finds change orders.
+- Sort: Newest first, Bid value, Job name, Priority, Waiting longest, Bid due soonest.
+A sent bid's card shows how many days it has waited for an answer (red after 30 days, or when it has no sent date). A bid being estimated shows its due date when **Bid due** is filled in on Bid information.
 Click a card to open the job window. Close it with Close.`},
+{id:'followup', t:'Bid follow-up, customer, lost reason and job links', k:'follow up waiting answer days due date bid due customer lost reason why lost link share text send copy link foreman',
+ x:`- **Bid due** and **Customer** are boxes on a job's Bid information card and on New bid. Both are optional.
+- Customer: type it or pick one used before. If left empty it fills from the first address line when a quote letter is made. A new quote letter starts from the address on the last letter made for that customer, and a new billing request starts with the customer as Bill to.
+- When a bid is marked **Lost** the app asks why once (Price, Went to another contractor, ...). You can skip it. The reason shows on the card and in Bid information.
+- **Link to a job**: open the job, press **Actions**, then **Send a link to this job** (on a phone it opens the share sheet, so it can go in a text) or **Copy job link**. Whoever opens the link signs in first, then lands on that job. The link holds no job name or price.`},
 {id:'newbid', t:'Start a new bid', k:'create add new bid job estimate begin sv number request',
  x:`Press **+ New bid** (top of the menu). A guided window walks through 4 steps:
 1. Details: job name, location and description.
@@ -22,7 +29,7 @@ After it is created, a "Bid steps" strip on the job shows which step is next wit
 - Cards: Bid information, Job chat, Files, Build the bid (bid builder), and Job financials on awarded jobs (awarded jobs open on Job financials first).
 - Tracking tabs: Material (sub tabs Orders, On job, Quotes), Labor, Hotel & Per Diem, 🧰 Tools.
 Every card can fold: tap its title (or the small arrow) to fold it to one line with a short summary, tap again to open it. **Expand all** / **Collapse all** sit above the first card. Which cards are open is remembered for your sign-in on this device. Key cards (Bid steps, Files, Job financials, Job tracking, and Build the bid on bids) start open; Bid information and Job chat start folded.
-Bid information holds SV number, job number, job name, location, description, P&P bond, priority, estimate status, start date, sent date, % complete, bid total and notes. Changes save by themselves and show live to the team.`},
+Bid information holds SV number, job number, job name, location, description, customer, P&P bond, priority, estimate status, start date, bid due, sent date, % complete, bid total and notes. Changes save by themselves and show live to the team.`},
 {id:'status', t:'Job status (Estimating, Bid Sent, Awarded, Lost, No Bid)', k:'status award awarded won lost sent no bid change status mark',
  x:`Every job has one status, set with the drop-down in the job header:
 - Estimating: working up the number.
