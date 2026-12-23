@@ -274,8 +274,27 @@ const TS = window.TS = {
     let n = 0; for(const r of this.all(j)) if(r.made && !r.file && canSave()){ try{ if(await this.toFiles(j, r)) n++; }catch(_){} }
     if(n){ Store.save(); if(this.jobId===j.id) this.draw(); }
   },
+  /* A redraw can land while someone is typing in a box: the blank form finishing its load, or an older sheet filed in the background.
+     Taking the box off the screen makes the browser hand over what was typed in the middle of the redraw, and the screen then came
+     out from the totals worked out before it: the hours were saved, but the box was blank and the totals were behind (found on
+     PR 71's check). So what is typed is taken first, the screen is worked out after it, and the person goes back into the same box. */
+  hold(){
+    const a = document.activeElement; if(!a || !this.el.contains(a) || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) return null;
+    const d = a.dataset, hrs = a.classList.contains('tsh');
+    const sel = hrs ? `.tsh[data-tsh="${d.tsh}"][data-d="${d.d}"]` : a.id ? '#' + a.id : d.tsf==='eqh' ? `[data-tsf="eqh"][data-k="${d.k}"][data-i="${d.i}"]` : '';
+    const k = {sel, v:a.value, s:null, e:null}; try{ k.s = a.selectionStart; k.e = a.selectionEnd; }catch(_){}
+    if(hrs && !/^\d*[.,]?\d*$/.test(k.v.trim())) k.v = null;       // not a number: it is refused as usual and the box shows what is saved
+    a.blur();                                                       // saves it through the usual change handler, before the totals are read
+    return sel ? k : null;
+  },
+  unhold(k){
+    const n = k && this.el.querySelector(k.sel); if(!n || n.disabled) return;
+    if(k.v!==null && n.value!==k.v) n.value = k.v;                  // half a number ("7.") stays as typed, so the next key carries on from it
+    try{ n.focus({preventScroll:true}); if(k.s!==null) n.setSelectionRange(k.s, k.e); }catch(_){}
+  },
   draw(){
     const j = this.job(); if(!j || !this.el) return this.close();
+    const keep = this.hold();
     const mon = this.mon, wk = this.week(j, mon), r = this.view(j, mon), ed = canEdit(), locked = !!r.made, [sk, st] = this.status(r);
     const stale = locked && r.fp!==undefined && r.fp!==this.fp(wk), noTpl = this.tpl===null, type = ed && !locked, R = this.rows(j, wk);
     const thisWk = monday(this.today()), pages = Math.ceil(wk.people.length / this.PER);
@@ -314,6 +333,7 @@ const TS = window.TS = {
       <div class="tscol tsprev"><div class="tssheet" id="tsPrev"><div class="tsprevmsg">${noTpl ? 'No blank form yet' : wk.people.length ? 'Drawing the sheet…' : 'Nothing to show for this week'}</div></div></div></div>
       <div class="tsbar"><button type="button" class="tsbtn" data-ts="view" data-need ${wk.people.length && !noTpl ? '' : 'disabled'}>View form</button>${ed ? `<button type="button" class="tsbtn primary wide" data-ts="send" data-need ${wk.people.length && !noTpl ? '' : 'disabled'}>${r.sent ? 'Send again' : 'Send time sheet'}</button>` : ''}</div>
       <div class="tsover" id="tsOver" hidden></div>`;
+    this.unhold(keep);
     this.preview();
   },
   stats(wk){ return `<div class="tsstat"><span>Straight time</span><b>${fh(wk.st)} h</b></div><div class="tsstat ot"><span>Overtime</span><b>${fh(wk.th)} h</b></div><div class="tsstat"><span>On the sheet</span><b>${wk.people.length}</b></div>`; },

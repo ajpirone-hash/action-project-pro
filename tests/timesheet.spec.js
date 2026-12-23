@@ -118,6 +118,45 @@ test('hours typed on the time sheet go into Labor hours, split into straight tim
   expect(errs).toEqual([]);
 });
 
+/* Found on PR 71's check at tablet size: the sheet redraws when the blank form finishes loading (and when an older sheet is filed
+   in the background). If that landed while a box was being typed in, the hours were saved but the box came back empty and
+   the totals stayed behind. A redraw is forced here at the worst moment, with the box still being typed in. */
+test('a redraw that lands while hours are being typed loses nothing and leaves the person in the same box', async ({ page }) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  await seed(page);
+  await openSheet(page);
+  await expect(box(page, 'pat example', '14')).toHaveValue('8');
+  // a Saturday box typed but not left yet
+  await box(page, 'sam sample', '19').fill('4');
+  await page.evaluate(() => TS.draw());
+  expect((await labor(page)).filter(x => x.startsWith('12-19'))).toEqual(['12-19 Sam Sample OT 4 m2']);
+  await expect(page.locator('#tsStats .ot')).toContainText('4 h');                  // the totals include what was just typed
+  await expect(box(page, 'sam sample', '19')).toHaveValue('4');                     // and the box still shows it
+  await expect(box(page, 'sam sample', '19')).toBeFocused();
+  // half way through a number: "7." and then the 5 after the redraw
+  await box(page, 'sam sample', '14').pressSequentially('7.');
+  await page.evaluate(() => TS.draw());
+  await expect(box(page, 'sam sample', '14')).toBeFocused();
+  await expect(box(page, 'sam sample', '14')).toHaveValue('7.');
+  await box(page, 'sam sample', '14').pressSequentially('5'); await box(page, 'sam sample', '14').blur();
+  expect((await labor(page)).filter(x => x.startsWith('12-14 Sam'))).toEqual(['12-14 Sam Sample ST 7.5 m2']);
+  await expect(page.locator('#tsStats')).toContainText('21.5 h');                   // 8 + 7.5 + the walk-on's 6
+  // something that is not a number is still refused, and the box goes back to what is saved
+  await box(page, 'pat example', '14').fill('abc');
+  await page.evaluate(() => TS.draw());
+  await expect(box(page, 'pat example', '14')).toHaveValue('8');
+  expect((await labor(page)).filter(x => x.startsWith('12-14 Pat'))).toEqual(['12-14 Pat Example ST 8 m1']);
+  // a text box on the sheet keeps its words too
+  await page.locator('#tsWin [data-ts="row"][data-k="head"]').click();
+  await page.locator('#tsf_pm').fill('Nick Test');
+  await page.evaluate(() => TS.draw());
+  await expect(page.locator('#tsf_pm')).toHaveValue('Nick Test');
+  await expect(page.locator('#tsf_pm')).toBeFocused();
+  expect((await sheets(page))[0].pm).toBe('Nick Test');
+  await fits(page);
+  expect(errs).toEqual([]);
+});
+
 test('Fill 8s fills only the empty weekday boxes up to today, and Add people puts someone on the job', async ({ page }) => {
   await seed(page);
   await openSheet(page);
