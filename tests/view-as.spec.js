@@ -230,6 +230,19 @@ test('a view-only login can confirm Sign out (the yes button used to be hidden f
   await expect(page.locator('#askYes')).toHaveText('Sign out');
 });
 
+test("the phone's Estimate tab shows only for titles that can open Estimating", async ({ page }) => {
+  const F = await fixtures(page);
+  for (const [who, role, can] of [['max@example.com', 'manager', false], ['dana@example.com', 'dept', false], ['pat@example.com', 'pm', false], ['erin@example.com', 'estimator', true], [OWNER, 'owner', true]]) {
+    const p = await page.context().newPage();
+    await open(p, role === 'owner' ? owner(F) : member(F, who, role));
+    await expect(p.locator('#grid .tile').first()).toBeVisible();
+    const bar = await p.locator('#iostab').isVisible();                                       // the tab bar is the phone's; wider screens use the menu
+    if (can && bar) await expect(p.locator('#iostab [data-t=est]')).toBeVisible(); else await expect(p.locator('#iostab [data-t=est]')).toBeHidden();
+    if (bar) await expect(p.locator('#iostab [data-t=pm]')).toBeVisible();                    // the other tabs are untouched
+    await p.close();
+  }
+});
+
 test('signing out from a view ends the view', async ({ page }) => {
   const F = await fixtures(page);
   await open(page, owner(F), { role: 'pm', who: '' });
