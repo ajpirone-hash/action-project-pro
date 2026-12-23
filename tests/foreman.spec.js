@@ -345,14 +345,16 @@ test('another feature can add its own kind of foreman entry and its own fields o
   const errs = []; page.on('pageerror', e => errs.push(e.message));
   const F = await fixtures(page);
   await page.addInitScript(() => { window.addEventListener('DOMContentLoaded', () => {
-    Field.ext.zz = (j, d, x) => { (j.zzLog = j.zzLog || []).push([String(d.n).slice(0, 5), x.by, x.office]); return 'a test entry'; };
+    Field.ext.zz = async (j, d, x) => { if (d.n === 'boom') throw new Error('upload failed'); await new Promise(r => setTimeout(r, 30)); (j.zzLog = j.zzLog || []).push([String(d.n).slice(0, 5), x.by, x.office]); return 'a test entry'; };
     Field.more.push((j, o) => { if (j.zzLog) o.zzLog = j.zzLog; });
   }); });
   await open(page, office(F, 'manager', { 'ws/main/field': F.field, 'ws/main/fieldin': {
     e1: { job: 'job-a', op: 'zz', json: '{"n":"seven"}', by: 'sam@example.com', at: '2026-12-23T11:00:00.000Z' },
-    e2: { job: 'job-a', op: 'yy', json: '{"n":"x"}', by: 'sam@example.com', at: '2026-12-23T12:00:00.000Z' } } }));
+    e2: { job: 'job-a', op: 'yy', json: '{"n":"x"}', by: 'sam@example.com', at: '2026-12-23T12:00:00.000Z' },
+    e3: { job: 'job-a', op: 'zz', json: '{"n":"boom"}', by: 'sam@example.com', at: '2026-12-23T13:00:00.000Z' } } }));
   await expect.poll(async () => (await writes(page, 'ws/main/fieldin')).length).toBe(1);
-  expect((await writes(page, 'ws/main/fieldin')).map(w => w.id)).toEqual(['e1']);       // the unknown kind (yy) stays for an app that knows it
+  await page.waitForTimeout(300);
+  expect((await writes(page, 'ws/main/fieldin')).map(w => w.id)).toEqual(['e1']);       // the unknown kind (yy) stays for an app that knows it; the one that failed (e3) stays for another try
   expect(await page.evaluate(() => Store.get('job-a').zzLog)).toEqual([['seven', 'sam@example.com', true]]);
   const fw = await writes(page, 'ws/main/field');
   expect(JSON.parse(fw[fw.length - 1].data.json).zzLog).toEqual([['seven', 'sam@example.com', true]]);

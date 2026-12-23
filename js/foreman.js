@@ -40,6 +40,8 @@ const Field = window.Field = {
      Field.ext.<kind> = (j, d, {by, at, office}) => 'what it was' or ''   files one entry of that kind onto a job. It runs in the office
        app (office true, j is the real job) and on a foreman's phone (office false, j is the field copy), can run twice for one
        entry, and must give the same result each time. Never trust d: take only the fields you know, cut to size.
+       With office true it may return a promise (to upload a file first): the entry is cleared only once that settles, and is
+       kept for the next try if it fails. With office false it must answer at once.
      Field.more.push((j, o) => { ... })   adds that feature's fields to a job's field copy o. No prices: a foreman reads all of o. */
   ext: {}, more: [],
   knows(op){ return this.OPS.includes(op) || (/^[a-z]{2,8}$/.test(String(op)) && typeof this.ext[op]==='function'); },
@@ -89,7 +91,7 @@ const Field = window.Field = {
     let d = null; try{ d = JSON.parse(e.json); }catch(_){}
     if(!d || typeof d!=='object' || !this.knows(e.op)) return '';
     const by = str(e.by, 200), at = iso(e.at);
-    if(!this.OPS.includes(e.op)) return String(this.ext[e.op](j, d, {by, at, office:!!office}) || '');
+    if(!this.OPS.includes(e.op)){ const r = this.ext[e.op](j, d, {by, at, office:!!office}); return r && typeof r.then==='function' ? r.then(x=>String(x||'')) : String(r||''); }
     if(e.op==='fr'){
       const id = str(d.id, 40); if(!/^fr[a-z0-9]{4,30}$/.test(id) || !day(d.week)) return '';
       const L = Array.isArray(j.foremanReports) ? j.foremanReports : (j.foremanReports = []);
@@ -171,11 +173,14 @@ const Field = window.Field = {
     this.adopting = true;
     try{
       const done = [], said = [];
-      [...this.inbox].map(([id, e])=>Object.assign({id}, e)).sort(byAt).forEach(e=>{
-        if(!this.knows(e.op)) return;                        // a kind this version doesn't know (a newer app's): leave it for an app that does
+      for(const e of [...this.inbox].map(([id, e])=>Object.assign({id}, e)).sort(byAt)){
+        if(!this.knows(e.op)) continue;                      // a kind this version doesn't know (a newer app's): leave it for an app that does
         const j = Store.jobs.find(x=>Cloud.enc(x.id)===e.job);
-        if(j && this.shown(j)){ let what = ''; try{ what = this.apply(j, e, true); }catch(err){ console.warn('foreman entry', err); } if(what) said.push([e.by, what, j.name]); }
-        done.push(e.id); });
+        if(j && this.shown(j)){ let what = '';
+          try{ what = await this.apply(j, e, true); }        // a hook may hand back a promise here (a file to upload first); the entry is cleared only after it
+          catch(err){ console.warn('foreman entry', err); if(!this.OPS.includes(e.op)) continue; }   // a hook that failed keeps its entry for the next try
+          if(what) said.push([e.by, what, j.name]); }
+        done.push(e.id); }
       if(said.length){
         Store.save(); render();
         if(typeof openId!=='undefined' && openId){ if(Cloud.typing()) Cloud.holdDrawer = true; else renderDrawer(); }
