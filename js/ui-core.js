@@ -287,7 +287,7 @@ const LOGS = {
     extraHead:['Ext'], extra:r=>[money(+r.ext || (+r.qty||0)*(+r.price||0),2)],
     total:j=>(j.materialItems||[]).reduce((a,r)=>a+(+r.ext || (+r.qty||0)*(+r.price||0)),0), totalLabel:'Material on job (value)'},
   lab:{label:'Labor Hours', key:'labor',
-    cols:[['Date','date','date'],['Classification','cls','select','CLS'],['Employee','employee'],['Time type','timeType','select',['Straight Time','Overtime']],['Hours','hours','number'],['Notes','notes']],
+    cols:[['Date','date','date'],['Classification','cls','select','CLS'],['Employee','employee'],['Time type','timeType','select',['Straight Time','Overtime','Double Time']],['Hours','hours','number'],['Notes','notes']],
     extraHead:['Wage','H&W','Labor cost'], extra:(r,j)=>{const c=laborLine(r,j); return [money(c.wage,2),money(c.hw,2),money(c.cost,2)];},
     total:j=>totals(j).lab, totalLabel:'Labor cost'},
   trav:{label:'Hotel & Per Diem', key:'travel',

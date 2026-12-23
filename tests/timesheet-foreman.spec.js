@@ -56,7 +56,8 @@ const OFFICE_ONLY = ['ws/main/jobs', 'ws/main/meta', 'ws/main/pm', 'ws/main/tras
 const foreman = (F, extra = {}) => ({ user: 'sam@example.com', deny: OFFICE_ONLY, must: MINE, server: Object.assign({ 'members': { 'sam@example.com': { role: 'foreman' } }, 'ws/main/field': F.field, 'ws/main/files': F.files, 'ws/main/fieldmeta': F.fieldmeta }, extra) });
 const office = (F, extra = {}) => ({ user: 'boss@example.com', server: Object.assign({ 'members': { 'boss@example.com': { role: 'manager' } }, 'ws/main/jobs': F.jobs, 'ws/main/meta': F.meta, 'ws/main/field': F.field }, extra) });
 const writes = (page, p) => page.evaluate(p => window.__fb.writes.filter(w => w.path === p), p);
-const box = (page, who, d) => page.locator(`#tsWin .tsp[data-n="${who}"] .tsh[data-d="${d}"]`);
+const box = (page, who, d) => page.locator(`#tsWin .tsp[data-n="${who}"] .tsh:not([data-ot])[data-d="${d}"]`);
+const obox = (page, who, d, k = 'th') => page.locator(`#tsWin .tsp[data-n="${who}"] .tsh[data-ot="${k}"][data-d="${d}"]`);      // the Overtime row, or 'dt' for Double time
 const fits = async page => {
   const o = await page.evaluate(() => { const m = document.querySelector('#tsWin .tsmain'); return Math.max(m.scrollWidth - m.clientWidth, document.documentElement.scrollWidth - window.innerWidth); });
   expect(o, 'the time sheet scrolls sideways by ' + o + 'px').toBeLessThanOrEqual(1);
@@ -90,14 +91,19 @@ test('a foreman types hours, gets the customer to sign and sends the sheet from 
   // hours go to the office as entries and show at once
   await expect(box(page, 'sam field', F.mon)).toHaveValue('8');
   await box(page, 'lee pipe', F.mon).fill('10'); await box(page, 'lee pipe', F.mon).blur();
-  await expect(page.locator('#tsWin .tsp[data-n="lee pipe"] [data-tot]')).toHaveText('10 h2 at 1.5');
+  await expect(page.locator('#tsWin .tsp[data-n="lee pipe"] [data-tot]')).toHaveText('10 h');      // as typed: nothing is moved to overtime
+  await page.locator('#tsWin .tsp[data-n="lee pipe"] [data-ts="otrow"][data-k="th"]').click();
+  await obox(page, 'lee pipe', F.mon).fill('2'); await obox(page, 'lee pipe', F.mon).blur();
+  await page.locator('#tsWin .tsp[data-n="lee pipe"] [data-ts="otrow"][data-k="dt"]').click();
+  await obox(page, 'lee pipe', F.mon, 'dt').fill('1'); await obox(page, 'lee pipe', F.mon, 'dt').blur();
+  await expect(page.locator('#tsWin .tsp[data-n="lee pipe"] [data-tot]')).toHaveText('13 h2 overtime1 double');
+  await fits(page);
   let w = await writes(page, 'ws/main/fieldin');
-  expect(w.map(x => [x.data.op, JSON.parse(x.data.json)])).toEqual([['hrs', { m: 'cw2', d: F.mon, h: 10 }]]);
+  expect(w.map(x => [x.data.op, JSON.parse(x.data.json)])).toEqual([['hrs', { m: 'cw2', d: F.mon, h: 10 }], ['hrs', { m: 'cw2', d: F.mon, h: 2, t: 'ot' }], ['hrs', { m: 'cw2', d: F.mon, h: 1, t: 'dt' }]]);
   // phase and foreman stay on the phone until the sheet is made
   await page.locator('#tsWin [data-k="head"]').click();
   await page.locator('#tsf_phase').fill('02'); await page.locator('#tsf_foreman').fill('Sam Field'); await page.locator('#tsf_foreman').blur();
-  await expect(page.locator('#tsf_ot')).toBeDisabled();
-  expect((await writes(page, 'ws/main/fieldin')).length).toBe(1);
+  expect((await writes(page, 'ws/main/fieldin')).length).toBe(3);
   // the customer signs: the blank form was read from the office's copy, the PDF is made on the phone and sent in whole
   await page.locator('#tsWin [data-ts="sign"]').click();
   await page.locator('#tsSigName').fill('Casey Customer');
@@ -109,12 +115,12 @@ test('a foreman types hours, gets the customer to sign and sends the sheet from 
   await expect(page.locator('#tsWin .tssigned')).toContainText('Signed by Casey Customer');
   await expect(page.locator('#tsWin .tsh')).toHaveCount(0);                             // made: locked
   w = await writes(page, 'ws/main/fieldin');
-  expect(w.map(x => x.data.op)).toEqual(['hrs', 'ts']);
-  const sent = JSON.parse(w[1].data.json);
-  expect([sent.week, sent.phase, sent.foreman, sent.signed.name, sent.sum]).toEqual([F.mon, '02', 'Sam Field', 'Casey Customer', { st: 16, th: 2, n: 2 }]);
+  expect(w.map(x => x.data.op)).toEqual(['hrs', 'hrs', 'hrs', 'ts']);
+  const sent = JSON.parse(w[3].data.json);
+  expect([sent.week, sent.phase, sent.foreman, sent.signed.name, sent.sum]).toEqual([F.mon, '02', 'Sam Field', 'Casey Customer', { st: 18, th: 2, n: 2, dt: 1 }]);
   expect(sent.id).toMatch(/^ts[a-z0-9]{4,30}$/);
   expect(Buffer.from(sent.pdf, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
-  expect(w[1].data.json.length).toBeLessThan(700000);
+  expect(w[3].data.json.length).toBeLessThan(700000);
   expect(await page.evaluate(() => localStorage.getItem('tsDraft:job-a'))).toBeNull();
   // sending: the two addresses come from the field settings, the PDF goes to the phone's share list
   await page.evaluate(() => { TS.canShare = () => true; window.__shared = null; navigator.share = async d => { window.__shared = d.files[0].name; };
@@ -126,7 +132,7 @@ test('a foreman types hours, gets the customer to sign and sends the sheet from 
   await page.locator('#tsWin [data-ts="sent"]').click();
   await expect(page.locator('#tsWin .tschip')).toContainText('Sent');
   w = await writes(page, 'ws/main/fieldin');
-  expect(JSON.parse(w[2].data.json)).toEqual({ id: sent.id, sent: { how: 'share' } });
+  expect(JSON.parse(w[4].data.json)).toEqual({ id: sent.id, sent: { how: 'share' } });
   // back on the job page the card shows it
   await page.locator('#tsWin [data-ts="close"]').click();
   await expect(page.locator('#fmTs')).toContainText('Sent');
@@ -144,14 +150,16 @@ test('the office app files a foreman\'s sheet: hours, the sheet, its PDF in File
   await page.addInitScript(() => { window.__puts = []; const t = setInterval(() => { if (typeof Cloud !== 'undefined' && Cloud.on && !Cloud.storage) { Cloud.storage = { ref: p => ({ put: async f => { window.__puts.push([p.split('/').slice(0, 3).join('/'), f.name, f.size]); }, getDownloadURL: async () => 'https://files.example/new' }) }; clearInterval(t); } }, 5); });
   await open(page, office(F, { 'ws/main/fieldin': {
     e1: ent('hrs', { m: 'cw2', d: F.mon, h: 10 }, 1),
+    e0: ent('hrs', { m: 'cw2', d: F.mon, h: 2, t: 'ot' }, 1),
+    e9: ent('hrs', { m: 'cw2', d: F.mon, h: 1, t: 'dt' }, 1),
     e2: ent('ts', sheet, 2),
     e3: ent('ts', { id: 'tsnew1234', sent: { how: 'share' } }, 3),
     e4: ent('ts', { id: 'tsbad!', week: F.mon, pdf }, 4),                                // nonsense is dropped, not filed
     e5: ent('ts', sheet, 5) } }));                                                     // the same sheet again changes nothing
-  await expect.poll(async () => (await writes(page, 'ws/main/fieldin')).length).toBe(5);
+  await expect.poll(async () => (await writes(page, 'ws/main/fieldin')).length).toBe(7);
   expect((await writes(page, 'ws/main/fieldin')).every(w => w.data === null)).toBe(true);
   const j = await page.evaluate(() => { const j = Store.get('job-a'); return { T: j.timesheets, l: j.labor.filter(r => r.crew === 'cw2').map(r => [r.timeType, r.hours]), f: j.docFiles.filter(e => e.kind === 'timesheet'), total: j.bidTotal, puts: window.__puts }; });
-  expect(j.l).toEqual([['Straight Time', 8], ['Overtime', 2]]);
+  expect(j.l).toEqual([['Straight Time', 10], ['Overtime', 2], ['Double Time', 1]]);                        // filed as the foreman typed them
   expect(j.T.map(r => r.id)).toEqual(['tsdraft01', 'tsmade001', 'tsnew1234']);
   const r = j.T[2], e = j.f.find(e => e.ts === 'tsnew1234');
   expect([r.week, r.phase, r.pm, r.foreman, r.acts[0], r.signed.name, r.made.by, r.sent.how, r.sent.by, r.fp, r.bidTotal]).toEqual([F.mon, '02', 'Nick Test', 'Sam Field', 'Set carriers', 'Casey Customer', 'sam@example.com', 'share', 'sam@example.com', 'abc', undefined]);

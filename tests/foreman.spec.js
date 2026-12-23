@@ -200,7 +200,7 @@ test('a foreman answers and checks off a field check, and fixes a day of hours',
   await expect(cell).toHaveValue('10');
   w = await writes(page, 'ws/main/fieldin');
   expect([w[2].data.op, JSON.parse(w[2].data.json)]).toEqual(['hrs', { m: 'cw1', d: F.workday, h: 10 }]);
-  expect(await page.evaluate(d => Store.get('job-a').labor.filter(r => r.date === d && r.crew === 'cw1').map(r => [r.timeType, r.hours]), F.workday)).toEqual([['Straight Time', 8], ['Overtime', 2]]);
+  expect(await page.evaluate(d => Store.get('job-a').labor.filter(r => r.date === d && r.crew === 'cw1').map(r => [r.timeType, r.hours]), F.workday)).toEqual([['Straight Time', 10]]);       // as typed: nothing is moved to overtime
   // a day too far back, and a day still to come, can't be changed
   const shut = await page.evaluate(() => { const t = Crew.today(), n = () => document.querySelectorAll('#tsWin .tsh').length;
     TS.mon = TS.monday(t); TS.draw(); const later = document.querySelectorAll(`#tsWin .tsh[data-d="${Crew.addDays(t, 1)}"]`).length;
@@ -224,7 +224,7 @@ test('the office app files what foremen sent into the job, then clears it', asyn
   const j = await page.evaluate(() => { const j = Store.get('job-a'); return { r: j.foremanReports.find(r => r.id === 'frnew123'), o: j.openItems[0], l: j.labor.filter(r => r.crew === 'cw1').map(r => [r.timeType, r.hours]), total: j.bidTotal, n: j.foremanReports.length }; });
   expect([j.r.week, j.r.foreman, j.r.done, j.r.next, j.r.made, j.r.sent.by, j.r.bidTotal]).toEqual([F.friday, 'Sam Field', 'Set carriers', 'Mains', null, 'sam@example.com', undefined]);
   expect([j.o.ans, j.o.done, j.o.doneBy]).toEqual(['CMU', true, 'sam@example.com']);
-  expect(j.l).toEqual([['Straight Time', 8], ['Overtime', 2]]);
+  expect(j.l).toEqual([['Straight Time', 10]]);
   expect([j.total, j.n]).toEqual([MONEY, 2]);
   const jw = await writes(page, 'ws/main/jobs');
   expect([...new Set(jw.map(w => w.id))]).toEqual(['job-a']);                          // the bid (job-b) took nothing from a foreman

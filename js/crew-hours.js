@@ -3,9 +3,9 @@
    v1.00 to v1.14: a work schedule per job filled each person's hours by itself ("auto hours").
    v1.15: auto hours are gone. Hours are typed on the job's time sheet (js/timesheet.js), one box per person per day, and
    each box still becomes normal Labor Hours lines (j.labor), so labor cost and Job financials pick them up as before.
-   What stays here: the people on the job (from Settings > Contacts, or typed) with their rate class, the rule that splits
-   a day's hours into straight time and overtime, and the week grid other screens draw (C.grid, C.setCell).
-   Weekend hours are always Overtime lines and are totalled apart. Weekday hours past the job's "OT after" number are overtime.
+   What stays here: the people on the job (from Settings > Contacts, or typed) with their rate class, and how one box
+   becomes a Labor Hours line (C.setCell). Nothing is split by the app: straight time, overtime and double time are each
+   saved as typed (Nick, 2026-12-23). j.crew.otAfter from older saves is left alone and does nothing.
    Data on the job: j.crew = {otAfter, members:[{id, cid, name, empId, cls, start}]}. A line typed for a person carries
    crew:<member id>. Jobs saved by older versions also hold set, on, days, hrs, wkHrs and, on a member, end, hrs, thru, off:
    they are left as they are and no longer do anything. Nothing fills by itself any more.
@@ -34,24 +34,21 @@ const own = j => j.crew || (j.crew = blank());
 const classes = j => jobRates(j).list.map(r=>r.cls);
 const rowsFor = (j,m,d) => j.labor.filter(r=>r.date===d && (r.crew ? r.crew===m.id : same(r.employee, m.name)));
 const sortLabor = j => { j.labor = j.labor.map((r,i)=>[r,i]).sort((a,b)=>(a[0].date||'9999').localeCompare(b[0].date||'9999') || a[1]-b[1]).map(x=>x[0]); };
-/* one day's lines: a weekend day is all overtime; a weekday is straight time up to the job's "OT after" hours, the rest overtime */
-const newRows = (c,m,d,h) => { const wk = isWk(d), lim = otAfter(c), st = wk ? 0 : Math.min(h, lim), ot = Math.round((h-st)*100)/100, o = [];
-  const row = (tt,hrs,notes) => ({date:d, cls:m.cls, employee:m.name, timeType:tt, hours:hrs, notes, crew:m.id});
-  if(st>0) o.push(row('Straight Time', st, ''));
-  if(ot>0) o.push(row('Overtime', ot, wk ? 'Weekend OT' : `Over ${fh(lim)} h`));
-  return o; };
+/* one line of a person's day. Straight time and overtime are typed apart: nothing is split by the app (Nick, 2026-12-23) */
+const newRow = (m,d,tt,h) => ({date:d, cls:m.cls, employee:m.name, timeType:tt, hours:h, notes:'', crew:m.id});
 /* a day the grid can edit: nothing yet, or only crew lines with at most one straight-time and one overtime line */
-const simple = R => R.every(r=>r.crew) && R.filter(r=>r.timeType==='Overtime').length<=1 && R.filter(r=>r.timeType!=='Overtime').length<=1;
+const kind = r => r.timeType==='Overtime' ? 'Overtime' : r.timeType==='Double Time' ? 'Double Time' : 'Straight Time';
+const simple = R => R.every(r=>r.crew) && ['Straight Time','Overtime','Double Time'].every(k=>R.filter(r=>kind(r)===k).length<=1);
 
 /* ---------------- numbers ---------------- */
 function stats(j){
-  const o = {st:0, wk:0, ot:0};
-  (j.labor||[]).forEach(r=>{ const h = +r.hours||0;
-    if(r.timeType!=='Overtime') o.st += h; else if(r.date && isWk(r.date)) o.wk += h; else o.ot += h; });
+  const o = {st:0, ot:0, dt:0};
+  (j.labor||[]).forEach(r=>{ const h = +r.hours||0, k = kind(r); if(k==='Overtime') o.ot += h; else if(k==='Double Time') o.dt += h; else o.st += h; });
   return o;
 }
 function cellOf(j,m,d){ const R = rowsFor(j,m,d);
-  return {R, h:R.reduce((a,r)=>a+(+r.hours||0),0), ot:R.some(r=>r.timeType==='Overtime')}; }
+  const of = k => Math.round(R.reduce((a,r)=>a+(kind(r)===k ? +r.hours||0 : 0),0)*100)/100, th = of('Overtime'), dt = of('Double Time');
+  return {R, h:R.reduce((a,r)=>a+(+r.hours||0),0), st:of('Straight Time'), th, dt, ot:th>0 || dt>0}; }
 
 /* ---------------- the panel ---------------- */
 function memberRows(j, ed){
@@ -72,9 +69,9 @@ function weekGrid(j, ed){
   const tot = days.map(()=>0); let sST = 0, sOT = 0;
   const body = c.members.map((m,i)=>{ let st = 0, ot = 0;
     const tds = days.map((d,k)=>{ const x = cellOf(j,m,d), wk = isWk(d);
-      x.R.forEach(r=>{ const h = +r.hours||0; if(r.timeType==='Overtime') ot += h; else st += h; }); tot[k] += x.h;
+      x.R.forEach(r=>{ const h = +r.hours||0; if(kind(r)==='Straight Time') st += h; else ot += h; }); tot[k] += x.h;
       const cls = `${wk?'wk':''} ${d===t?'td':''}`;
-      if(!simple(x.R)) return `<td class="${cls}"><span class="crmulti" title="${x.R.length} lines on this day. Change them in the list below.">${fh(x.h)}</span></td>`;
+      if(!simple(x.R) || x.ot) return `<td class="${cls}"><span class="crmulti" title="${x.R.length} lines on this day. Change them on the time sheet.">${fh(x.h)}</span></td>`;
       const sp = x.R.length>1 ? x.R.map(r=>`${fh(r.hours)} ${r.timeType==='Overtime'?'OT':'ST'}`).join(' + ') : '';
       return `<td class="${cls}"><input class="crc ${x.ot?'otc':''}" type="number" inputmode="decimal" min="0" max="24" step="any" data-crc="${i}" data-d="${d}" data-ck="c${i}_${d}" value="${x.R.length?esc(Math.round(x.h*100)/100):''}" ${sp?`title="${sp}"`:''} aria-label="${esc(m.name)} ${DN[dow(d)]} ${md(d)} hours${wk?' (overtime)':''}" ${ed?'':'disabled'}></td>`; }).join('');
     sST += st; sOT += ot;
@@ -84,17 +81,17 @@ function weekGrid(j, ed){
     <div class="crgrid"><table><thead><tr><th class="nm">Person</th>${days.map(d=>`<th class="${isWk(d)?'wk':''}"><b>${DN[dow(d)]}</b>${md(d)}</th>`).join('')}<th>ST</th><th>OT</th></tr></thead>
       <tbody>${body}</tbody>
       <tfoot><tr><td class="nm">Total</td>${days.map((d,k)=>`<td class="${isWk(d)?'wk':''}">${tot[k]?fh(tot[k]):''}</td>`).join('')}<td class="sum">${fh(sST)}</td><td class="sum ot">${sOT?fh(sOT):''}</td></tr></tfoot></table></div>
-    ${ed ? '<div class="crfoot">Type the total hours for the day in any box. Clear a box for a day off. Hours past the OT after number, and any hours on a Saturday or Sunday, go in as overtime.</div>' : ''}`;
+    ${ed ? '<div class="crfoot">Type the straight time hours for the day in any box. Clear a box for a day off. Overtime and double time are typed on the time sheet.</div>' : ''}`;
 }
 function panel(j){
   const c = j.crew || blank(), ed = canEdit(), s = stats(j), ts = typeof TS!=='undefined';
   return `<div id="crewPanel">
-    <div class="crhead"><div><h5>Crew</h5><div class="crsub">${ts ? 'Hours are typed on the <b>time sheet</b>, one box per person per day. They land in the list below.' : 'The people on this job.'}</div></div>
+    <div class="crhead"><div><h5>Crew</h5><div class="crsub">${ts ? 'Hours are typed on the <b>time sheet</b>, straight time, overtime and double time as you type them. They land in the list below.' : 'The people on this job.'}</div></div>
       <div class="btns credit">${ed ? '<button type="button" class="btn sm" data-crassign>+ Assign people</button>' : ''}${ts ? '<button type="button" class="btn primary sm" data-crts="">Time sheet</button>' : ''}</div></div>
     ${ts ? TS.nudge(j) : ''}
     <div class="crstats"><div class="crstat"><span>Straight time</span><b>${fh(s.st)} h</b></div>
-      <div class="crstat ot"><span>Weekend OT</span><b>${fh(s.wk)} h</b></div>
-      ${s.ot ? `<div class="crstat ot"><span>Weekday OT</span><b>${fh(s.ot)} h</b></div>` : ''}
+      <div class="crstat ot"><span>Overtime</span><b>${fh(s.ot)} h</b></div>
+      ${s.dt ? `<div class="crstat ot"><span>Double time</span><b>${fh(s.dt)} h</b></div>` : ''}
       <div class="crstat"><span>People on this job</span><b>${(c.members||[]).length}</b></div></div>
     ${memberRows(j, ed)}
   </div>`;
@@ -110,18 +107,18 @@ function remember(m){          // keep the person's rate class on their contact 
   try{ const s = Store.settings; if(!Array.isArray(s.contacts) || !m.cls) return;
     const x = s.contacts.find(x=>m.cid ? x.id===m.cid : same(x.name, m.name)); if(x && x.cls!==m.cls) x.cls = m.cls; }catch(_){}
 }
-function setCell(j, m, d, raw){
-  const v = raw==='' ? 0 : +raw, R = rowsFor(j,m,d), c = own(j);
+/* one box: a person's straight time, overtime or double time for one day, saved as typed. The other kinds of hours that day are left alone. */
+function setCell(j, m, d, raw, tt){
+  tt = tt==='Overtime' || tt==='Double Time' ? tt : 'Straight Time';
+  const v = raw==='' ? 0 : Math.round(+raw*100)/100, R = rowsFor(j,m,d);
   if(!(v>=0) || v>24){ toast('Hours go from 0 to 24'); return false; }
   if(!simple(R)) return false;
-  const drop = r => { const i = j.labor.indexOf(r); if(i>=0) j.labor.splice(i,1); };
+  const old = R.find(r=>kind(r)===tt), other = R.filter(r=>r!==old).reduce((a,r)=>a+(+r.hours||0),0);
+  if(v + other > 24){ toast('A day has 24 hours. The hours typed for this day go past that.'); return false; }
   if(v>0){
     if(!m.cls){ toast(`Pick ${m.name}'s rate class first`); return false; }
-    const N = newRows(c,m,d,v);                       // re-split the day's total into straight time + overtime
-    ['Straight Time','Overtime'].forEach(tt=>{ const old = R.find(r=>(r.timeType==='Overtime')===(tt==='Overtime')), nw = N.find(r=>r.timeType===tt);
-      if(old && nw) old.hours = nw.hours; else if(old) drop(old); else if(nw) j.labor.push(nw); });
-    sortLabor(j);
-  }else R.forEach(drop);
+    if(old) old.hours = v; else { j.labor.push(newRow(m, d, tt, v)); sortLabor(j); }
+  }else if(old){ const i = j.labor.indexOf(old); if(i>=0) j.labor.splice(i,1); }
   return true;
 }
 function wire(j){
@@ -204,5 +201,5 @@ renderDrawer = function(){
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && $1('#crewPick').classList.contains('open')){ e.stopPropagation(); $1('#crewPick').classList.remove('open'); C.pick = null; } }, true);
 /* the week grid and the one-box change, for the time sheet and the other screens that show a crew's week */
 C.grid = weekGrid; C.setCell = setCell; C.cellOf = cellOf; C.simple = simple; C.own = own; C.assign = openPick; C.monday = monday; C.addDays = add; C.today = todayL;
-C.test = {setCell, newRows, stats, monday, add, iso, panel};
+C.test = {setCell, stats, monday, add, iso, panel};
 })();

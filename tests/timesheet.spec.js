@@ -39,9 +39,10 @@ async function seed(page, form = true) {
   });
   if (form) await page.evaluate(standIn, { store: true });
 }
-const labor = (page, id = 'j1') => page.evaluate(id => Store.get(id).labor.map(r => [r.date.slice(5), r.employee, r.timeType === 'Overtime' ? 'OT' : 'ST', r.hours, r.crew || ''].join(' ')), id);
+const labor = (page, id = 'j1') => page.evaluate(id => Store.get(id).labor.map(r => [r.date.slice(5), r.employee, r.timeType === 'Overtime' ? 'OT' : r.timeType === 'Double Time' ? 'DT' : 'ST', r.hours, r.crew || ''].join(' ')), id);
 const sheets = page => page.evaluate(() => JSON.parse(JSON.stringify(Store.get('j1').timesheets || [])));
-const box = (page, who, d) => page.locator(`#tsWin .tsp[data-n="${who}"] .tsh[data-d="2026-12-${d}"]`);
+const box = (page, who, d) => page.locator(`#tsWin .tsp[data-n="${who}"] .tsh:not([data-ot])[data-d="2026-12-${d}"]`);
+const obox = (page, who, d, k = 'th') => page.locator(`#tsWin .tsp[data-n="${who}"] .tsh[data-ot="${k}"][data-d="2026-12-${d}"]`);      // the Overtime row, or 'dt' for Double time
 const fits = async page => {
   const o = await page.evaluate(() => { const m = document.querySelector('#tsWin .tsmain'); return Math.max(m.scrollWidth - m.clientWidth, document.documentElement.scrollWidth - window.innerWidth); });
   expect(o, 'the time sheet scrolls sideways by ' + o + 'px').toBeLessThanOrEqual(1);
@@ -74,7 +75,7 @@ test('the Labor tab lists the crew, auto hours are gone and an older job keeps i
   expect(errs).toEqual([]);
 });
 
-test('hours typed on the time sheet go into Labor hours, split into straight time and time and a half', async ({ page }) => {
+test('hours typed on the time sheet go into Labor hours as typed: straight time and overtime apart, nothing split for you', async ({ page }) => {
   const errs = []; page.on('pageerror', e => errs.push(e.message));
   await seed(page);
   await openSheet(page);
@@ -84,14 +85,49 @@ test('hours typed on the time sheet go into Labor hours, split into straight tim
   await box(page, 'pat example', '15').fill('10'); await box(page, 'pat example', '15').press('Enter');
   await expect(box(page, 'pat example', '16')).toBeFocused();                       // Enter moves to the next box
   await box(page, 'sam sample', '14').fill('7.5'); await box(page, 'sam sample', '14').blur();
-  await box(page, 'sam sample', '19').fill('4'); await box(page, 'sam sample', '19').blur();      // a Saturday
-  expect(await labor(page)).toEqual(['12-14 Pat Example ST 8 m1', '12-14 Sam Sample ST 7.5 m2', '12-15 Walk On ST 6 ', '12-15 Pat Example ST 8 m1', '12-15 Pat Example OT 2 m1', '12-19 Sam Sample OT 4 m2']);
-  await expect(page.locator('#tsWin .tsp[data-n="pat example"] [data-tot]')).toHaveText('18 h2 at 1.5');
-  await expect(page.locator('#tsStats')).toContainText('29.5 h');                   // 8 + 8 + 7.5 + the walk-on's 6
-  await expect(page.locator('#tsStats .ot')).toContainText('6 h');
-  await expect(page.locator('#tsWin .tsp[data-n="pat example"] .tsd').nth(1)).toHaveClass(/ot/);
-  // a cleared box takes the day's lines back out; a wrong entry is refused and the box goes back
+  await box(page, 'sam sample', '19').fill('4'); await box(page, 'sam sample', '19').blur();      // a Saturday: straight time unless typed as overtime
+  // 10 hours in a day and Saturday hours stay where they were typed
+  expect(await labor(page)).toEqual(['12-14 Pat Example ST 8 m1', '12-14 Sam Sample ST 7.5 m2', '12-15 Walk On ST 6 ', '12-15 Pat Example ST 10 m1', '12-19 Sam Sample ST 4 m2']);
+  await expect(page.locator('#tsWin .tsp[data-n="pat example"] [data-tot]')).toHaveText('18 h');
+  await expect(page.locator('#tsStats .ot')).toContainText('0 h');
+  // overtime has its own row, opened per person
+  await expect(obox(page, 'pat example', '15')).toHaveCount(0);
+  await page.locator('#tsWin .tsp[data-n="pat example"] [data-ts="otrow"][data-k="th"]').click();
+  await expect(obox(page, 'pat example', '14')).toBeFocused();
+  await obox(page, 'pat example', '15').fill('2'); await obox(page, 'pat example', '15').blur();
+  expect((await labor(page)).filter(x => x.startsWith('12-15 Pat'))).toEqual(['12-15 Pat Example ST 10 m1', '12-15 Pat Example OT 2 m1']);
+  await expect(page.locator('#tsWin .tsp[data-n="pat example"] [data-tot]')).toHaveText('20 h2 overtime');
+  await expect(page.locator('#tsStats')).toContainText('35.5 h');                   // 8 + 10 + 7.5 + 4 + the walk-on's 6
+  await expect(page.locator('#tsStats .ot')).toContainText('2 h');
+  await expect(page.locator('#tsWin .tsp[data-n="pat example"] .tsotr .tsd').nth(1)).toHaveClass(/ot/);
+  await expect(page.locator('#tsWin .tsp[data-n="pat example"] .tsotr .tsd').nth(1)).not.toHaveClass(/off/);
+  await fits(page);
+  await obox(page, 'pat example', '15').fill('20'); await obox(page, 'pat example', '15').blur();     // 10 + 20 is more than a day holds
+  await expect(obox(page, 'pat example', '15')).toHaveValue('2');
+  // double time is a third row, costed at twice the straight wage
+  await page.locator('#tsWin .tsp[data-n="pat example"] [data-ts="otrow"][data-k="dt"]').click();
+  await expect(obox(page, 'pat example', '14', 'dt')).toBeFocused();
+  await obox(page, 'pat example', '14', 'dt').fill('4'); await obox(page, 'pat example', '14', 'dt').blur();
+  expect((await labor(page)).filter(x => x.startsWith('12-14 Pat'))).toEqual(['12-14 Pat Example ST 8 m1', '12-14 Pat Example DT 4 m1']);
+  await expect(page.locator('#tsWin .tsp[data-n="pat example"] [data-tot]')).toHaveText('24 h2 overtime4 double');
+  await expect(page.locator('#tsStats')).toContainText('Double time');
+  const pay = await page.evaluate(() => { const j = Store.get('j1'), L = k => laborLine(j.labor.find(r => r.employee === 'Pat Example' && r.date === '2026-12-14' && r.timeType === k), j), r = rateFor('Foreman', j), ins = jobRates(j).ins;
+    return { st: L('Straight Time'), dt: L('Double Time'), want: 4 * r.st * 2 * (1 + ins) + 4 * r.hw, wage: r.st }; });
+  expect(pay.dt.wage).toBeCloseTo(pay.wage * 2, 6); expect(pay.dt.cost).toBeCloseTo(pay.want, 6); expect(pay.st.wage).toBeCloseTo(pay.wage, 6);
+  await fits(page);
+  await obox(page, 'pat example', '14', 'dt').fill(''); await obox(page, 'pat example', '14', 'dt').blur();
+  expect((await labor(page)).filter(x => x.startsWith('12-14 Pat'))).toEqual(['12-14 Pat Example ST 8 m1']);
+  // a redraw while an overtime box is being typed in keeps the person in that box, not the straight time one above it
+  await obox(page, 'pat example', '16').fill('1');
+  await page.evaluate(() => TS.draw());
+  await expect(obox(page, 'pat example', '16')).toBeFocused();
+  await expect(obox(page, 'pat example', '16')).toHaveValue('1');
+  await obox(page, 'pat example', '16').fill(''); await obox(page, 'pat example', '16').blur();
+  expect((await labor(page)).filter(x => x.startsWith('12-16'))).toEqual([]);
+  // a cleared box takes only its own line back out; a wrong entry is refused and the box goes back
   await box(page, 'pat example', '15').fill(''); await box(page, 'pat example', '15').blur();
+  expect((await labor(page)).filter(x => x.startsWith('12-15 Pat'))).toEqual(['12-15 Pat Example OT 2 m1']);
+  await obox(page, 'pat example', '15').fill(''); await obox(page, 'pat example', '15').blur();
   expect((await labor(page)).filter(x => x.startsWith('12-15 Pat'))).toEqual([]);
   await box(page, 'pat example', '14').fill('30'); await box(page, 'pat example', '14').blur();
   await expect(box(page, 'pat example', '14')).toHaveValue('8');
@@ -105,9 +141,9 @@ test('hours typed on the time sheet go into Labor hours, split into straight tim
   // a person typed straight into the Labor list shows, but is changed there
   await expect(page.locator('#tsWin .tsp[data-n="walk on"] .tsh')).toHaveCount(0);
   await expect(page.locator('#tsWin .tsp[data-n="walk on"]')).toContainText('Typed in the Labor list');
-  // the rule for time and a half can be changed for a job on 10 hour days
+  // the old "overtime starts after" setting is gone
   await page.locator('#tsWin [data-k="head"]').click();
-  await page.locator('#tsf_ot').fill('10'); await page.locator('#tsf_ot').blur();
+  await expect(page.locator('#tsf_ot')).toHaveCount(0);
   await box(page, 'pat example', '16').fill('10'); await box(page, 'pat example', '16').blur();
   expect((await labor(page)).filter(x => x.startsWith('12-16'))).toEqual(['12-16 Pat Example ST 10 m1']);
   await fits(page);
@@ -129,8 +165,8 @@ test('a redraw that lands while hours are being typed loses nothing and leaves t
   // a Saturday box typed but not left yet
   await box(page, 'sam sample', '19').fill('4');
   await page.evaluate(() => TS.draw());
-  expect((await labor(page)).filter(x => x.startsWith('12-19'))).toEqual(['12-19 Sam Sample OT 4 m2']);
-  await expect(page.locator('#tsStats .ot')).toContainText('4 h');                  // the totals include what was just typed
+  expect((await labor(page)).filter(x => x.startsWith('12-19'))).toEqual(['12-19 Sam Sample ST 4 m2']);
+  await expect(page.locator('#tsStats')).toContainText('18 h');                     // the totals include what was just typed: 8 + 4 + the walk-on's 6
   await expect(box(page, 'sam sample', '19')).toHaveValue('4');                     // and the box still shows it
   await expect(box(page, 'sam sample', '19')).toBeFocused();
   // half way through a number: "7." and then the 5 after the redraw
@@ -140,7 +176,7 @@ test('a redraw that lands while hours are being typed loses nothing and leaves t
   await expect(box(page, 'sam sample', '14')).toHaveValue('7.');
   await box(page, 'sam sample', '14').pressSequentially('5'); await box(page, 'sam sample', '14').blur();
   expect((await labor(page)).filter(x => x.startsWith('12-14 Sam'))).toEqual(['12-14 Sam Sample ST 7.5 m2']);
-  await expect(page.locator('#tsStats')).toContainText('21.5 h');                   // 8 + 7.5 + the walk-on's 6
+  await expect(page.locator('#tsStats')).toContainText('25.5 h');                   // 8 + 7.5 + 4 + the walk-on's 6
   // something that is not a number is still refused, and the box goes back to what is saved
   await box(page, 'pat example', '14').fill('abc');
   await page.evaluate(() => TS.draw());
@@ -185,13 +221,17 @@ test('the customer signs, the sheet is made on the form and locks', async ({ pag
   const errs = []; page.on('pageerror', e => errs.push(e.message));
   await seed(page);
   await openSheet(page);
-  await box(page, 'sam sample', '15').fill('9'); await box(page, 'sam sample', '15').blur();
+  await box(page, 'sam sample', '15').fill('8'); await box(page, 'sam sample', '15').blur();
+  await page.locator('#tsWin .tsp[data-n="sam sample"] [data-ts="otrow"][data-k="th"]').click();
+  await obox(page, 'sam sample', '15').fill('1'); await obox(page, 'sam sample', '15').blur();
+  await page.locator('#tsWin .tsp[data-n="sam sample"] [data-ts="otrow"][data-k="dt"]').click();
+  await obox(page, 'sam sample', '16', 'dt').fill('3'); await obox(page, 'sam sample', '16', 'dt').blur();
   await page.locator('#tsWin [data-k="head"]').click();
   await page.locator('#tsf_phase').fill('02'); await page.locator('#tsf_pm').fill('Nick Test'); await page.locator('#tsf_foreman').fill('Pat Example'); await page.locator('#tsf_foreman').blur();
   await page.locator('#tsWin [data-k="acts"]').click();
   await page.locator('#tsf_act0').fill('Set water heater'); await page.locator('#tsf_act0').blur();
   await page.locator('#tsWin [data-ts="sign"]').click();
-  await expect(page.locator('#tsWin .tspad')).toContainText('23 hours');           // 8 + 6 + 9
+  await expect(page.locator('#tsWin .tspad')).toContainText('26 hours (22 straight, 1 overtime, 3 double time)');           // 8 + 6 + 8, 1 and 3
   await fits(page);
   await page.locator('#tsWin [data-ts="paduse"]').click();                         // no name, no signature: refused
   await expect(page.locator('#tsWin .tspad')).toBeVisible();
@@ -207,7 +247,7 @@ test('the customer signs, the sheet is made on the form and locks', async ({ pag
   await expect(page.locator('#tsWin .tssigned')).toContainText('Signed by Casey Customer');
   const [r] = await sheets(page);
   expect(r.week).toBe('2026-12-14'); expect(r.signed.name).toBe('Casey Customer'); expect(r.made).toBeTruthy(); expect(r.sent).toBeNull();
-  expect(r.sum).toEqual({ st: 22, th: 1, n: 3 });
+  expect(r.sum).toEqual({ st: 22, th: 1, n: 3, dt: 3 });
   const out = await pdfText(page);
   expect(out.boxesLeft).toBe(0);                                                    // locked: nothing on it can be retyped
   for (const s of ['Test Tower plumbing', 'Nowhere, GA', '12/20/26', 'SV26-0900', 'Nick Test', 'Pat Example', 'Sam Sample', 'Walk On', '1002', 'JM', 'Set water', 'Casey Customer']) expect(out.text).toContain(s);
@@ -222,7 +262,9 @@ test('the customer signs, the sheet is made on the form and locks', async ({ pag
   await expect(page.locator('#tsNote')).toContainText('locked');
   await page.locator('#tsNote [data-ts="redo"]').click();
   await page.locator('.modal.open').getByRole('button', { name: 'Make a new sheet' }).click();
-  await expect(box(page, 'sam sample', '15')).toHaveValue('9');
+  await expect(box(page, 'sam sample', '15')).toHaveValue('8');
+  await expect(obox(page, 'sam sample', '15')).toHaveValue('1');                    // rows with hours show without being opened
+  await expect(obox(page, 'sam sample', '16', 'dt')).toHaveValue('3');
   expect((await sheets(page)).map(x => !!x.made)).toEqual([true, false]);
   expect(errs).toEqual([]);
 });

@@ -112,7 +112,7 @@ const Field = window.Field = {
     if(e.op==='hrs'){
       const c = j.crew, m = c && (c.members||[]).find(m=>m.id===str(d.m, 40)), dt = day(d.d), h = +d.h;
       if(!m || !dt || !(h>=0) || h>24 || !Array.isArray(j.labor)) return '';
-      return Crew.setCell(j, m, dt, h ? String(h) : '') ? 'crew hours' : '';
+      return Crew.setCell(j, m, dt, h ? String(h) : '', d.t==='ot' ? 'Overtime' : d.t==='dt' ? 'Double Time' : 'Straight Time') ? 'crew hours' : '';       // straight time, overtime and double time come in apart, as typed
     }
     if(e.op==='ms'){                                   // only a line on the On site list: what the office sent to the job
       const r = (j.mlist||[]).find(r=>r.id===str(d.id, 60) && r.t!=='sec' && r.g==='onsite'); if(!r) return '';

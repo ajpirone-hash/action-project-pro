@@ -40,7 +40,7 @@ function sheetOf(d, x){
   return {id:str(d.id, 40), week:day(d.week), at:x.at, phase:str(d.phase, 40), pm:str(d.pm, 120), foreman:str(d.foreman, 120),
     acts:[0,1,2,3,4,5,6].map(i=>str((Array.isArray(d.acts) ? d.acts : [])[i], 60)), equip,
     made:{at:x.at, by:x.by}, signed:d.signed && str(d.signed.name, 60).trim() ? {name:str(d.signed.name, 60).trim(), at:x.at} : null, sent:null, file:null,
-    fp:str(d.fp, 20000), sum:{st:num(s.st, 1e5), th:num(s.th, 1e5), n:Math.round(num(s.n, 500))}};
+    fp:str(d.fp, 20000), sum:Object.assign({st:num(s.st, 1e5), th:num(s.th, 1e5), n:Math.round(num(s.n, 500))}, num(s.dt, 1e5) ? {dt:num(s.dt, 1e5)} : {})};
 }
 function pdfOf(d){
   const s = typeof d.pdf==='string' ? d.pdf : ''; if(!s || s.length > 700000 || !/^[A-Za-z0-9+/]+=*$/.test(s)) return null;
