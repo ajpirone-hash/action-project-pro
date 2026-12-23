@@ -31,7 +31,9 @@ const md = s => D(s).toLocaleDateString('en-US', {month:'short', day:'numeric'})
 const mdy = s => { const d = D(s); return `${pad(d.getMonth()+1)}/${pad(d.getDate())}/${String(d.getFullYear()).slice(2)}`; };
 const DL = ['M','T','W','T','F','S','S'], DN = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const same = (a, b) => String(a||'').trim().toLowerCase() === String(b||'').trim().toLowerCase();
-const canEdit = () => !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canEdit());
+/* a foreman's login can't write a job: what they type goes to the office as entries (js/foreman.js, js/timesheet-field.js) */
+const fm = () => !!(window.Foreman && Foreman.on());
+const canEdit = () => fm() || !(typeof Cloud!=='undefined' && Cloud.on && !Cloud.canEdit());
 const canSave = () => typeof JobDocs!=='undefined' && JobDocs.avail() && typeof Cloud!=='undefined' && Cloud.canEdit();
 const me = () => (typeof Cloud!=='undefined' && Cloud.email) || '';
 const uid = () => 'ts' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -78,11 +80,27 @@ const TimeTpl = window.TimeTpl = {
     }
     await IDB.set('timesheetTemplate', rec); return rec;
   },
-  to(){ return String((Store.settings && Store.settings.tsTo) || '').split(/[,;\s]+/).map(s=>s.trim()).filter(Boolean); },
+  to(){ return String(fm() ? this.fieldTo || '' : (Store.settings && Store.settings.tsTo) || '').split(/[,;\s]+/).map(s=>s.trim()).filter(Boolean); },
+  /* Foremen can't read the settings, so the office apps keep the addresses in ws/<workspace>/fieldmeta/timesheet as well. */
+  meta(){ return typeof Cloud!=='undefined' && Cloud.on && Cloud.ready ? Cloud.ws.collection('fieldmeta').doc('timesheet') : null; },
+  async pushTo(){
+    const ref = this.meta(); if(!ref || fm() || !Cloud.canEditPM()) return;
+    const json = JSON.stringify({to:String(Store.settings.tsTo||'')});
+    try{ const d = await ref.get(); if(d.exists && d.data().json===json) return;
+      if(!d.exists && !Store.settings.tsTo) return;
+      await ref.set({json, v:1, by:me(), at:firebase.firestore.FieldValue.serverTimestamp()}); }
+    catch(e){ console.warn('time sheet addresses for foremen:', e.code || e.message); }      // quiet: the older rules have no such place
+  },
+  async loadTo(){
+    if(!fm()) return;
+    try{ this.fieldTo = localStorage.getItem('tsFieldTo') || ''; }catch(_){}
+    const ref = this.meta(); if(!ref) return;
+    try{ const d = await ref.get(); if(d.exists){ this.fieldTo = String((JSON.parse(d.data().json)||{}).to || '').slice(0, 500); try{ localStorage.setItem('tsFieldTo', this.fieldTo); }catch(_){} } }catch(_){}
+  },
   /* Rates & settings > Time sheet form */
   async box(){
     const el = $1('#tsBox'); if(!el) return;
-    const t = await this.get().catch(()=>null);
+    const t = await this.get().catch(()=>null); this.pushTo();
     el.innerHTML = `<div class="note">${t ? `✓ Using <b>${esc(t.name)}</b> (${Math.round(t.size/1024)} KB, uploaded ${new Date(t.at).toLocaleDateString()}). Each time sheet is a filled copy of it; this file itself is never changed.` : 'Upload the blank Timesheet PDF once. The app fills a copy of it for each job and week.'}</div>
       <div style="margin-top:6px"><button class="btn sm" id="tsUp">${t ? 'Upload a new version' : 'Upload blank time sheet'}</button><input type="file" id="tsFile" accept=".pdf,application/pdf" hidden></div>
       <div style="margin-top:12px"><label class="note" for="tsTo" style="display:block;margin-bottom:4px">Send time sheets to (email addresses, with a comma between them)</label>
@@ -93,7 +111,7 @@ const TimeTpl = window.TimeTpl = {
     $1('#tsTo').onchange = e=>{
       const L = e.target.value.split(/[,;\s]+/).map(s=>s.trim()).filter(Boolean), bad = L.find(a=>!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a));
       if(bad){ toast(`"${bad}" does not look like an email address`); return; }
-      Store.settings.tsTo = L.join(', '); Store.save(); e.target.value = L.join(', '); toast(L.length ? 'Time sheet addresses saved' : 'Time sheet addresses cleared');
+      Store.settings.tsTo = L.join(', '); Store.save(); this.pushTo(); e.target.value = L.join(', '); toast(L.length ? 'Time sheet addresses saved' : 'Time sheet addresses cleared');
     };
   }
 };
@@ -146,13 +164,25 @@ const TS = window.TS = {
   /* can this box be typed in: the person is on the crew and the day holds nothing but their own simple lines */
   open1(j, m, d){
     if(!m || typeof Crew==='undefined') return false;
+    if(fm()){ const t = this.today(); if(d > t || d < add(t, -this.FM_DAYS)) return false; }
     const R = Crew.cellOf(j, m, d).R;
     return Crew.simple(R) && !(j.labor||[]).some(r=>r.date===d && same(r.employee, m.name) && !R.includes(r) && (+r.hours||0) > 0);
   },
   classes(j){ try{ return jobRates(j).list.map(r=>r.cls); }catch(_){ return []; } },
   otAfter(j){ const v = j.crew && +j.crew.otAfter; return v > 0 ? v : 8; },
   fp(wk){ return wk.people.map(p=>[p.name.toLowerCase(), p.st.join(','), p.th.join(',')].join(':')).join('|'); },
-  all(j){ return Array.isArray(j.timesheets) ? j.timesheets : []; },
+  FM_DAYS: 14,             // a foreman can type hours this many days back (the same as on the foreman page before)
+  all(j){ const L = Array.isArray(j.timesheets) ? j.timesheets : []; return fm() ? L.concat(this.locals(j)) : L; },
+  /* a foreman's sheet in progress stays on their phone until it is made, like the weekly report's draft */
+  locals(j){ try{ const L = JSON.parse(localStorage.getItem('tsDraft:' + j.id) || '[]'); return Array.isArray(L) ? L.filter(r=>r && r.id && !r.made) : []; }catch(_){ return []; } },
+  keepLocals(j, L){ try{ if(L.length) localStorage.setItem('tsDraft:' + j.id, JSON.stringify(L.slice(-8))); else localStorage.removeItem('tsDraft:' + j.id); }catch(_){} },
+  save(j, r){ if(!fm()) return Store.save(); if(r) this.keepLocals(j, this.locals(j).filter(x=>x.id!==r.id).concat(r)); },
+  /* one box of hours: onto the job, or from a foreman to the office */
+  put(j, m, d, raw){
+    if(!fm()) return Crew.setCell(j, m, d, raw);
+    const v = raw==='' ? 0 : +raw; if(!(v>=0) || v>24){ toast('Hours go from 0 to 24'); return false; }
+    Foreman.send(j, 'hrs', {m:m.id, d, h:v}); return true;
+  },
   rec(j, mon){ return this.all(j).filter(r=>r.week===mon).sort((a, b)=>String(b.at||'').localeCompare(String(a.at||'')))[0] || null; },
   /* the sheet being worked on for a week; made on the job the first time something is typed, signed or sent */
   draft(j, mon, keep){
@@ -162,6 +192,7 @@ const TS = window.TS = {
     const src = keep && r ? r : last;
     r = {id:uid(), week:mon, at:new Date().toISOString(), phase:src.phase||'', pm:src.pm||'', foreman:src.foreman||who,
       acts:keep && r ? (src.acts||[]).slice(0, 7) : [], equip:keep && r ? JSON.parse(JSON.stringify(src.equip||[])) : [], made:null, signed:null, sent:null, file:null};
+    if(fm()){ this.save(j, r); return r; }
     if(!Array.isArray(j.timesheets)) j.timesheets = [];
     j.timesheets.push(r); return r;
   },
@@ -255,6 +286,14 @@ const TS = window.TS = {
     const when = new Date().toLocaleString('en-US', {month:'numeric', day:'numeric', year:'2-digit', hour:'numeric', minute:'2-digit'});
     const b = await this.pdf(j, r, wk, sig ? {png:sig.png, name:sig.name, when} : null);
     this.mem[r.id] = b; await IDB.set('ts:' + r.id, b).catch(()=>{});
+    if(fm()){             // the finished sheet, its PDF inside, goes to the office in one entry; an office app files it into the job and its Files
+      const data = {id:r.id, week:mon, phase:r.phase||'', pm:r.pm||'', foreman:r.foreman||'', acts:(r.acts||[]).slice(0, 7), equip:(r.equip||[]).slice(0, 4),
+        signed:sig ? {name:sig.name} : null, sum:{st:wk.st, th:wk.th, n:wk.people.length}, fp:this.fp(wk), pdf:TimeTpl.b64(await b.arrayBuffer())};
+      if(JSON.stringify(data).length > 690000) throw new Error('This sheet is too big to send from here. Ask the office to make it.');
+      this.keepLocals(j, this.locals(j).filter(x=>x.id!==r.id));
+      Foreman.send(j, 'ts', data);
+      return {r:this.rec(j, mon) || r, filed:false};
+    }
     r.made = {at, by:me()}; r.signed = sig ? {name:sig.name, at} : null; r.fp = this.fp(wk); r.sum = {st:wk.st, th:wk.th, n:wk.people.length};
     let filed = false; try{ filed = await this.toFiles(j, r); }catch(e){ console.warn('time sheet: not saved to Files yet', (e && e.message) || e); }
     Store.save(); return {r, filed};
@@ -267,12 +306,12 @@ const TS = window.TS = {
     this.jobId = j.id; this.mon = monday(mon || this.today()); this.openRow = ''; this.sendUp = false; this.padUp = false; this.tpl = undefined;
     if(!this.el){ this.el = document.createElement('div'); this.el.id = 'tsWin'; this.el.setAttribute('role', 'dialog'); this.el.setAttribute('aria-label', 'Time sheet'); document.body.appendChild(this.el); this.wire(); }
     this.el.hidden = false; document.documentElement.classList.add('tsopen');
-    this.draw(); this.template().then(()=>{ if(this.jobId===j.id) this.draw(); }); this.retry(j);
+    this.draw(); this.template().then(()=>{ if(this.jobId===j.id && this.tpl===null) this.refresh(); }); this.retry(j); TimeTpl.loadTo();      // never a redraw under someone typing
   },
   close(){ if(!this.el) return; this.el.hidden = true; document.documentElement.classList.remove('tsopen'); this.jobId = null; this.padUp = this.sendUp = false; try{ renderDrawer(); }catch(_){} },
   async retry(j){            // sheets made with no signal get their copy in Files on a later visit
     let n = 0; for(const r of this.all(j)) if(r.made && !r.file && canSave()){ try{ if(await this.toFiles(j, r)) n++; }catch(_){} }
-    if(n){ Store.save(); if(this.jobId===j.id) this.draw(); }
+    if(n){ this.save(j); if(this.jobId===j.id) this.refresh(); }
   },
   draw(){
     const j = this.job(); if(!j || !this.el) return this.close();
@@ -284,22 +323,23 @@ const TS = window.TS = {
     const acts = (r.acts||[]), eq = (r.equip||[]), actSum = acts.filter(Boolean).join(', '), eqSum = eq.filter(e=>e && e.name).map(e=>e.name).join(', ');
     const others = this.all(j).filter(x=>x.week!==mon && (x.made || x.sent)).sort((a, b)=>String(b.week).localeCompare(String(a.week)) || String(b.at).localeCompare(String(a.at)));
     const seen = new Set(), hist = others.filter(x=>!seen.has(x.week) && seen.add(x.week)).slice(0, 12);
+    const was = this.el.querySelector('.tsmain'), top = was && this._drawn===j.id + mon ? was.scrollTop : 0; this._drawn = j.id + mon;
     this.el.innerHTML = `
       <div class="tshd"><div class="tsno">${esc(String(jid(j)||'').toUpperCase())}</div><h2>${esc(j.name||'')}</h2></div>
-      <div class="tscrumb"><button type="button" class="tsback" data-ts="close">‹ Labor</button><h3>Time sheet</h3></div>
+      <div class="tscrumb"><button type="button" class="tsback" data-ts="close">‹ ${fm() ? 'Job' : 'Labor'}</button><h3>Time sheet</h3></div>
       <div class="tsmain"><div class="tscol">
         <div class="tsweek"><button type="button" class="tsbtn sm" data-ts="wk" data-n="-7" aria-label="Week before">‹</button><b>${esc(md(mon))} to ${esc(md(wk.end))}</b><button type="button" class="tsbtn sm" data-ts="wk" data-n="7" aria-label="Week after">›</button>${mon===thisWk ? '' : '<button type="button" class="tsbtn sm" data-ts="wk" data-n="0">This week</button>'}<span class="tschip ${sk}" id="tsStatus"><i></i>${esc(st)}</span></div>
-        ${noTpl ? `<div class="tswarn">The blank time sheet has not been uploaded yet, so a sheet can't be made. ${ed ? 'Add it under Rates &amp; settings, Time sheet form.' : 'Ask the office to add it under Rates &amp; settings.'}</div>` : ''}
+        ${noTpl ? `<div class="tswarn">The blank time sheet has not been uploaded yet, so a sheet can't be made. ${ed && !fm() ? 'Add it under Rates &amp; settings, Time sheet form.' : 'Ask the office to add it under Rates &amp; settings.'}</div>` : ''}
         ${stale ? `<div class="tswarn">The hours changed in the Labor list after this sheet was made. The sheet in Files still shows the old hours.${ed ? ' <button type="button" class="linkbtn" data-ts="redo">Make a new sheet</button>' : ''}</div>` : ''}
         <div class="tsstats" id="tsStats">${this.stats(wk)}</div>
         ${R.length ? `<div class="tspanel tscrew">${R.map(x=>this.person(j, wk, x, type)).join('')}</div>`
-          : `<div class="tsempty">${type ? 'Nobody is on this job yet. Add the people who worked, then type their hours.' : 'No hours on this job for this week.'}</div>`}
-        ${type ? `<div class="tstools"><button type="button" class="tsbtn sm" data-ts="people">+ Add people</button>${R.some(x=>x.m) ? '<button type="button" class="tsbtn sm" data-ts="fill">Fill 8s Mon to Fri</button>' : ''}</div>` : ''}
+          : `<div class="tsempty">${type ? (fm() ? 'The office has not put a crew on this job yet. Ask them to add the people, then type the hours here.' : 'Nobody is on this job yet. Add the people who worked, then type their hours.') : 'No hours on this job for this week.'}</div>`}
+        ${type && (!fm() || R.some(x=>x.m)) ? `<div class="tstools">${fm() ? '' : '<button type="button" class="tsbtn sm" data-ts="people">+ Add people</button>'}${R.some(x=>x.m) ? '<button type="button" class="tsbtn sm" data-ts="fill">Fill 8s Mon to Fri</button>' : ''}</div>` : ''}
         <div class="tsnote" id="tsNote">${this.note(j, wk, type, locked, ed)}</div>
         <div class="tspanel tsrows">
           ${row('head', 'Phase, PM and foreman', [r.phase && 'Phase ' + r.phase, r.pm && 'PM ' + r.pm, r.foreman && 'Foreman ' + r.foreman].filter(Boolean).join(', ') || 'Not filled in',
             `<div class="tsgrid3">${inp('phase', 'Phase', r.phase)}${inp('pm', 'PM', r.pm)}${inp('foreman', 'Foreman', r.foreman)}</div>
-            <div class="tsf tsot"><label for="tsf_ot">Time and a half starts after this many hours in a day</label><input id="tsf_ot" data-tsf="ot" inputmode="decimal" value="${esc(this.otAfter(j))}" ${dis}></div>`)}
+            <div class="tsf tsot"><label for="tsf_ot">Time and a half starts after this many hours in a day</label><input id="tsf_ot" data-tsf="ot" inputmode="decimal" value="${esc(this.otAfter(j))}" ${fm() ? 'disabled' : dis}></div>`)}
           ${row('acts', 'Work done each day', actSum || 'Not filled in',
             `<div class="tsacts">${DN.map((d, i)=>`<div class="tsf"><label for="tsf_act${i}">${d} ${esc(md(wk.days[i]))}</label><input id="tsf_act${i}" data-tsf="act" data-i="${i}" value="${esc(acts[i]||'')}" maxlength="60" ${dis}></div>`).join('')}</div>`)}
           ${row('equip', 'Equipment used', eqSum || 'None listed',
@@ -314,27 +354,37 @@ const TS = window.TS = {
       <div class="tscol tsprev"><div class="tssheet" id="tsPrev"><div class="tsprevmsg">${noTpl ? 'No blank form yet' : wk.people.length ? 'Drawing the sheet…' : 'Nothing to show for this week'}</div></div></div></div>
       <div class="tsbar"><button type="button" class="tsbtn" data-ts="view" data-need ${wk.people.length && !noTpl ? '' : 'disabled'}>View form</button>${ed ? `<button type="button" class="tsbtn primary wide" data-ts="send" data-need ${wk.people.length && !noTpl ? '' : 'disabled'}>${r.sent ? 'Send again' : 'Send time sheet'}</button>` : ''}</div>
       <div class="tsover" id="tsOver" hidden></div>`;
+    if(top) this.el.querySelector('.tsmain').scrollTop = top;
     this.preview();
+  },
+  /* the job changed under the screen (a foreman's entry went out, or the office's copy came in) */
+  refresh(){
+    if(!this.el || this.el.hidden) return; const j = this.job(); if(!j) return this.close();
+    const a = document.activeElement, typing = a && this.el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
+    if(typing || this.padUp || this.sendUp || this.busy) return this.rec(j, this.mon) && this.rec(j, this.mon).made ? undefined : this.sums();
+    this.draw();
   },
   stats(wk){ return `<div class="tsstat"><span>Straight time</span><b>${fh(wk.st)} h</b></div><div class="tsstat ot"><span>Overtime</span><b>${fh(wk.th)} h</b></div><div class="tsstat"><span>On the sheet</span><b>${wk.people.length}</b></div>`; },
   tot(p){ return p ? `${fh(p.sst + p.sth)} h${p.sth ? `<small>${fh(p.sth)} at 1.5</small>` : ''}` : '0 h'; },
   note(j, wk, type, locked, ed){
     const pages = Math.ceil(wk.people.length / this.PER), o = [];
-    if(type) o.push(`What you type here goes into this job's Labor hours. Past ${fh(this.otAfter(j))} hours in a day, and all Saturday and Sunday hours, count as time and a half.`);
+    if(type && fm()) o.push(`What you type here goes to the office and into this job's hours. You can change the last ${this.FM_DAYS} days, up to today.`);
+    if(type) o.push(`${fm() ? 'Past' : "What you type here goes into this job's Labor hours. Past"} ${fh(this.otAfter(j))} hours in a day, and all Saturday and Sunday hours, count as time and a half.`);
     else if(locked) o.push('This sheet is made, so its hours are locked.' + (ed ? ' <button type="button" class="linkbtn" data-ts="redo">Make a new sheet</button> to change them.' : ''));
     if(wk.noName) o.push(`${fh(wk.noName)} h in the Labor list have no name, so they are not on the sheet.`);
     if(pages > 1) o.push(`${wk.people.length} people: the sheet runs to ${pages} pages.`);
     return o.join('<br>');
   },
   person(j, wk, x, type){
-    const p = x.p, m = x.m, emp = (p && p.emp) || (m && m.empId) || '', cls = (p && p.cls) || (m && m.cls) || '', CL = type && m && !m.cls ? this.classes(j) : null;
+    const p = x.p, m = x.m, emp = (p && p.emp) || (m && m.empId) || '', cls = (p && p.cls) || (m && m.cls) || '', CL = type && m && !m.cls && !fm() ? this.classes(j) : null;
     return `<div class="tsp" data-n="${esc(x.name.toLowerCase())}"><div class="tstop"><b>${esc(x.name)}</b><span>${esc([this.code(cls), emp].filter(Boolean).join(' · '))}</span><em data-tot>${this.tot(p)}</em></div>
       ${CL ? `<div class="tsneed"><label for="tscls${x.i}">Pick ${esc(x.name)}'s rate class to type hours</label><select id="tscls${x.i}" data-tscls="${x.i}"><option value="">Pick a class</option>${CL.map(o=>`<option>${esc(o)}</option>`).join('')}</select></div>` : ''}
       <div class="tsdays">${wk.days.map((d, i)=>{ const st = p ? p.st[i] : 0, th = p ? p.th[i] : 0, h = r2(st + th), c = `tsd ${i>4?'wk':''} ${th?'ot':''} ${h?'':'off'}`;
         const tip = th ? ` title="${fh(st)} straight, ${fh(th)} at time and a half"` : '';
         return type && this.open1(j, m, d) ? `<label class="${c} in"${tip}><small>${DL[i]}</small><input class="tsh" data-tsh="${x.i}" data-d="${d}" inputmode="decimal" autocomplete="off" maxlength="5" value="${h ? esc(h) : ''}" aria-label="${esc(x.name)} ${DN[i]} ${esc(md(d))} hours" ${m.cls ? '' : 'disabled'}></label>`
           : `<div class="${c}"${tip}><small>${DL[i]}</small><b>${h ? fh(h) : '–'}</b></div>`; }).join('')}</div>
-      ${type && !m ? '<div class="tsfrom">Typed in the Labor list. Change these hours there, or add this person with Add people.</div>' : ''}</div>`;
+      ${type && m && !m.cls && fm() ? `<div class="tsfrom">The office has to pick ${esc(x.name)}'s rate class before hours can be typed.</div>` : ''}
+      ${type && !m ? `<div class="tsfrom">${fm() ? 'Not on the crew list for this job. Ask the office to add this person.' : 'Typed in the Labor list. Change these hours there, or add this person with Add people.'}</div>` : ''}</div>`;
   },
   /* after a box is typed: the totals move, the box being typed in is left alone */
   sums(){
@@ -354,18 +404,18 @@ const TS = window.TS = {
     const raw = t.value.trim().replace(',', '.');
     const back = () => { const x = Crew.cellOf(j, m, d); t.value = x.h ? r2(x.h) : ''; };
     if(raw!=='' && !/^\d*\.?\d*$/.test(raw)){ toast('Type the hours as a number, like 8 or 7.5'); return back(); }
-    if(!this.open1(j, m, d) || !Crew.setCell(j, m, d, raw==='' || raw==='.' ? '' : raw)) return back();
-    back(); Store.save(); this.sums();
+    if(!this.open1(j, m, d) || !this.put(j, m, d, raw==='' || raw==='.' ? '' : raw)) return back();
+    back(); this.save(j); this.sums();
   },
   async fill(j){
-    if(!canEdit()) return; const wk = this.week(j, this.mon), t = this.today(), days = wk.days.slice(0, 5).filter(d=>d<=t);
-    if(!days.length) return toast('This week has not started yet.');
+    if(!canEdit()) return; const wk = this.week(j, this.mon), t = this.today(), from = fm() ? add(t, -this.FM_DAYS) : '', days = wk.days.slice(0, 5).filter(d=>d<=t && d>=from);
+    if(!days.length) return toast(wk.mon > t ? 'This week has not started yet.' : 'This week is too far back to change from here.');
     const R = this.rows(j, wk).filter(x=>x.m), noCls = R.filter(x=>!x.m.cls).length, todo = [];
     R.filter(x=>x.m.cls).forEach(x=>days.forEach(d=>{ if(!(j.labor||[]).some(r=>r.date===d && (r.crew===x.m.id || same(r.employee, x.m.name)))) todo.push([x.m, d]); }));
-    if(!todo.length) return toast(noCls ? 'Pick the rate classes first.' : 'Nothing to fill. Every weekday box up to today has hours.');
+    if(!todo.length) return toast(noCls ? (fm() ? 'The office has to pick the rate classes first.' : 'Pick the rate classes first.') : 'Nothing to fill. Every weekday box up to today has hours.');
     if(!await askSure('Fill 8 hours a day?', `${todo.length} empty ${todo.length===1 ? 'box' : 'boxes'}, Monday to Friday up to today, ${todo.length===1 ? 'gets' : 'get'} 8 hours. Boxes that already have hours are left alone.${noCls ? ` ${noCls} ${noCls===1 ? 'person has' : 'people have'} no rate class yet and ${noCls===1 ? 'is' : 'are'} skipped.` : ''}`, 'Fill 8s')) return;
-    let n = 0; todo.forEach(([m, d])=>{ if(Crew.setCell(j, m, d, '8')) n++; });
-    Store.save(); this.draw(); toast(`${n} ${n===1 ? 'box' : 'boxes'} filled`);
+    let n = 0; todo.forEach(([m, d])=>{ if(this.put(j, m, d, '8')) n++; });
+    this.save(j); this.draw(); toast(`${n} ${n===1 ? 'box' : 'boxes'} filled`);
   },
   /* the sheet itself, drawn beside the list on a wide screen */
   async preview(){
@@ -409,11 +459,11 @@ const TS = window.TS = {
       e.preventDefault(); const L = [...el.querySelectorAll('.tsh:not([disabled])')], n = L[L.indexOf(t) + 1]; if(n) n.focus(); else t.blur(); });
     el.addEventListener('change', e=>{ const t = e.target, f = t.dataset && t.dataset.tsf, j = this.job(); if(!j || !canEdit()) return;
       if(t.dataset && t.dataset.tsh!==undefined) return this.typed(t);
-      if(t.dataset && t.dataset.tscls!==undefined){ const m = ((j.crew && j.crew.members) || [])[+t.dataset.tscls]; if(!m || !t.value) return;
+      if(t.dataset && t.dataset.tscls!==undefined){ if(fm()) return; const m = ((j.crew && j.crew.members) || [])[+t.dataset.tscls]; if(!m || !t.value) return;
         m.cls = t.value; try{ const c = (Store.settings.contacts||[]).find(x=>m.cid ? x.id===m.cid : same(x.name, m.name)); if(c && !c.cls) c.cls = m.cls; }catch(_){}
         Store.save(); return this.draw(); }
       if(!f) return;
-      if(f==='ot'){ const v = +t.value.trim().replace(',', '.'); if(!(v > 0) || v > 24){ toast('Enter the hours a day before time and a half starts (8 for most jobs)'); t.value = this.otAfter(j); return; }
+      if(f==='ot'){ if(fm()) return; const v = +t.value.trim().replace(',', '.'); if(!(v > 0) || v > 24){ toast('Enter the hours a day before time and a half starts (8 for most jobs)'); t.value = this.otAfter(j); return; }
         Crew.own(j).otAfter = v; Store.save(); const n = $1('#tsNote'); if(n) n.innerHTML = this.note(j, this.week(j, this.mon), true, false, true); return toast(`Time and a half after ${fh(v)} hours a day, for hours typed from now on`); }
       const cur = this.rec(j, this.mon); if(cur && cur.made) return;
       const r = this.draft(j, this.mon), v = t.value.trim();
@@ -422,7 +472,7 @@ const TS = window.TS = {
       if(f==='eq' || f==='eqh'){ r.equip = r.equip || []; const k = +t.dataset.k; for(let i=0;i<=k;i++) r.equip[i] = r.equip[i] || {name:'', hrs:[]};
         if(f==='eq') r.equip[k].name = v;
         else { const h = v==='' ? 0 : +v; if(!(h >= 0) || h > 24){ toast('Hours go from 0 to 24'); t.value = ''; return; } r.equip[k].hrs[+t.dataset.i] = h || 0; } }
-      Store.save(); this.preview();
+      this.save(j, r); this.preview();
     });
     document.addEventListener('keydown', e=>{ if(e.key!=='Escape' || !this.el || this.el.hidden || document.documentElement.classList.contains('lvopen')) return;
       const m = document.querySelector('.modal.open'); if(m) return;
@@ -440,7 +490,7 @@ const TS = window.TS = {
   async redo(j){
     if(!canEdit()) return;
     if(!await askSure('Make a new sheet for this week?', 'The sheet already made stays in Files. The new one opens with the same hours so you can change them, and it needs to be signed and sent again.', 'Make a new sheet')) return;
-    this.draft(j, this.mon, true); Store.save(); this.draw();
+    const n = this.draft(j, this.mon, true); this.save(j, n); this.draw();
   },
 
   /* ---------------- customer signature ---------------- */
@@ -492,7 +542,7 @@ const TS = window.TS = {
     this.busy = true; const b = this.el.querySelector('[data-ts="paduse"]'); if(b){ b.disabled = true; b.textContent = 'Saving…'; }
     try{
       const {filed} = await this.make(j, this.mon, {png, name});
-      this.padUp = false; this.draw(); toast(filed ? 'Signed. Saved to Files.' : canSave() ? 'Signed. It will save to Files when there is a signal.' : 'Signed.');
+      this.padUp = false; this.draw(); toast(filed ? 'Signed. Saved to Files.' : fm() ? 'Signed. The office gets the sheet.' : canSave() ? 'Signed. It will save to Files when there is a signal.' : 'Signed.');
     }catch(e){ toast((e && e.message) || 'The signed sheet could not be made.'); if(b){ b.disabled = false; b.textContent = 'Use this signature'; } }
     this.busy = false;
   },
@@ -516,7 +566,7 @@ const TS = window.TS = {
       <div class="tspadh"><h3>Send time sheet</h3><button type="button" class="tsbtn sm" data-ts="sendx">Close</button></div>
       <div class="tssum"><b>${esc(j.name||'')}</b><br>Week ending ${esc(fdate(add(this.mon, 6)))}${r.signed ? ', signed by ' + esc(r.signed.name) : ', no customer signature'}.</div>
       <div class="tsto"><div class="tslbl">Goes to</div>${to.length ? `<div class="tsaddr" id="tsAddr">${to.map(a=>`<span>${esc(a)}</span>`).join('')}</div><button type="button" class="tsbtn sm" data-ts="copy">Copy addresses</button>`
-        : `<div class="tsnote">No addresses are set yet. Add them under Rates &amp; settings, Time sheet form.</div>`}</div>
+        : `<div class="tsnote">No addresses are set yet. ${fm() ? 'Ask the office to add them under Rates &amp; settings.' : 'Add them under Rates &amp; settings, Time sheet form.'}</div>`}</div>
       <div class="tsnote">${share ? 'This opens your phone’s share list with the PDF attached. Pick your mail app, then paste the addresses into To. They are copied for you.'
         : 'This downloads the PDF and opens a new email to the addresses above. Drag the downloaded PDF into the email, then send it.'}</div>
       <button type="button" class="tsbtn primary wide" data-ts="mail">${share ? 'Open mail with the PDF' : 'Download the PDF and open an email'}</button>
@@ -544,9 +594,11 @@ const TS = window.TS = {
   go(url){ location.href = url; },
   markSent(j, how){
     const r = this.rec(j, this.mon); if(!r || !r.made) return;
-    r.sent = {at:new Date().toISOString(), by:me(), how}; Store.save(); this.sendUp = false; this.draw(); toast('Marked as sent');
+    if(fm()) Foreman.send(j, 'ts', {id:r.id, sent:{how}}); else { r.sent = {at:new Date().toISOString(), by:me(), how}; Store.save(); }
+    this.sendUp = false; this.draw(); toast('Marked as sent');
   }
 };
 if(typeof DOC_LBL!=='undefined') DOC_LBL.timesheet = 'Time sheet';
+TS.fm = fm; TS.canSave = canSave;
 TS.test = {iso, add, monday, mdy, latin, r2};
 })();

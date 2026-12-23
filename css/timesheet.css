@@ -162,3 +162,10 @@ html.dark #tsWin{--ts-sheet:#f4f6fa}
   #tsWin .tsd.in{transition:border-color .12s,box-shadow .12s}
 }
 #tsWin .tssend>.tsbtn.wide{flex:none}
+
+/* the time sheet card on a foreman's job page */
+#fmTs .fmts{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#fmTs .fmtsm{flex:1 1 200px;min-width:0}
+#fmTs .fmtsm b{display:block;font-size:14px;font-weight:600;color:var(--ink)}
+#fmTs .fmtsm span{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+#fmTs .crts{margin-top:10px;border:1px solid color-mix(in srgb,var(--gold,#e8a317) 55%,var(--line));background:color-mix(in srgb,var(--gold,#e8a317) 12%,var(--field));border-radius:10px;padding:9px 12px;font-size:13px;color:var(--ink)}

@@ -116,7 +116,7 @@ test('a foreman opens the jobs assigned to them, reads only those field copies a
   await page.locator('#grid .tile', { hasText: 'Alpha Clinic' }).click();
   const D = page.locator('#drawer');
   await expect(D.locator('h2')).toHaveText('Alpha Clinic plumbing');
-  for (const t of ['100 Main St, Atlanta', 'Weekly report', 'Site walkthrough', 'Request tools', 'Verify wall type at the riser', '2 in copper type L', 'Crew hours', 'Riser diagram.pdf', 'Job chat']) await expect(D).toContainText(t);
+  for (const t of ['100 Main St, Atlanta', 'Weekly report', 'Site walkthrough', 'Request tools', 'Verify wall type at the riser', '2 in copper type L', 'Time sheet', 'Riser diagram.pdf', 'Job chat']) await expect(D).toContainText(t);
   await expect(D).not.toContainText('P-101');                                         // a file nobody turned on for foremen
   await expect(D.locator('a.fmact[href^="walk.html?t=walkcode123"]')).toBeVisible();
   await expect(D.locator('a.fmact[href*="Cmod"]')).toHaveAttribute('href', /t=toolcode123/);
@@ -190,18 +190,21 @@ test('a foreman answers and checks off a field check, and fixes a day of hours',
   await expect(page.locator('#fmOi [data-oi="o1"] [data-fmans]')).toHaveValue('CMU, 8 inch');
   let w = await writes(page, 'ws/main/fieldin');
   expect(w.map(x => [x.data.op, JSON.parse(x.data.json)])).toEqual([['oi', { id: 'o1', ans: 'CMU, 8 inch', done: false }], ['oi', { id: 'o1', ans: 'CMU, 8 inch', done: true }]]);
-  // hours: the last workday, Sam, 8 -> 10
-  await page.evaluate(d => { Crew.week = Crew.monday(d); renderDrawer(); }, F.workday);
-  const cell = page.locator(`#crewPanel [data-crc="0"][data-d="${F.workday}"]`);
+  // hours are typed on the time sheet: the last workday, Sam, 8 -> 10
+  await page.locator('#fmTs [data-crts]').first().click();
+  await page.evaluate(d => { TS.mon = TS.monday(d); TS.draw(); }, F.workday);
+  const cell = page.locator(`#tsWin .tsp[data-n="sam field"] .tsh[data-d="${F.workday}"]`);
   await expect(cell).toHaveValue('8');
   await cell.fill('10'); await cell.blur();
-  await expect(page.locator(`#crewPanel [data-crc="0"][data-d="${F.workday}"]`)).toHaveValue('10');
+  await expect(cell).toHaveValue('10');
   w = await writes(page, 'ws/main/fieldin');
   expect([w[2].data.op, JSON.parse(w[2].data.json)]).toEqual(['hrs', { m: 'cw1', d: F.workday, h: 10 }]);
   expect(await page.evaluate(d => Store.get('job-a').labor.filter(r => r.date === d && r.crew === 'cw1').map(r => [r.timeType, r.hours]), F.workday)).toEqual([['Straight Time', 8], ['Overtime', 2]]);
   // a day too far back, and a day still to come, can't be changed
-  const old = await page.evaluate(() => { Crew.week = Crew.monday(Crew.addDays(Crew.today(), -28)); renderDrawer(); return [...document.querySelectorAll('#crewPanel [data-crc]')].every(e => e.disabled); });
-  expect(old).toBe(true);
+  const shut = await page.evaluate(() => { const t = Crew.today(), n = () => document.querySelectorAll('#tsWin .tsh').length;
+    TS.mon = TS.monday(t); TS.draw(); const later = document.querySelectorAll(`#tsWin .tsh[data-d="${Crew.addDays(t, 1)}"]`).length;
+    TS.mon = TS.monday(Crew.addDays(t, -28)); TS.draw(); return [later, n()]; });
+  expect(shut).toEqual([0, 0]);
   expect(errs).toEqual([]);
 });
 
