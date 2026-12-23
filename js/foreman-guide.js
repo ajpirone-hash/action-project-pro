@@ -63,10 +63,12 @@ const TOPICS = [
       `Tap a box and type that person's total hours for the day. Clear the box for a day off. <b>Fill 8s Mon to Fri</b> fills the empty weekdays up to today.`,
       `Fill in <b>Phase, PM and foreman</b>, <b>Work done each day</b> and <b>Equipment used</b>.`,
       `If the job needs a signature, tap <b>Tap for the customer to sign</b>. They type their name and sign with a finger. Then tap <b>Use this signature</b>.`,
-      `Tap <b>Send time sheet</b>, then <b>Open mail with the PDF</b>. Pick your mail app, paste the addresses into To and send it. Then tap <b>Mark as sent</b>.`],
-    tip:[`You can change hours for the last 14 days, up to today. The office sees every change.`,
+      `Tap <b>Send time sheet</b>, then <b>Open mail with the PDF</b>. Pick your mail app and paste the addresses into To. They are already copied for you. Send it.`,
+      `Back in the app, tap <b>Mark as sent</b>.`],
+    tip:[`You can type hours for the last 14 days, up to today. The office sees every change.`,
       `<b>Someone missing?</b> Ask the office to add them to the job's crew.`,
       `A sheet that is signed or sent is locked. To change it, tap <b>Make a new sheet</b>.`,
+      `<b>On a computer?</b> The button says <b>Download the PDF and open an email</b>. Drag the PDF into the email, then send it.`,
       `<b>No signal?</b> Hours and the sheet go to the office by themselves when your phone is back online. The email needs a signal.`] },
   { id:'check', g:'job', i:'✓', t:'Answer a field check',
     steps:[`Open the job and find <b>Open items &amp; field checks</b>.`,
@@ -289,6 +291,7 @@ const H = window.HowTo = {
       p: tile ? 'You only see the jobs the office gave you. Tap one to open it.' : 'Your jobs show up here as soon as the office gives you one.'});
     if(id){
       S.push({pre:inJob, at:()=>{ const b = $1('#fmReport'); return b && b.closest('.card'); }, h:'Start with the Field card', p:'Send the weekly report, open the site walkthrough and ask for tools from here.'});
+      S.push({pre:inJob, at:()=>$1('#fmTs'), h:'Hours go on the time sheet', p:'Open it each week. Type each person\'s hours, get it signed if the job needs it, and send it.'});
       S.push({pre:inJob, at:()=>$1('#drawer .hxq'), h:'Stuck? Tap the ?', p:'Every card has one. It shows the steps for that card.'});
     }
     S.push({pre:out, at:()=>$1('#btnHow'), h:'Every task is in How to', p:'Short steps for everything you do here. You can play this again from there.'});

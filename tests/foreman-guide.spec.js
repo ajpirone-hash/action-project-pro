@@ -115,6 +115,20 @@ test('each card of a job has a ? that shows the steps for that card', async ({ p
   await expect(S.locator('h3')).toHaveText('Check material and mark it on site');
   await S.locator('[data-hxclose]').click();
   await expect(S).toBeHidden();
+  await page.locator('#fmTs .hxq').click();                                       // hours are typed on the time sheet
+  await expect(S.locator('h3')).toHaveText('Fill out the time sheet');
+  await expect(S.getByText('Open time sheet')).toBeVisible();
+  await S.locator('[data-hxclose]').click();
+  await expect(S).toBeHidden();
+  /* the time sheet steps name what is really on the time sheet screen */
+  await page.locator('#fmTs [data-crts]').click();
+  const W = page.locator('#tsWin');
+  await expect(W).toBeVisible();
+  for (const word of ['Fill 8s Mon to Fri', 'Phase, PM and foreman', 'Work done each day', 'Equipment used', 'Tap for the customer to sign', 'Send time sheet'])
+    await expect(W.getByText(word, { exact: false }).first()).toBeVisible();
+  await expect(page.locator('#howSheet .hxsheet')).toBeHidden();
+  await W.getByRole('button', { name: /Job/ }).first().click();                   // back to the job
+  await expect(W).toBeHidden();
   await page.locator('#fmOi .hxq').click();
   await S.locator('[data-hxall]').click();                                        // on to the whole page, opened at that task
   await expect(page.locator('#howPage')).toBeVisible();
@@ -130,11 +144,15 @@ test('the first sign-in gets a walk-through, once', async ({ page }) => {
   const C = page.locator('#howTour .hxcoach');
   await expect(C).toBeVisible();
   await expect(C.locator('h3')).toHaveText('These are your jobs');
-  await expect(C.locator('.n')).toHaveText('1 of 4');
+  await expect(C.locator('.n')).toHaveText('1 of 5');
   await C.locator('[data-hxnext]').click();
   await expect(C.locator('h3')).toHaveText('Start with the Field card');
   await expect(page.locator('#drawer')).toHaveClass(/open/);                      // it opens the first job to point inside it
   await expect(C).toBeVisible();
+  await C.locator('[data-hxnext]').click();
+  await expect(C.locator('h3')).toHaveText('Hours go on the time sheet');
+  await expect(page.locator('#fmTs')).toBeInViewport();                           // the job scrolls to the card it points at
+  await expect(C).toBeInViewport({ ratio: 1 });
   await C.locator('[data-hxnext]').click();
   await expect(C.locator('h3')).toHaveText('Stuck? Tap the ?');
   await expect(C).toBeVisible();
