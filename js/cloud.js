@@ -456,6 +456,8 @@ const Cloud = {
   accessText(role){ const e = ROLES[roleKey(role)].edit;
     return e==='all' ? 'view and edit our bids and jobs' : e==='field' ? 'see your jobs and send in the weekly report, field checks and crew hours' : e==='pm' ? 'view our bids and jobs and keep the job logs on the Project Manager page' : 'view our bids and jobs'; },
   inviteFrom(){ try{ return localStorage.getItem('apInviteFrom') || 'Action E&M'; }catch(_){ return 'Action E&M'; } },
+  /* The home screen steps in the invite come from the How to guide (js/foreman-guide.js), so both always say the same. */
+  homeSteps(){ return window.HowTo ? HowTo.home('the link') : [{name:'iPhone', steps:['Open the link in Safari, tap Share, then <b>Add to Home Screen</b>.'], text:['Open the link in Safari, tap Share, then Add to Home Screen.']}]; },
   /* The invite email, styled like the app. Inline styles and tables so it looks right in Outlook and Gmail. */
   inviteHTML(em, role, temp){
     const url = this.appUrl(), logo = new URL('icons/email-logo.png', url).href, from = this.inviteFrom();
@@ -484,14 +486,16 @@ const Cloud = {
 <tr><td align="center" style="padding:22px 28px 8px">
  <a href="${url}" style="display:inline-block;background:#e8a317;color:#0d1b2e;font-weight:800;font-size:16px;text-decoration:none;padding:14px 34px;border-radius:10px">Open Action Project PRO</a>
 </td></tr>
-<tr><td style="padding:14px 28px 26px;font-size:14px;line-height:1.6;color:#3b4552">
- <b>Getting started</b><br>${temp ? '1. Open the link and sign in with the email and temporary password above.<br>2. Choose your own password when asked.<br>' : '1. Open the link and sign in with the email above.<br>2. '}${temp ? '3. ' : ''}On iPhone: open the link in Safari, tap Share, then <b>Add to Home Screen</b>.
+<tr><td style="padding:14px 28px 4px;font-size:14px;line-height:1.6;color:#3b4552">
+ <b>Getting started</b><br>${temp ? '1. Open the link and sign in with the email and temporary password above.<br>2. Choose your own password when asked.<br>3. ' : '1. Open the link and sign in with the email above.<br>2. '}Put the app on your phone's home screen, so it opens like any other app:
 </td></tr>
+<tr><td style="padding:0 28px 8px">${this.homeSteps().map(o=>`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;border-radius:10px;border:1px solid #e2e5ea;margin-top:10px"><tr><td style="padding:12px 18px 4px;font-size:15px;font-weight:800;color:#0d1b2e">${o.name}</td></tr><tr><td style="padding:0 18px 14px;font-size:14.5px;line-height:1.6;color:#1d232b">${o.steps.map((x, i)=>`<b style="color:#b47a00">${i+1}.</b> ${x}`).join('<br>')}</td></tr></table>`).join('')}</td></tr>
+<tr><td style="padding:6px 28px 24px;font-size:14px;line-height:1.6;color:#3b4552">${roleKey(role)==='foreman' ? 'Need help later? Tap <b>How to</b> in the app.' : ''}</td></tr>
 <tr><td style="background:#f4f5f7;padding:16px 28px;font-size:12px;color:#8a929c;border-top:1px solid #e2e5ea">Action Electrical &amp; Mechanical Contractors · 2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551</td></tr>
 </table></td></tr></table>`;
   },
   inviteText(em, role, temp){
-    return `You've been invited to Action Project PRO\n\n${this.inviteFrom()} added you as ${ROLES[roleKey(role)].label}, so you can ${this.accessText(role)}. Everything updates live, on your computer or your phone.\n\nOpen: ${this.appUrl()}\nEmail: ${em}\n${temp ? `Temporary password: ${temp}\n\n1. Open the link and sign in with the email and temporary password above.\n2. Choose your own password when asked.\n3. ` : `Password: the one you already use (forgot it? tap Forgot your password on the sign-in page)\n\n1. Open the link and sign in.\n2. `}On iPhone: open the link in Safari, tap Share, then Add to Home Screen.\n\nAction Electrical & Mechanical Contractors`;
+    return `You've been invited to Action Project PRO\n\n${this.inviteFrom()} added you as ${ROLES[roleKey(role)].label}, so you can ${this.accessText(role)}. Everything updates live, on your computer or your phone.\n\nOpen: ${this.appUrl()}\nEmail: ${em}\n${temp ? `Temporary password: ${temp}\n\n1. Open the link and sign in with the email and temporary password above.\n2. Choose your own password when asked.\n3. ` : `Password: the one you already use (forgot it? tap Forgot your password on the sign-in page)\n\n1. Open the link and sign in.\n2. `}Put the app on your phone's home screen:\n\n${this.homeSteps().map(o=>`${o.name.toUpperCase()}\n${o.text.map((x, i)=>`  ${i+1}. ${x}`).join('\n')}`).join('\n\n')}\n\n${roleKey(role)==='foreman' ? 'Need help later? Tap How to in the app.\n\n' : ''}Action Electrical & Mechanical Contractors`;
   },
   inviteCard(em, role, temp){
     const subj = "You've been invited to Action Project PRO";

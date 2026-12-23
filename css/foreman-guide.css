@@ -1,0 +1,99 @@
+/* v1.15 How to, for foremen (js/foreman-guide.js). Uses the app's own color tokens, so light and dark both work. */
+header .btn#btnHow.on{background:rgba(255,255,255,.1);color:#fff}
+@media (min-width:1181px){ header .btn#btnHow{order:2} }
+body.howon #bar,body.howon #grid,body.howon #kpis{display:none!important}
+body.howon main::before{content:"How to"!important}
+
+/* ---- A: the page ---- */
+#howPage{display:flex;flex-direction:column;gap:14px;max-width:1080px}
+#howPage[hidden]{display:none}
+.hxlead{margin:0;color:var(--muted);font-size:15px;line-height:1.5;max-width:60ch}
+.hxback{align-self:flex-start;display:none}
+@media (max-width:640px){ .hxback{display:inline-flex} }
+.hxgroup h4{margin:0 0 6px}
+.hxt{border-top:1px solid var(--line)}
+.hxgroup h4 + .hxt{border-top:0}
+.hxt summary{list-style:none;display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 2px;cursor:pointer;font-size:16px;font-weight:600;color:var(--ink);border-radius:var(--rs,10px)}
+.hxt summary::-webkit-details-marker{display:none}
+.hxt summary:focus-visible,.hxitem:focus-visible,.hxq:focus-visible,.hxmore:focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:2px}
+.hxt summary i,.hxitem i{font-style:normal;width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft,var(--fill));font-size:17px}
+.hxt summary span{flex:1;min-width:0}
+.hxt summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);margin-right:6px;flex:none;transition:transform .15s}
+.hxt[open] summary::after{transform:rotate(45deg)}
+.hxt .hxsub{margin:0 0 10px}
+.hxsub{margin:0 0 18px;color:var(--muted);font-size:15px;line-height:1.45}
+
+.hxsteps{list-style:none;margin:2px 0 14px;padding:0;counter-reset:hx;display:flex;flex-direction:column;gap:10px}
+.hxsteps li{counter-increment:hx;display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:start;font-size:15.5px;line-height:1.45;color:var(--ink)}
+.hxsteps li::before{content:counter(hx);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;background:var(--accent);color:var(--panel-solid,#fff)}
+html.dark .hxsteps li::before{background:#e8a317;color:#0d1b2e}
+.hxsteps li>div{padding-top:4px;overflow-wrap:anywhere}
+.hxnotes{margin:2px 0 14px;padding:0 0 0 20px;display:flex;flex-direction:column;gap:8px;font-size:15.5px;line-height:1.45;color:var(--ink)}
+.hxtip{margin:0 0 10px;padding:10px 12px;border-radius:var(--rs,10px);background:var(--fill);font-size:14px;line-height:1.45;color:var(--muted)}
+.hxtip:last-child{margin-bottom:14px}
+.hxtip b,.hxsteps b,.hxnotes b{color:var(--ink);font-weight:650}
+.hxtabs{margin:2px 0 12px}
+.hxnow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;color:var(--muted);font-size:14px}
+.hxfoot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:14px;padding:2px 2px 20px}
+
+/* wide screens: the list on the left, the steps on the right */
+.hxtwo{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:18px;align-items:start}
+.hxlist{display:flex;flex-direction:column;gap:14px}
+.hxitem{appearance:none;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:12px;min-height:46px;padding:6px 8px;border:0;border-radius:var(--rs,10px);background:none;color:var(--ink);font-size:15px;font-weight:600;cursor:pointer}
+.hxitem:hover{background:var(--fill)}
+.hxitem i{width:32px;height:32px;border-radius:9px;font-size:16px}
+.hxitem.on,.hxitem.on:hover{background:var(--accent);color:var(--panel-solid,#fff)}
+html.dark .hxitem.on,html.dark .hxitem.on:hover{background:#e8a317;color:#0d1b2e}
+.hxitem.on i{background:rgba(255,255,255,.2)}
+.hxread{position:sticky;top:14px}
+.hxread h3{margin:0 0 4px;font-size:24px;letter-spacing:-.01em;color:var(--ink)}
+.hxread .hxsteps li{font-size:17px;grid-template-columns:36px minmax(0,1fr)}
+.hxread .hxsteps li::before{width:36px;height:36px;font-size:16px}
+.hxread .hxsteps li>div{padding-top:6px}
+.hxread .hxnotes{font-size:17px}
+
+/* ---- B: the ? on a card, and the sheet it opens ---- */
+#drawer .card h4.hxh{display:flex;align-items:center;gap:8px}
+.njfh:has(.hxq){flex-wrap:nowrap} .njfh h4.hxh{flex:1}
+.hxq{appearance:none;flex:none;margin:-8px -4px -8px auto;width:34px;height:34px;border-radius:50%;border:1px solid var(--line2,var(--line));background:var(--field,var(--panel));
+  color:var(--accent);font:700 15px/1 var(--font,inherit);letter-spacing:0;cursor:pointer;display:grid;place-items:center;position:relative}
+.hxq::after{content:"";position:absolute;inset:-6px}                     /* a bigger place to tap */
+html.dark .hxq{color:#e8a317}
+.hxq:hover{border-color:var(--accent)}
+#howSheet[hidden],#howTour[hidden]{display:none}
+.hxscrim{position:fixed;inset:0;background:rgba(6,12,24,.45);z-index:22}
+.hxsheet{position:fixed;left:0;right:0;bottom:0;z-index:23;background:var(--panel-solid,var(--bg));color:var(--ink);border-radius:20px 20px 0 0;
+  padding:10px 18px calc(18px + env(safe-area-inset-bottom));border:1px solid var(--line);box-shadow:0 -12px 40px rgba(0,0,0,.3);max-height:86vh;box-sizing:border-box;display:flex;flex-direction:column;outline:0}
+.hxsheet .grab{width:44px;height:5px;border-radius:3px;background:var(--line2,var(--line));margin:0 auto 12px;flex:none}
+.hxsheet h3{margin:0 0 12px;font-size:19px;flex:none}
+.hxsheet .hxpick{flex:none;margin:0 0 12px}
+.hxsheet .hxscroll{overflow-y:auto;min-height:0;overscroll-behavior:contain}
+.hxsheet .row{display:flex;gap:8px;justify-content:space-between;align-items:center;flex:none;padding-top:4px}
+.hxmore{appearance:none;border:0;background:none;padding:8px 0;font:600 14px/1.2 var(--font,inherit);color:var(--accent);cursor:pointer;border-radius:6px}
+html.dark .hxmore{color:#e8a317}
+@media (min-width:700px){
+  .hxsheet{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(480px,92vw);border-radius:18px;padding:22px 22px 18px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+  .hxsheet .grab{display:none}
+}
+
+/* ---- C: the walk-through ---- */
+.hxblock{position:fixed;inset:0;z-index:26}
+.hxhole{position:fixed;z-index:26;border-radius:16px;box-shadow:0 0 0 9999px rgba(6,12,24,.62);outline:3px solid #e8a317;pointer-events:none}
+.hxhole.none{outline:0}
+.hxcoach{position:fixed;z-index:27;box-sizing:border-box;border:1px solid var(--line);background:var(--panel-solid,var(--bg));color:var(--ink);border-radius:16px;padding:16px 18px;box-shadow:0 12px 40px rgba(0,0,0,.35);outline:0}
+.hxcoach .arr{position:absolute;width:16px;height:16px;background:var(--panel-solid,var(--bg));transform:rotate(45deg)}
+.hxcoach .arr.up{top:-8px} .hxcoach .arr.down{bottom:-8px} .hxcoach .arr.none{display:none}
+.hxcoach h3{margin:0 0 6px;font-size:18px}
+.hxcoach p{margin:0 0 14px;font-size:15px;line-height:1.45;color:var(--muted)}
+.hxcoach .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hxcoach .n{font-size:13.5px;color:var(--muted);margin-right:auto}
+#howTour.moving .hxhole,#howTour.moving .hxcoach{visibility:hidden}
+
+/* ---- the home screen reminder ---- */
+.hxinstall{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-radius:var(--r,14px);border:1px solid rgba(232,163,23,.55);background:var(--panel);margin:0 0 14px}
+.hxinstall[hidden]{display:none}
+.hxinstall img{width:44px;height:44px;border-radius:11px;flex:none}
+.hxinstall .t{flex:1;min-width:180px}
+.hxinstall b{display:block;font-size:15.5px;color:var(--ink)}
+.hxinstall small{font-size:13.5px;color:var(--muted);line-height:1.4}
+.hxinstall .acts{display:flex;gap:8px;margin-left:auto}
