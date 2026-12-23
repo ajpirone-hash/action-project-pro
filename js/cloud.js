@@ -62,7 +62,7 @@ const Cloud = {
   pendingFor(j){ const k = this.enc(j.id), have = new Set((j.docFiles||[]).map(e=>e.id)), out = [];
     this.uploads.forEach((u, id)=>{ if(u.job===k && !have.has(id)) out.push(this.upEntry(id, u)); }); return out; },
   async adoptUploads(){
-    if(!this.canEdit() || this.adopting || !this.uploads.size) return;
+    if(!this.canEdit() || this.adopting || !this.uploads.size || !this.fresh) return;
     this.adopting = true;
     try{
       const done = []; let n = 0;
@@ -176,21 +176,43 @@ const Cloud = {
     this.email = (u.email||'').toLowerCase();
     if(this.email === String(CLOUD_CONFIG.owner||'').toLowerCase()) this.role = 'owner';
     else {
-      let m = null; try{ m = await this.db.collection('members').doc(this.email).get(); }catch(_){}
+      /* v1.15: the saved copy of your access first, so a weak signal doesn't hold up opening. The server is still asked
+         in the background: someone taken off the list is signed out, and a new title takes effect right away. */
+      const mref = this.db.collection('members').doc(this.email);
+      let m = null; try{ m = await mref.get({source:'cache'}); }catch(_){}
+      if(m && m.exists && !m.data().mustChange){
+        const was = roleKey(m.data().role);
+        mref.get({source:'server'}).then(s=>{
+          if(!s.exists){ sessionStorage.setItem('apNoAccess', this.email); this.auth.signOut().catch(()=>{}); }
+          else if(roleKey(s.data().role)!==was) location.reload();
+        }).catch(()=>{});
+      }
+      else { m = null; try{ m = await mref.get(); }catch(_){} }
       if(!m || !m.exists){ sessionStorage.setItem('apNoAccess', this.email); await this.auth.signOut().catch(()=>{}); return; }
       this.role = roleKey(m.data().role);
       if(m.data().mustChange && this.role!=='reader') await this.choosePassword(u, m.ref);
     }
     this.login('Loading jobs…', true);
     this.ws = this.db.collection('ws').doc(CLOUD_CONFIG.workspace || 'main');
-    await Promise.all(['jobs','trash','meta','pm'].map(c=>new Promise((res,rej)=>{
-      let done = false; const finish = ()=>{ if(!done){ done=true; res(); } };
-      setTimeout(finish, 8000);                               // offline: go with what's cached
-      this.ws.collection(c).onSnapshot({includeMetadataChanges:true}, snap=>{
-        this.remote(c, snap);
-        if(!snap.metadata.fromCache) finish();
-      }, err=>{ if(!done){ done=true; rej(err); } else toast('Lost the live connection: '+err.message); });
-    })));
+    /* v1.15: open with the jobs saved on this device, then take the server's changes as they arrive. Before this the app
+       waited for the server on every open (a full 8 seconds with no signal). A device with no saved jobs still waits.
+       Until the server has answered (this.fresh), nothing is sent: a change made in that moment is held, and sent only
+       for jobs the server copy did not change, so an old saved copy can never overwrite newer work. */
+    const cols = ['jobs','trash','meta','pm'], seen = new Set(), live = this.live = new Set();
+    this.fresh = false; this.held = false;
+    let started = false, go, fail; const first = new Promise((res,rej)=>{ go = res; fail = rej; });
+    const start = ()=>{ if(!started){ started = true; go(); } };
+    const check = ()=>{
+      if(cols.every(c=>live.has(c))){ start(); return this.gotFresh(); }
+      if(seen.has('jobs') && seen.has('meta') && this.synced.jobs.size && this.synced.meta.has('settings')) start();
+    };
+    setTimeout(()=>{ start(); this.gotFresh(); }, 8000);       // no signal: go on with what's saved
+    cols.forEach(c=>this.ws.collection(c).onSnapshot({includeMetadataChanges:true}, snap=>{
+      this.remote(c, snap); seen.add(c);
+      if(!snap.metadata.fromCache) live.add(c);
+      check();
+    }, err=>{ if(!started){ started = true; fail(err); } else toast('Lost the live connection: '+err.message); }));
+    await first;
     const meta = k => this.synced.meta.has(k) ? JSON.parse(this.synced.meta.get(k)) : null;
     Store.init({jobs: [...this.synced.jobs].map(([id,s])=>{ const j = JSON.parse(s), pm = this.synced.pm.get(id); if(pm) j.pm = JSON.parse(pm); return j; }),
       trash: this.sortTrash([...this.synced.trash.values()].map(s=>JSON.parse(s))),
@@ -198,14 +220,29 @@ const Cloud = {
     this.ready = true;
     JobChat.startBadges();
     this.watchUploads();
-    if(this.canEdit()) Store.save();                         // writes settings the first time only
     document.body.classList.toggle('viewonly', !this.canEdit());
     document.body.classList.toggle('pmrole', this.role==='pm');
     $('#login').classList.remove('open');
     this.header(); render(); renderIntakeBtn();
-    if(this.canEdit()) FileLayer.init().then(()=>{ if(FileLayer.connected) Intake.sync(); if(openId) renderDrawer(); });
+    this.whenFresh(()=>{ if(this.canEdit()) FileLayer.init().then(()=>{ if(FileLayer.connected) Intake.sync(); if(openId) renderDrawer(); }); });
     window.addEventListener('online', ()=>this.pill()); window.addEventListener('offline', ()=>this.pill());
     this.pill();
+    if(window.JobLink) JobLink.arrive();
+  },
+  /* v1.15: the server has answered for jobs, deleted items, settings and project manager data (or 8 seconds passed with no signal). */
+  fresh: false, held: false, live: new Set(), freshJobs: [],
+  whenFresh(fn){ if(this.fresh && this.ready) fn(); else this.freshJobs.push(fn); },
+  gotFresh(){
+    if(this.fresh) return; this.fresh = true;
+    if(!this.ready) return setTimeout(()=>this.afterFresh(), 0);     // signedIn is about to finish
+    this.afterFresh();
+  },
+  afterFresh(){
+    if(!this.ready) return setTimeout(()=>this.afterFresh(), 50);
+    if(this.held || this.canEdit()){ this.held = false; Store.save(); }   // sends what was held; for editors it also writes settings the first time
+    this.freshJobs.splice(0).forEach(fn=>{ try{ fn(); }catch(e){ console.warn(e); } });
+    this.adoptUploads(); this.pill();
+    if(window.JobLink) JobLink.arrive();
   },
   sortTrash: a => a.sort((x,y)=>y.deletedAt-x.deletedAt),
 
@@ -213,7 +250,7 @@ const Cloud = {
   remote(c, snap){
     const out = [];
     snap.docChanges().forEach(ch=>{
-      if(ch.doc.metadata.hasPendingWrites) return;           // our own save, already applied
+      if(this.ready && ch.doc.metadata.hasPendingWrites) return;   // our own save, already applied. v1.15: while loading, a job with a change still waiting to send (made offline last time) is kept, not skipped
       const id = ch.doc.id, map = this.synced[c];
       if(ch.type==='removed'){ if(map.has(id)){ map.delete(id); if(c==='jobs') this.cmp.delete(id); out.push({id, del:true}); } return; }
       const d = ch.doc.data();
@@ -250,6 +287,7 @@ const Cloud = {
   /* ---------- outgoing: write only what changed ---------- */
   save(){
     if(!this.ready) return;
+    if(!this.fresh){ this.held = true; return this.pill(); }   // v1.15: wait for the server's copy first (see signedIn)
     const ops = [];
     const diff = (c, cur, dels=true, cmp=this.synced[c])=>{
       const map = this.synced[c];
@@ -261,7 +299,8 @@ const Cloud = {
     diff('jobs', jobs, true, this.cmp);
     diff('pm', pm);
     diff('trash', new Map(Store.trash.map(t=>[this.enc(t.tid), JSON.stringify(t)])));
-    diff('meta', new Map([['settings', JSON.stringify(Store.settings)], ['intake', JSON.stringify(Store.intake)]]), false);
+    // v1.15: settings and intake are only written once this device has read them (saved copy or server), so defaults can't replace them
+    diff('meta', new Map([['settings', JSON.stringify(Store.settings)], ['intake', JSON.stringify(Store.intake)]].filter(([k])=>this.live.has('meta') || this.synced.meta.has(k))), false);
     if(!this.canEdit()){
       // Plumbing project manager: only the Project Manager page saves. Anything else stays as it was on the server.
       if(this.canEditPM()){
@@ -299,7 +338,7 @@ const Cloud = {
   /* ---------- header bits ---------- */
   pill(){
     const p = $('#syncPill'); if(!p) return;
-    const [cls, txt] = !navigator.onLine ? ['off','Offline · will sync'] : this.pending ? ['busy','Saving…'] : this.failed ? ['off','Not saved'] : ['ok', this.canEdit()?'Saved · live':this.canEditPM()?'Live · project manager edits':'Live · view only'];
+    const [cls, txt] = !navigator.onLine ? ['off','Offline · will sync'] : !this.fresh ? ['busy','Checking for updates…'] : this.pending ? ['busy','Saving…'] : this.failed ? ['off','Not saved'] : ['ok', this.canEdit()?'Saved · live':this.canEditPM()?'Live · project manager edits':'Live · view only'];
     p.className = 'syncpill '+cls; p.textContent = txt;
   },
   header(){

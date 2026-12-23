@@ -173,3 +173,25 @@ test('a file opened from Firebase Storage still opens with no signal', async ({ 
   expect(offline).toContain('%PDF');
   await context.setOffline(false);
 });
+
+test('a new app version keeps the saved tools instead of downloading them again', async ({ page }) => {
+  await page.goto('/index.html');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBeTruthy();
+  const libs = () => page.evaluate(async () => { const k = (await caches.keys()).find(k => k.startsWith('ap-libs-')); return k ? (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname) : []; });
+  await expect.poll(async () => (await libs()).length).toBeGreaterThan(8);
+  expect(await libs()).toContain('/sdk/firebase-firestore-compat.js');
+  // a newer version of the app installs: count what it asks the site for
+  const asked = [];
+  page.context().on('request', r => { const u = new URL(r.url()); if (u.hostname === 'localhost') asked.push(u.pathname); });
+  const v2 = await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.register('sw.js?v=v99.99');
+    await new Promise(res => { const w = reg.installing || reg.waiting; if (!w || w.state === 'activated') return res(); w.addEventListener('statechange', () => { if (w.state === 'activated') res(); }); });
+    return (await caches.keys()).filter(k => k.startsWith('ap-shell-'));
+  });
+  expect(v2).toEqual(['ap-shell-v99.99']);                                   // the old version's app files are dropped
+  expect(asked.filter(p => p.startsWith('/js/')).length).toBeGreaterThan(20); // the app's own files are fetched again
+  expect(asked.filter(p => p.startsWith('/sdk/') || p.startsWith('/icons/'))).toEqual([]);   // the tools are not
+  expect((await libs()).length).toBeGreaterThan(8);
+});

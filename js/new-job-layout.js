@@ -184,6 +184,7 @@ function openActions(j, btn){
   if(n) h += it('copyjob','⧉','Copy job number');
   if(j.sv) h += it('copysv','⧉','Copy SV number');
   if(ed && n) h += it('clear','↩','Go back to SV number','Removes the job number','danger');
+  if(window.JobLink) h += `<div class="sep"></div><div class="grp">Share</div>` + it('sendlink','🔗','Send a link to this job','Text or email it. It opens this job after sign-in.') + it('copylink','⧉','Copy job link');
   if(ed){
     h += `<div class="sep"></div><div class="grp">Make</div>`;
     if(F.bidStatus==='Awarded') h += it('newco','＋','New change order', isChild(j) ? 'On '+esc(F.name) : 'Priced as its own linked bid');
@@ -215,6 +216,8 @@ function openActions(j, btn){
     const a = b.dataset.act;
     if(a==='copyjob') return copy(n);
     if(a==='copysv') return copy(j.sv);
+    if(a==='sendlink') return JobLink.send(j);
+    if(a==='copylink') return JobLink.copy(j);
     if(a==='award') return setStatus(j.id,'Awarded');
     if(a==='set') return askJobNo(j);
     if(a==='clear'){
