@@ -1,0 +1,92 @@
+/* v1.15 Foreman login (js/foreman.js). Uses the app's own color tokens, so light and dark both work. */
+/* what a foreman never needs: bids, the office pages, settings, backups */
+.foremanrole #btnPM,.foremanrole #btnIntake,.foremanrole #btnSettings,.foremanrole #btnExport,.foremanrole #btnImport,
+.foremanrole #btnNew,.foremanrole #btnNewCO,.foremanrole #btnWalk,.foremanrole #btnEst,.foremanrole #btnAssist,.foremanrole #cloudBanner,
+.foremanrole #kpis,.foremanrole .iostab{display:none!important}
+.foremanrole #bar{display:block}
+.foremanrole #bar .search{width:100%;max-width:520px}
+
+.fmtile{cursor:pointer}
+.fmtile .fmtags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fmtile .fmtags .pill:not(.ok):not(.warn){background:var(--fill);color:var(--muted)}
+
+.fminfo{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.fminfo .wide{grid-column:1 / -1}
+.fminfo div{background:var(--fill);border-radius:var(--rs,8px);padding:8px 10px;min-width:0}
+.fminfo span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.fminfo b{font-size:14.5px;font-weight:600;overflow-wrap:anywhere;line-height:1.4}
+.fminfo .fmmap{font-size:12.5px;font-weight:600;margin-left:6px;white-space:nowrap}
+
+.fmacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
+.fmact{appearance:none;font:inherit;text-align:left;text-decoration:none;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 14px;
+  border:1px solid var(--line2,var(--line));border-radius:var(--r,12px);background:var(--field,var(--panel));transition:border-color .15s,transform .1s}
+.fmact:hover{border-color:var(--accent)} .fmact:active{transform:scale(.99)}
+.fmact:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.fmact i{font-style:normal;font-size:20px;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft,var(--fill));color:var(--accent);flex:none}
+.fmact span{display:flex;flex-direction:column;min-width:0}
+.fmact b{font-size:14.5px;font-weight:650}
+.fmact small{font-size:12.5px;color:var(--muted);line-height:1.35}
+.fmact.off{cursor:default;opacity:.7}.fmact.off:hover{border-color:var(--line2,var(--line))}
+
+.fmstack{display:flex;flex-direction:column;gap:14px}
+.fmstack:empty{display:none}
+#bfCard.fmstack .oi{grid-template-columns:44px minmax(0,1fr)}
+#bfCard.fmstack .oi>span:last-child{display:none}
+#bfCard.fmstack .fmoit{font-weight:500;font-size:14px;overflow-wrap:anywhere}
+#bfCard.fmstack .oi.done .fmoit{text-decoration:line-through;color:var(--muted)}
+#bfCard.fmstack .oi .t{align-items:baseline;padding:4px 7px 0;flex-wrap:wrap}
+#bfCard.fmstack textarea.bfin.ans{border-color:var(--line);background:var(--field,var(--panel));min-height:34px;margin-top:4px;font-size:14px}
+#bfCard.fmstack .fmml .bfr{grid-template-columns:34px minmax(0,1fr) 52px 64px;align-items:start;padding:3px 6px}
+#bfCard.fmstack .fmml .bfr.hd{align-items:center}
+#bfCard.fmstack .fmtxt{padding:5px 7px;font-size:13px;overflow-wrap:anywhere}
+#bfCard.fmstack .fmml .no{padding-top:6px}
+#bfCard.fmstack .fmsec{background:var(--fill)}
+#bfCard.fmstack .fmsec b{grid-column:2 / 5;padding:6px 7px;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+
+#crewPanel.fmcrew{margin:0;padding:0;border-bottom:0}
+#crewPanel.fmcrew .crc:disabled{opacity:.55}
+
+/* office: the switch that shows a file to foremen */
+.fmshare{white-space:nowrap}
+.fmshare.on{border-color:var(--won,#1f9d55);color:var(--won,#1f9d55)}
+.viewonly .fmshare{display:none!important}
+.foremanrole #aaJobBtn,.foremanrole #aaPanel{display:none!important}
+
+/* v1.15 material: a foreman ticks what has arrived on the On site list, and adds material the crew had to get */
+#bfCard.fmstack .fmml.fmtick .bfr{grid-template-columns:44px minmax(0,1fr) 52px 64px}
+#bfCard.fmstack .fmml.fmtick .bfr.hd .no{font-size:10px;letter-spacing:.04em;text-transform:uppercase;padding-top:0;text-align:center}
+#bfCard.fmstack .fmrc{display:flex;align-items:flex-start;justify-content:center;min-height:40px;padding-top:6px;cursor:pointer}
+#bfCard.fmstack .fmrc input{width:22px;height:22px;margin:0;accent-color:var(--accent)}
+#bfCard.fmstack .bfr.got .fmtxt{color:var(--muted)}
+#bfCard.fmstack .fmgot{display:block;font-size:11px;color:var(--muted);padding-top:2px}
+#bfCard.fmstack .fmbuy{margin-top:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+#bfCard.fmstack .fmbh{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+#bfCard.fmstack .fmbh b{font-size:15px}
+#bfCard.fmstack .fmbh .gs{font-size:12.5px;color:var(--muted)}
+#bfCard.fmstack .fmbr{display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+#bfCard.fmstack .fmbr .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#bfCard.fmstack .fmbd{font-size:13.5px;font-weight:500;overflow-wrap:anywhere}
+#bfCard.fmstack .fmbr .meta{font-size:11.5px;color:var(--muted)}
+#bfCard.fmstack .fmbr .bfx{min-width:36px;min-height:36px}
+#bfCard.fmstack .fmbf{display:grid;grid-template-columns:minmax(0,1fr) 72px 64px minmax(0,.7fr) auto;gap:6px;align-items:center;padding-top:8px;border-top:1px solid var(--line)}
+#bfCard.fmstack .fmbf .bfin{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 10px}
+@media (max-width:640px){
+  #bfCard.fmstack .fmbf{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #bfCard.fmstack .fmbf #fbDesc,#bfCard.fmstack .fmbf #fbFrom,#bfCard.fmstack .fmbf #fbAdd{grid-column:1 / -1}
+}
+/* office side of the same: the tick under an On site line, and the crew's own lines */
+#bfCard .bfgot{display:block;font-size:11px;color:var(--muted);padding:0 7px 3px}
+#bfCard .mlg.g-crew{border-left:3px solid var(--muted)}
+#bfCard .fbt .fbd{display:block;padding:5px 7px 1px;font-size:13px;overflow-wrap:anywhere}
+#bfCard .fbt .fbc{padding:5px 7px;font-size:13px}
+#bfCard .fbt .fbc.r{text-align:right}
+/* the page hides .btn.primary in a job for view-only logins; a foreman's own Add button stays */
+.viewonly.foremanrole #drawer .fmedit .btn.primary{display:inline-flex!important;justify-content:center}
+
+/* Rates & settings > People > Jobs: the jobs a foreman is assigned to */
+.fmasg{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;max-height:min(52vh,420px);overflow:auto;margin-top:10px}
+.fmasr{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-top:1px solid var(--line);cursor:pointer;min-height:44px}
+.fmasr:first-child{border-top:0}
+.fmasr input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--accent);flex:none}
+.fmasr b{display:block;font-size:14px;overflow-wrap:anywhere}
+.fmasr .meta{display:block;font-size:12px;color:var(--muted)}

@@ -224,7 +224,7 @@ const PMT = window.PMT = {
     const secs = r => hasFR ? FR.secsOf(j, r) : [{k:'done',t:'What was complete this week:'},{k:'next',t:'Where are we going next:'},{k:'holds',t:'Any hold-ups/ Delays encountered:'},{k:'outages',t:'Scheduled downtimes/ outages.'}];
     const ago = last && last.week ? this.days(last.week) : null, late = ago!=null && ago>10 && !j.completedDate;
     const qs = hasFR ? FR.secs(j) : [], own = Array.isArray(j.frSecs) && j.frSecs.length;
-    const st = r => r.src==='upload' ? this.tag('sent','Uploaded') : r.made ? this.tag('ok','Made') : this.tag('draft','Draft');
+    const st = r => r.src==='upload' ? this.tag('sent','Uploaded') : r.made ? this.tag('ok','Made') : r.sent ? this.tag('sent','Sent in') : this.tag('draft','Draft');
     const rows = L.map(r=>`<tr>
         <td class="nw" data-l="Week ending"><b class="t num">${r.week?fdate(r.week):'—'}</b></td>
         <td data-l="Foreman">${esc(r.foreman||'—')}</td>

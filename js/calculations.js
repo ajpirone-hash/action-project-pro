@@ -11,10 +11,11 @@ function rateFor(cls, job){
   if(!r) return {st:0,ot:0,hw:0};
   let st = r.st;
   if(st==null){ const j = list.find(x=>x.cls==='Journeyman'); st = (r.pctJ||0)*(j?j.st:0); }
-  return {st, ot: st*s.otMultiplier, hw: r.hw||0};
+  return {st, ot: st*s.otMultiplier, dt: st*DT_MULT, hw: r.hw||0};
 }
+const DT_MULT = 2;            // double time pays twice the straight wage; H&W and insurance work as on any other hour
 function laborLine(l, job){
-  const r = rateFor(l.cls, job), wage = l.timeType==='Overtime' ? r.ot : r.st, h = +l.hours||0;
+  const r = rateFor(l.cls, job), wage = l.timeType==='Overtime' ? r.ot : l.timeType==='Double Time' ? r.dt : r.st, h = +l.hours||0;
   return {wage, hw:r.hw, cost: h*wage*(1+jobRates(job).ins) + h*r.hw};
 }
 function travelLine(t){

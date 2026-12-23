@@ -4,9 +4,14 @@
    - js/ and css/ files carry ?v=<version>, so each one is saved once per version and read from the device first (fast, and never stale).
    - Job data is NOT handled here: Firestore keeps its own copy on the device, so jobs and material lists open offline.
    - Files opened from Firebase Storage (quote letters, prints, PDFs) are saved as you open them, newest 60 kept, so opened files still open offline.
-   Registered as sw.js?v=<app version>: a new version installs a new worker and drops the old version's saved files. */
+   Registered as sw.js?v=<app version>: a new version installs a new worker and drops the old version's saved files.
+   v1.15: the big tools that rarely change (Firebase SDK, PDF tools, letter fonts, icons: the LIBS list) are kept in their own
+   store, ap-libs-<LIBS_REV>, which a new app version does NOT drop. So an update downloads the app's own js/ and css/ files
+   (about 0.6 MB) and not those tools again (about 2 MB more). A replaced file under sdk/ or icons/ still reaches every
+   device: each one is checked against the site in the background when it is used. Bump LIBS_REV only to force a clean start. */
 const V = new URL(self.location.href).searchParams.get('v') || 'dev';
-const SHELL = 'ap-shell-' + V, RUNTIME = 'ap-runtime', FILES = 'ap-files', MAX_FILES = 60, MAX_FILE_BYTES = 40 * 1024 * 1024;
+const LIBS_REV = '1';
+const SHELL = 'ap-shell-' + V, LIBS = 'ap-libs-' + LIBS_REV, RUNTIME = 'ap-runtime', FILES = 'ap-files', MAX_FILES = 60, MAX_FILE_BYTES = 40 * 1024 * 1024;
 const OPTIONAL = ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png', 'icons/billing-logo.jpg',
   'sdk/firebase-app-compat.js', 'sdk/firebase-auth-compat.js', 'sdk/firebase-firestore-compat.js', 'sdk/firebase-storage-compat.js',
   'sdk/pdf-lib.min.js', 'sdk/fontkit.umd.min.js', 'sdk/pdfjs/pdf.min.js', 'sdk/pdfjs/pdf.worker.min.js',
@@ -21,14 +26,15 @@ self.addEventListener('install', e => {
     await c.put('index.html', res);
     const need = [...html.matchAll(/(?:src|href)="((?:js|css)\/[^"]+)"/g)].map(m => m[1]);
     await Promise.all(need.map(u => c.add(new Request(u, { cache: 'reload' }))));       // any miss fails the install; the old worker stays
-    await Promise.all(OPTIONAL.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})));
+    const libs = await caches.open(LIBS);                                               // only what this device doesn't have yet
+    await Promise.all(OPTIONAL.map(async u => { if (!(await libs.match(u))) await libs.add(new Request(u, { cache: 'reload' })).catch(() => {}); }));
     await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith('ap-shell-') && k !== SHELL) await caches.delete(k);
+    for (const k of await caches.keys()) if ((k.startsWith('ap-shell-') && k !== SHELL) || (k.startsWith('ap-libs-') && k !== LIBS)) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -65,10 +71,11 @@ self.addEventListener('fetch', e => {
     if (url.searchParams.has('chk')) return;                        // the update banner's version check must hit the network
     const versioned = url.searchParams.has('v');
     e.respondWith((async () => {
-      const hit = await caches.match(req, { ignoreSearch: !versioned });
+      const libs = versioned ? null : await caches.open(LIBS), lib = libs && await libs.match(req, { ignoreSearch: true });
+      const hit = lib || await caches.match(req, { ignoreSearch: !versioned });
       if (versioned && hit) return hit;                             // js/css of this version: saved copy first
       const net = fetch(req).then(async res => {
-        if (res.ok) { const c = await caches.open(versioned ? SHELL : RUNTIME); c.put(req, res.clone()); }
+        if (res.ok) { const c = versioned ? await caches.open(SHELL) : lib ? libs : await caches.open(RUNTIME); c.put(req, res.clone()); }   // a tool from the LIBS store is refreshed in place
         return res;
       });
       if (hit) { net.catch(() => {}); return hit; }                 // sdk, icons: saved copy now, refresh in the background

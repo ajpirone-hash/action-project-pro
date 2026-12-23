@@ -21,7 +21,7 @@ function filesOf(j){
   docsOf(j).forEach(e=>{ const k = e.kind==='letter'?'letter':e.kind==='recap'?'recap':e.kind==='rfi'?'rfi':e.kind==='foreman'?'foreman':'form';
     const own = (j.docFiles||[]).includes(e);   // files the Claude login added stay as named until an editor's app files them
     L.push({k, at:String(e.at||''), html:row(k, e.name, [DOC_LBL[e.kind]||'File', e.from==='generated'?'made in the app':e.from==='tool forms'?'Warehouse forms':e.from==='claude'?'added by Claude':'', window.Buyout && Buyout.isListFile && Buyout.isListFile(e) ? ((j.mlistFrom||{}).id===e.id ? 'Material list · loaded' : 'Material list') : ''], null, e.at, e.by, e.size,
-    `${(k==='letter'||k==='rfi'||k==='foreman') && /^(pdf|docx)$/.test(JobDocs.ext(e.name)) ? `<button type="button" class="btn sm lvopenbtn" data-lview="${esc(e.id)}" aria-label="View ${esc(e.name)}">View</button>` : ''}${window.Buyout && Buyout.isListFile && Buyout.isListFile(e) ? `<button type="button" class="btn sm qedit" data-mlload="${esc(e.id)}" title="Puts this list into Buyout &amp; field, Material list. The list there now is kept.">Load into Material list</button>` : ''}<a class="btn sm" href="${esc(e.url||'#')}" rel="noopener" data-dopen="${esc(e.id)}">Download</a><button class="btn ghost sm qedit" data-ddel="${esc(e.id)}" title="Delete the saved copy" aria-label="Delete ${esc(e.name)}">✕</button>`, false, own ? 'd:'+e.id : '')}); });
+    `${(k==='letter'||k==='rfi'||k==='foreman') && /^(pdf|docx)$/.test(JobDocs.ext(e.name)) ? `<button type="button" class="btn sm lvopenbtn" data-lview="${esc(e.id)}" aria-label="View ${esc(e.name)}">View</button>` : ''}${window.Buyout && Buyout.isListFile && Buyout.isListFile(e) ? `<button type="button" class="btn sm qedit" data-mlload="${esc(e.id)}" title="Puts this list into Buyout &amp; field, Material list. The list there now is kept.">Load into Material list</button>` : ''}${own && k!=='letter' && k!=='recap' && window.FieldShare ? FieldShare.btn(j, e) : ''}<a class="btn sm" href="${esc(e.url||'#')}" rel="noopener" data-dopen="${esc(e.id)}">Download</a><button class="btn ghost sm qedit" data-ddel="${esc(e.id)}" title="Delete the saved copy" aria-label="Delete ${esc(e.name)}">✕</button>`, false, own ? 'd:'+e.id : '')}); });
   (j.recaps||[]).forEach(r=>{ const full = r.path || (r.folder + '\\' + r.file);
     L.push({k:'recap', at:'', html:row('recap', r.file, [r.label||'Recap', r.date||'', r.total!=null?money(r.total,2)+' w/ bond':'', 'Documents\\'+r.folder], null, null, null, null,
     `<button class="btn sm" data-copypath="${esc(full)}" title="${esc(full)}">Copy path</button>`, true)}); });
@@ -184,6 +184,7 @@ function openActions(j, btn){
   if(n) h += it('copyjob','⧉','Copy job number');
   if(j.sv) h += it('copysv','⧉','Copy SV number');
   if(ed && n) h += it('clear','↩','Go back to SV number','Removes the job number','danger');
+  if(window.JobLink) h += `<div class="sep"></div><div class="grp">Share</div>` + it('sendlink','🔗','Send a link to this job','Text or email it. It opens this job after sign-in.') + it('copylink','⧉','Copy job link');
   if(ed){
     h += `<div class="sep"></div><div class="grp">Make</div>`;
     if(F.bidStatus==='Awarded') h += it('newco','＋','New change order', isChild(j) ? 'On '+esc(F.name) : 'Priced as its own linked bid');
@@ -215,6 +216,8 @@ function openActions(j, btn){
     const a = b.dataset.act;
     if(a==='copyjob') return copy(n);
     if(a==='copysv') return copy(j.sv);
+    if(a==='sendlink') return JobLink.send(j);
+    if(a==='copylink') return JobLink.copy(j);
     if(a==='award') return setStatus(j.id,'Awarded');
     if(a==='set') return askJobNo(j);
     if(a==='clear'){
@@ -255,6 +258,8 @@ const Guided = NJ.Guided = {
           <div class="f"><label>SV number</label><input id="nSv" placeholder="SV26-____"></div>
           <div class="f"><label>Job location</label><input id="nLoc" placeholder="City, State"></div>
           <div class="f"><label>Priority</label><select id="nPri">${opts(['Low','Normal','High'],'Normal')}</select></div>
+          <div class="f"><label>Customer</label><input id="nCust" list="custList" autocomplete="off" placeholder="Who the bid is for"></div>
+          <div class="f"><label>Bid due</label><input id="nDue" type="date"></div>
         </div>
         <details class="svreq" id="svReq"><summary>✉ Need an SV #? Email a request</summary>
           <div class="form">
@@ -269,7 +274,7 @@ const Guided = NJ.Guided = {
       </div>
       <div class="ff"><button class="btn" id="njCancel">Cancel</button><span class="njerr" id="njErr"></span><span class="sp"></span><button class="btn primary" id="njNext">Create bid &amp; next →</button></div>`;
     $('#newBid').classList.add('open'); setTimeout(()=>{ if($('#nName')) $('#nName').focus(); }, 50);
-    svRequestWire('newBox');
+    svRequestWire('newBox'); FollowUp.datalist();
     $('#njCancel').onclick = ()=>this.close();
     $('#newBid').onclick = e=>{ if(e.target.id==='newBid') this.close(); };
     $('#njNext').onclick = ev=>{ ev.stopPropagation();
@@ -277,6 +282,8 @@ const Guided = NJ.Guided = {
       if(!name){ err.textContent = 'Type the job name.'; $('#nName').focus(); return; }
       const j = normalizeJob({id:'job-'+Date.now(), sv:$('#nSv').value.trim(), name, priority:$('#nPri').value, estStatus:'In Progress', startDate:today(), bidStatus:'Estimating', federal: false,
         recapLocation:($('#nLoc').value||'').trim(), recapDesc:($('#svDesc').value||'').trim()});
+      const cust = ($('#nCust').value||'').trim(), due = $('#nDue').value||'';
+      if(cust) j.customer = cust; if(due) j.bidDue = due;
       Store.jobs.unshift(j); Store.save(); filter = 'Active'; bidTab = 'bq'; render(); openJob(j.id);
       this.recapStep(j);
     };

@@ -43,7 +43,7 @@ const JS = window.JobSections = {
   summary(key, j){
     try{
       const aw = j.bidStatus==='Awarded', t = typeof totals==='function' ? totals(j) : {};
-      if(key==='info') return [j.bidStatus, j.estStatus, +j.bidTotal ? money(j.bidTotal) : '', j.startDate ? 'Start ' + fdate(j.startDate) : ''].filter(Boolean).map(esc).join(' · ');
+      if(key==='info') return [j.customer, j.bidStatus, j.estStatus, +j.bidTotal ? money(j.bidTotal) : '', j.bidStatus==='Estimating' && j.bidDue ? 'Due ' + fdate(String(j.bidDue).slice(0,10)) : '', j.startDate ? 'Start ' + fdate(j.startDate) : ''].filter(Boolean).map(esc).join(' · ');   // v1.15: customer and bid due
       if(key==='chat'){
         const s = typeof JobChat!=='undefined' && JobChat.unread && JobChat.unread(j);
         if(s) return `<span class="hot">New from ${esc(Cloud.nameOf(s.by))}</span>`;

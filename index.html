@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1b2e">
-<meta name="app-version" content="v1.12">
+<meta name="app-version" content="v1.15">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,12 +15,12 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/favicon.png">
 <title>Action Project PRO</title>
-<link rel="stylesheet" href="css/base.css?v=v1.12">
+<link rel="stylesheet" href="css/base.css?v=v1.15">
 <script>/* v0.32 appearance: light / dark / system, remembered per device */
 (function(){try{var m=localStorage.getItem('apAppearance')||'system';if(m==='3d'){m='dark';localStorage.setItem('apAppearance','dark');}var d=m==='dark'||(m==='system'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.appear=m;}catch(e){}try{if(window.matchMedia&&matchMedia('(hover: none) and (pointer: coarse)').matches)document.documentElement.classList.add('touch');}catch(e){}try{if(localStorage.getItem('apCloseSide')==='left')document.documentElement.classList.add('closeleft');}catch(e){}})();</script>
-<link rel="stylesheet" id="iosTheme" href="css/ios-theme.css?v=v1.12">
+<link rel="stylesheet" id="iosTheme" href="css/ios-theme.css?v=v1.15">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" id="navySmoke" href="css/navy-smoke.css?v=v1.12">
+<link rel="stylesheet" id="navySmoke" href="css/navy-smoke.css?v=v1.15">
 </head>
 <body>
 <header>
@@ -29,7 +29,7 @@
     <div class="div"></div>
     <div>
       <div class="wm">Action Project <span class="pro"><span>PRO</span></span></div>
-      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v1.12</span></div>
+      <div class="tag"><b>Action Electrical &amp; Mechanical</b> Contractors <span class="ver" style="opacity:.6;font-weight:400">· v1.15</span></div>
       <div class="addr">2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551 · actioncontractors.com</div>
     </div>
   </div>
@@ -38,6 +38,7 @@
   <span id="syncPill" class="syncpill" hidden></span>
   <button class="btn" id="btnAccount" hidden></button>
   <button class="btn on" id="btnJobs">📋 Jobs</button>
+  <button class="btn" id="btnHow" hidden title="Short steps for what you do in the app">❓ How to</button>
   <button class="btn" id="btnPM" title="Change orders, submittals, RFIs, inspections, foreman reports and meetings for awarded jobs">📐 Project Manager</button>
   <button class="btn" id="btnIntake">📥 PDF intake</button>
   <button class="btn" id="btnSettings">Rates &amp; settings</button>
@@ -118,56 +119,65 @@
 <div class="toast" id="toast"></div>
 <div class="undotoast" id="undoToast" role="status" aria-live="polite"></div>
 
-<script src="js/data-layer.js?v=v1.12"></script>
-<script src="js/calculations.js?v=v1.12"></script>
-<script src="js/ui-core.js?v=v1.12"></script>
-<script src="js/tools-and-contacts.js?v=v1.12"></script>
-<script src="js/job-creation.js?v=v1.12"></script>
-<script src="js/settings-backup.js?v=v1.12"></script>
-<script src="js/recap-sheet.js?v=v1.12"></script>
-<script src="js/quote-letter.js?v=v1.12"></script>
-<script src="js/import-recap.js?v=v1.12"></script>
-<script src="js/chat-and-quotes.js?v=v1.12"></script>
-<script src="js/file-layer.js?v=v1.12"></script>
-<script src="js/intake-documents.js?v=v1.12"></script>
-<script src="js/cloud.js?v=v1.12"></script>
-<script src="js/appearance-switch.js?v=v1.12"></script>
-<link rel="stylesheet" id="jobOpenCss" href="css/job-open.css?v=v1.12">
-<link rel="stylesheet" id="njCss" href="css/new-job-layout.css?v=v1.12">
-<script src="js/new-job-layout.js?v=v1.12"></script>
-<script src="js/swipe-close.js?v=v1.12"></script>
-<script src="js/settings-close-side.js?v=v1.12"></script>
-<script src="js/toolform-templates.js?v=v1.12"></script>
-<link rel="stylesheet" id="pmCss" href="css/pm-page.css?v=v1.12">
-<script id="pmJs" src="js/pm-page.js?v=v1.12"></script>
-<link rel="stylesheet" id="pmtCss" href="css/pm-logs.css?v=v1.12">
-<script id="pmtJs" src="js/pm-logs.js?v=v1.12"></script>
-<script id="pmbJs" src="js/pm-billing.js?v=v1.12"></script>
-<link rel="stylesheet" href="css/letter-viewer.css?v=v1.12">
-<script src="js/letter-viewer.js?v=v1.12"></script>
-<link rel="stylesheet" href="css/print-all.css?v=v1.12">
-<script src="js/print-all.js?v=v1.12"></script>
-<script src="js/rfi-maker.js?v=v1.12"></script>
-<link rel="stylesheet" id="frCss" href="css/foreman-report.css?v=v1.12">
-<script id="frJs" src="js/foreman-report.js?v=v1.12"></script>
-<script src="js/assistant-guide.js?v=v1.12"></script>
-<link rel="stylesheet" id="jsecCss" href="css/job-sections.css?v=v1.12">
-<script id="jsecJs" src="js/job-sections.js?v=v1.12"></script>
-<link rel="stylesheet" id="bfCss" href="css/buyout-field.css?v=v1.12">
-<script id="bfJs" src="js/buyout-field.js?v=v1.12"></script>
-<script id="wkList" src="js/walkthrough-list.js?v=v1.12"></script>
-<link rel="stylesheet" id="wkCss" href="css/walkthrough.css?v=v1.12">
-<script id="wkJs" src="js/walkthrough.js?v=v1.12"></script>
-<link rel="stylesheet" id="doneCss" href="css/status-colors.css?v=v1.12">
-<link rel="stylesheet" id="estCss" href="css/estimating.css?v=v1.12">
-<script src="js/estimating.js?v=v1.12"></script>
+<script src="js/data-layer.js?v=v1.15"></script>
+<script src="js/calculations.js?v=v1.15"></script>
+<script src="js/ui-core.js?v=v1.15"></script>
+<script src="js/follow-up.js?v=v1.15"></script>
+<script src="js/tools-and-contacts.js?v=v1.15"></script>
+<script src="js/job-creation.js?v=v1.15"></script>
+<script src="js/settings-backup.js?v=v1.15"></script>
+<script src="js/recap-sheet.js?v=v1.15"></script>
+<script src="js/quote-letter.js?v=v1.15"></script>
+<script src="js/import-recap.js?v=v1.15"></script>
+<script src="js/chat-and-quotes.js?v=v1.15"></script>
+<script src="js/file-layer.js?v=v1.15"></script>
+<script src="js/intake-documents.js?v=v1.15"></script>
+<script src="js/cloud.js?v=v1.15"></script>
+<script src="js/appearance-switch.js?v=v1.15"></script>
+<link rel="stylesheet" id="jobOpenCss" href="css/job-open.css?v=v1.15">
+<link rel="stylesheet" id="njCss" href="css/new-job-layout.css?v=v1.15">
+<script src="js/new-job-layout.js?v=v1.15"></script>
+<script src="js/swipe-close.js?v=v1.15"></script>
+<script src="js/settings-close-side.js?v=v1.15"></script>
+<script src="js/toolform-store.js?v=v1.15"></script>
+<link rel="stylesheet" id="pmCss" href="css/pm-page.css?v=v1.15">
+<script id="pmJs" src="js/pm-page.js?v=v1.15"></script>
+<link rel="stylesheet" id="pmtCss" href="css/pm-logs.css?v=v1.15">
+<script id="pmtJs" src="js/pm-logs.js?v=v1.15"></script>
+<script id="pmbJs" src="js/pm-billing.js?v=v1.15"></script>
+<link rel="stylesheet" href="css/letter-viewer.css?v=v1.15">
+<script src="js/letter-viewer.js?v=v1.15"></script>
+<link rel="stylesheet" href="css/print-all.css?v=v1.15">
+<script src="js/print-all.js?v=v1.15"></script>
+<script src="js/rfi-maker.js?v=v1.15"></script>
+<link rel="stylesheet" id="frCss" href="css/foreman-report.css?v=v1.15">
+<script id="frJs" src="js/foreman-report.js?v=v1.15"></script>
+<script src="js/assistant-guide.js?v=v1.15"></script>
+<link rel="stylesheet" id="jsecCss" href="css/job-sections.css?v=v1.15">
+<script id="jsecJs" src="js/job-sections.js?v=v1.15"></script>
+<link rel="stylesheet" id="bfCss" href="css/buyout-field.css?v=v1.15">
+<script id="bfJs" src="js/buyout-field.js?v=v1.15"></script>
+<script id="wkList" src="js/walkthrough-list.js?v=v1.15"></script>
+<link rel="stylesheet" id="wkCss" href="css/walkthrough.css?v=v1.15">
+<script id="wkJs" src="js/walkthrough.js?v=v1.15"></script>
+<link rel="stylesheet" id="doneCss" href="css/status-colors.css?v=v1.15">
+<link rel="stylesheet" id="estCss" href="css/estimating.css?v=v1.15">
+<script src="js/estimating.js?v=v1.15"></script>
 
-<link rel="stylesheet" id="crewCss" href="css/crew-hours.css?v=v1.12">
+<link rel="stylesheet" id="crewCss" href="css/crew-hours.css?v=v1.15">
 <div class="modal" id="crewPick"><div class="box" id="crewPickBox"></div></div>
-<script id="crewJs" src="js/crew-hours.js?v=v1.12"></script>
+<script id="crewJs" src="js/crew-hours.js?v=v1.15"></script>
+<link rel="stylesheet" id="tsCss" href="css/timesheet.css?v=v1.15">
+<script id="tsJs" src="js/timesheet.js?v=v1.15"></script>
 
-<script id="rulesJs" src="js/rules-check.js?v=v1.12"></script>
-<script src="js/offline.js?v=v1.12"></script>
+<link rel="stylesheet" id="fmCss" href="css/foreman.css?v=v1.15">
+<script id="fmJs" src="js/foreman.js?v=v1.15"></script>
+<script id="tsFieldJs" src="js/timesheet-field.js?v=v1.15"></script>
+<link rel="stylesheet" href="css/foreman-guide.css?v=v1.15">
+<script src="js/foreman-guide.js?v=v1.15"></script>
+<script src="js/job-link.js?v=v1.15"></script>
+<script id="rulesJs" src="js/rules-check.js?v=v1.15"></script>
+<script src="js/offline.js?v=v1.15"></script>
 <script id="updJs">/* v1.04 "New version, tap to reload": checks the site for a newer version so nobody needs a hard refresh. */
 (function(){
   var cur=(document.querySelector('meta[name="app-version"]')||{}).content; if(!cur||location.protocol==='file:')return;

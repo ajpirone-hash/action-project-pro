@@ -14,13 +14,15 @@
    ========================================================================== */
 const CLOUD_CONFIG = {"firebase": {"apiKey": "AIzaSyCGvTCBJVSUc-V6655Ukbqjomnv6d_a9t0", "authDomain": "action-project-pro-d38d9.firebaseapp.com", "projectId": "action-project-pro-d38d9", "storageBucket": "action-project-pro-d38d9.firebasestorage.app", "messagingSenderId": "328180623566", "appId": "1:328180623566:web:7a9595d6477f33fbf4489f"}, "owner": "austinpironeaec1@gmail.com", "workspace": "main", "sdkBase": "sdk/"};
 
-/* Access titles. edit: 'all' = everything, 'pm' = Project Manager page only, 'none' = view only.
+/* Access titles. edit: 'all' = everything, 'pm' = Project Manager page only, 'none' = view only,
+   'field' = the foreman's job page (v1.15, js/foreman.js): that login never reads a job, only its field copy.
    Older member docs say 'editor' / 'viewer'; those read as Plumbing manager / Plumbing department. */
 const ROLES = {
   manager:   {label:'Plumbing manager',         short:'Manager',         edit:'all',  what:'Can edit everything'},
   estimator: {label:'Plumbing estimator',       short:'Estimator',       edit:'all',  what:'Can edit everything'},
   pm:        {label:'Plumbing project manager', short:'Project manager', edit:'pm',   what:'Edits the Project Manager page (logs, RFIs, new change orders), views jobs'},
   dept:      {label:'Plumbing department',      short:'View only',       edit:'none', what:'Views everything, changes nothing'},
+  foreman:   {label:'Foreman',                  short:'Foreman',         edit:'field', what:'Sees only the jobs you assign, with no prices. Fills in the weekly report, field checks, material and crew hours'},
   reader:    {label:'Read only (Claude)',       short:'Read only',       edit:'none', what:'Opens jobs and files, can add new files to a job, and can edit the Estimating page. Can\'t change or delete jobs'}
 };
 const roleKey = r => ROLES[r] ? r : r==='editor' ? 'manager' : 'dept';
@@ -62,7 +64,7 @@ const Cloud = {
   pendingFor(j){ const k = this.enc(j.id), have = new Set((j.docFiles||[]).map(e=>e.id)), out = [];
     this.uploads.forEach((u, id)=>{ if(u.job===k && !have.has(id)) out.push(this.upEntry(id, u)); }); return out; },
   async adoptUploads(){
-    if(!this.canEdit() || this.adopting || !this.uploads.size) return;
+    if(!this.canEdit() || this.adopting || !this.uploads.size || !this.fresh) return;
     this.adopting = true;
     try{
       const done = []; let n = 0;
@@ -176,21 +178,44 @@ const Cloud = {
     this.email = (u.email||'').toLowerCase();
     if(this.email === String(CLOUD_CONFIG.owner||'').toLowerCase()) this.role = 'owner';
     else {
-      let m = null; try{ m = await this.db.collection('members').doc(this.email).get(); }catch(_){}
+      /* v1.15: the saved copy of your access first, so a weak signal doesn't hold up opening. The server is still asked
+         in the background: someone taken off the list is signed out, and a new title takes effect right away. */
+      const mref = this.db.collection('members').doc(this.email);
+      let m = null; try{ m = await mref.get({source:'cache'}); }catch(_){}
+      if(m && m.exists && !m.data().mustChange){
+        const was = roleKey(m.data().role);
+        mref.get({source:'server'}).then(s=>{
+          if(!s.exists){ sessionStorage.setItem('apNoAccess', this.email); this.auth.signOut().catch(()=>{}); }
+          else if(roleKey(s.data().role)!==was) location.reload();
+        }).catch(()=>{});
+      }
+      else { m = null; try{ m = await mref.get(); }catch(_){} }
       if(!m || !m.exists){ sessionStorage.setItem('apNoAccess', this.email); await this.auth.signOut().catch(()=>{}); return; }
       this.role = roleKey(m.data().role);
       if(m.data().mustChange && this.role!=='reader') await this.choosePassword(u, m.ref);
     }
     this.login('Loading jobs…', true);
     this.ws = this.db.collection('ws').doc(CLOUD_CONFIG.workspace || 'main');
-    await Promise.all(['jobs','trash','meta','pm'].map(c=>new Promise((res,rej)=>{
-      let done = false; const finish = ()=>{ if(!done){ done=true; res(); } };
-      setTimeout(finish, 8000);                               // offline: go with what's cached
-      this.ws.collection(c).onSnapshot({includeMetadataChanges:true}, snap=>{
-        this.remote(c, snap);
-        if(!snap.metadata.fromCache) finish();
-      }, err=>{ if(!done){ done=true; rej(err); } else toast('Lost the live connection: '+err.message); });
-    })));
+    if(this.role==='foreman') return Foreman.start();   // v1.15: a foreman loads the field copies only (js/foreman.js). The rules refuse everything else.
+    /* v1.15: open with the jobs saved on this device, then take the server's changes as they arrive. Before this the app
+       waited for the server on every open (a full 8 seconds with no signal). A device with no saved jobs still waits.
+       Until the server has answered (this.fresh), nothing is sent: a change made in that moment is held, and sent only
+       for jobs the server copy did not change, so an old saved copy can never overwrite newer work. */
+    const cols = ['jobs','trash','meta','pm'], seen = new Set(), live = this.live = new Set();
+    this.fresh = false; this.held = false;
+    let started = false, go, fail; const first = new Promise((res,rej)=>{ go = res; fail = rej; });
+    const start = ()=>{ if(!started){ started = true; go(); } };
+    const check = ()=>{
+      if(cols.every(c=>live.has(c))){ start(); return this.gotFresh(); }
+      if(seen.has('jobs') && seen.has('meta') && this.synced.jobs.size && this.synced.meta.has('settings')) start();
+    };
+    setTimeout(()=>{ start(); this.gotFresh(); }, 8000);       // no signal: go on with what's saved
+    cols.forEach(c=>this.ws.collection(c).onSnapshot({includeMetadataChanges:true}, snap=>{
+      this.remote(c, snap); seen.add(c);
+      if(!snap.metadata.fromCache) live.add(c);
+      check();
+    }, err=>{ if(!started){ started = true; fail(err); } else toast('Lost the live connection: '+err.message); }));
+    await first;
     const meta = k => this.synced.meta.has(k) ? JSON.parse(this.synced.meta.get(k)) : null;
     Store.init({jobs: [...this.synced.jobs].map(([id,s])=>{ const j = JSON.parse(s), pm = this.synced.pm.get(id); if(pm) j.pm = JSON.parse(pm); return j; }),
       trash: this.sortTrash([...this.synced.trash.values()].map(s=>JSON.parse(s))),
@@ -198,14 +223,28 @@ const Cloud = {
     this.ready = true;
     JobChat.startBadges();
     this.watchUploads();
-    if(this.canEdit()) Store.save();                         // writes settings the first time only
+    if(window.Field) Field.watch();                      // v1.15: the foremen's copies of awarded jobs, and what foremen send in
     document.body.classList.toggle('viewonly', !this.canEdit());
     document.body.classList.toggle('pmrole', this.role==='pm');
     $('#login').classList.remove('open');
     this.header(); render(); renderIntakeBtn();
-    if(this.canEdit()) FileLayer.init().then(()=>{ if(FileLayer.connected) Intake.sync(); if(openId) renderDrawer(); });
+    this.whenFresh(()=>{ if(typeof ToolTpl!=='undefined') setTimeout(()=>ToolTpl.migrate(), 3000); });   // v1.15: blank warehouse forms move into Firebase
+    this.whenFresh(()=>{ if(this.canEdit()) FileLayer.init().then(()=>{ if(FileLayer.connected) Intake.sync(); if(openId) renderDrawer(); }); });
     window.addEventListener('online', ()=>this.pill()); window.addEventListener('offline', ()=>this.pill());
     this.pill();
+    if(window.JobLink) JobLink.arrive();
+    if(this.fresh) this.afterFresh();
+  },
+  /* v1.15: the server has answered for jobs, deleted items, settings and project manager data (or 8 seconds passed with no signal). */
+  fresh: false, held: false, live: new Set(), freshJobs: [],
+  whenFresh(fn){ if(this.fresh && this.ready) fn(); else this.freshJobs.push(fn); },
+  gotFresh(){ if(this.fresh) return; this.fresh = true; if(this.ready) this.afterFresh(); },   // not ready yet: signedIn calls afterFresh when it finishes
+  afterFresh(){
+    if(this.held || this.canEdit()){ this.held = false; Store.save(); }   // sends what was held; for editors it also writes settings the first time
+    this.freshJobs.splice(0).forEach(fn=>{ try{ fn(); }catch(e){ console.warn(e); } });
+    this.adoptUploads(); this.pill();
+    if(window.Field){ Field.sync(); Field.adopt(); }
+    if(window.JobLink) JobLink.arrive();
   },
   sortTrash: a => a.sort((x,y)=>y.deletedAt-x.deletedAt),
 
@@ -213,7 +252,7 @@ const Cloud = {
   remote(c, snap){
     const out = [];
     snap.docChanges().forEach(ch=>{
-      if(ch.doc.metadata.hasPendingWrites) return;           // our own save, already applied
+      if(this.ready && ch.doc.metadata.hasPendingWrites) return;   // our own save, already applied. v1.15: while loading, a job with a change still waiting to send (made offline last time) is kept, not skipped
       const id = ch.doc.id, map = this.synced[c];
       if(ch.type==='removed'){ if(map.has(id)){ map.delete(id); if(c==='jobs') this.cmp.delete(id); out.push({id, del:true}); } return; }
       const d = ch.doc.data();
@@ -249,7 +288,9 @@ const Cloud = {
 
   /* ---------- outgoing: write only what changed ---------- */
   save(){
-    if(!this.ready) return;
+    if(!this.ready || this.role==='foreman') return;           // v1.15: a foreman's entries go through Foreman.send, never through a job save
+    if(!this.fresh){ this.held = true; return this.pill(); }   // v1.15: wait for the server's copy first (see signedIn)
+    if(window.Field) Field.sync();                             // v1.15: keep the foremen's copies in step
     const ops = [];
     const diff = (c, cur, dels=true, cmp=this.synced[c])=>{
       const map = this.synced[c];
@@ -261,7 +302,8 @@ const Cloud = {
     diff('jobs', jobs, true, this.cmp);
     diff('pm', pm);
     diff('trash', new Map(Store.trash.map(t=>[this.enc(t.tid), JSON.stringify(t)])));
-    diff('meta', new Map([['settings', JSON.stringify(Store.settings)], ['intake', JSON.stringify(Store.intake)]]), false);
+    // v1.15: settings and intake are only written once this device has read them (saved copy or server), so defaults can't replace them
+    diff('meta', new Map([['settings', JSON.stringify(Store.settings)], ['intake', JSON.stringify(Store.intake)]].filter(([k])=>this.live.has('meta') || this.synced.meta.has(k))), false);
     if(!this.canEdit()){
       // Plumbing project manager: only the Project Manager page saves. Anything else stays as it was on the server.
       if(this.canEditPM()){
@@ -299,7 +341,7 @@ const Cloud = {
   /* ---------- header bits ---------- */
   pill(){
     const p = $('#syncPill'); if(!p) return;
-    const [cls, txt] = !navigator.onLine ? ['off','Offline · will sync'] : this.pending ? ['busy','Saving…'] : this.failed ? ['off','Not saved'] : ['ok', this.canEdit()?'Saved · live':this.canEditPM()?'Live · project manager edits':'Live · view only'];
+    const [cls, txt] = !navigator.onLine ? ['off','Offline · will sync'] : !this.fresh ? ['busy','Checking for updates…'] : this.pending ? ['busy','Saving…'] : this.failed ? ['off','Not saved'] : ['ok', this.canEdit()?'Saved · live':this.canEditPM()?'Live · project manager edits':this.role==='foreman'?'Live':'Live · view only'];
     p.className = 'syncpill '+cls; p.textContent = txt;
   },
   header(){
@@ -333,9 +375,13 @@ const Cloud = {
          left as they are in Firebase so nobody gets locked out if the rules haven't been republished yet */
       $('#pplRows').innerHTML = snap.docs.length ? snap.docs.map(m=>{ const k = roleKey(m.data().role); return `<div class="pplrow"><span class="pplem">${esc(m.id)}</span>
         <select class="inl" data-prole="${esc(m.id)}" aria-label="Title for ${esc(m.id)}">${opts(k)}</select>
-        <span class="pplbtns"><button class="btn sm" data-plink="${esc(m.id)}">Email reset link</button> <button class="btn sm danger" data-pdel="${esc(m.id)}">Remove</button></span></div>`; }).join('')
+        <span class="pplbtns">${k==='foreman' && window.FieldAssign ? `<button class="btn sm" data-pjobs="${esc(m.id)}">Jobs (${FieldAssign.count(m.id)})</button> ` : ''}<button class="btn sm" data-plink="${esc(m.id)}">Email reset link</button> <button class="btn sm danger" data-pdel="${esc(m.id)}">Remove</button></span></div>`; }).join('')
         : `<div class="note">Nobody else yet.</div>`;
-      $('#pplRows').querySelectorAll('[data-prole]').forEach(s=>s.onchange=async ()=>{ await this.db.collection('members').doc(s.dataset.prole).set({role:s.value}, {merge:true}); toast(`${s.dataset.prole} is now ${ROLES[s.value].label}`); });
+      $('#pplRows').querySelectorAll('[data-prole]').forEach(s=>{ let was = s.value; s.onchange=async ()=>{
+        if(s.value==='foreman' && !await this.foremanOk()){ s.value = was; return; }
+        await this.db.collection('members').doc(s.dataset.prole).set({role:s.value}, {merge:true}); const fm = was==='foreman' || s.value==='foreman'; was = s.value; toast(`${s.dataset.prole} is now ${ROLES[s.value].label}`);
+        if(fm) load(); }; });                                          // the Jobs button comes and goes with the Foreman title
+      $('#pplRows').querySelectorAll('[data-pjobs]').forEach(b=>b.onclick=async ()=>{ await FieldAssign.open(b.dataset.pjobs); load(); });
       $('#pplRows').querySelectorAll('[data-plink]').forEach(b=>b.onclick=async ()=>{ if(await askSure('Send a reset email?', `Firebase will email ${b.dataset.plink} a link to set a new password. It comes from Firebase's address, so tell them to check Junk.`, 'Send it')) this.sendLink(b.dataset.plink); });
       $('#pplRows').querySelectorAll('[data-pdel]').forEach(b=>b.onclick=async ()=>{
         if(!await askSure('Remove this person?', `${b.dataset.pdel} won't be able to see the jobs anymore.`, 'Remove')) return;
@@ -345,11 +391,14 @@ const Cloud = {
     $('#pAdd').onclick = async ()=>{
       const em = $('#pEmail').value.trim().toLowerCase();
       if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return toast('Enter their email address');
+      if($('#pRole').value==='foreman' && !await this.foremanOk()) return;
       try{
         const role = $('#pRole').value, reader = role==='reader', temp = reader ? this.strongPassword() : this.tempPassword();
         const isNew = await this.makeAccount(em, temp);
         await this.db.collection('members').doc(em).set({role, addedBy:this.email, addedAt:new Date().toISOString(), mustChange:isNew && !reader});
-        $('#pEmail').value=''; load();
+        $('#pEmail').value='';
+        if(role==='foreman' && window.FieldAssign) await FieldAssign.open(em);       // v1.15: a foreman sees only the jobs picked here
+        load();
         if(reader) this.readerCard(em, isNew ? temp : null);
         else if(isNew) this.inviteCard(em, role, temp);
         else this.inviteCard(em, role, null);
@@ -374,6 +423,15 @@ const Cloud = {
     const A = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
     return Array.from(crypto.getRandomValues(new Uint32Array(24)), n=>A[n%A.length]).join('').replace(/(.{6})(?!$)/g,'$1-');
   },
+  /* v1.15: a Foreman is only kept away from prices by the Firebase rules of this version. With older rules published, a foreman
+     login could read whole jobs, so nobody can be given that title until the rules check says the new rules are live. */
+  async foremanOk(){
+    let r = null; try{ r = this.checkRules ? await this.checkRules() : null; }catch(_){}
+    if(r && r.fs==='ok' && (r.st==='ok' || r.st==='none')) return true;
+    toast(r && (r.fs==='old' || r.st==='old') ? 'Publish the new Firebase rules first (see the rules check below). Until then a foreman login could see prices.' : "Couldn't check the Firebase rules, so the Foreman title is held back for now. Check your connection and try again.");
+    const t = $('#toast'); if(t){ clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 9000); }
+    return false;
+  },
   readerCard(em, pw){
     const settings = 'https://claude.ai/code/project/chan_01V1GRgiRFWY5CCELnFJfVj5';
     $('#pickBox').innerHTML = `<h3>Read-only login ready</h3>
@@ -396,8 +454,10 @@ const Cloud = {
   },
   appUrl(){ return location.origin + location.pathname; },
   accessText(role){ const e = ROLES[roleKey(role)].edit;
-    return e==='all' ? 'view and edit our bids and jobs' : e==='pm' ? 'view our bids and jobs and keep the job logs on the Project Manager page' : 'view our bids and jobs'; },
+    return e==='all' ? 'view and edit our bids and jobs' : e==='field' ? 'see your jobs and send in the weekly report, field checks and crew hours' : e==='pm' ? 'view our bids and jobs and keep the job logs on the Project Manager page' : 'view our bids and jobs'; },
   inviteFrom(){ try{ return localStorage.getItem('apInviteFrom') || 'Action E&M'; }catch(_){ return 'Action E&M'; } },
+  /* The home screen steps in the invite come from the How to guide (js/foreman-guide.js), so both always say the same. */
+  homeSteps(){ return window.HowTo ? HowTo.home('the link') : [{name:'iPhone', steps:['Open the link in Safari, tap Share, then <b>Add to Home Screen</b>.'], text:['Open the link in Safari, tap Share, then Add to Home Screen.']}]; },
   /* The invite email, styled like the app. Inline styles and tables so it looks right in Outlook and Gmail. */
   inviteHTML(em, role, temp){
     const url = this.appUrl(), logo = new URL('icons/email-logo.png', url).href, from = this.inviteFrom();
@@ -426,14 +486,16 @@ const Cloud = {
 <tr><td align="center" style="padding:22px 28px 8px">
  <a href="${url}" style="display:inline-block;background:#e8a317;color:#0d1b2e;font-weight:800;font-size:16px;text-decoration:none;padding:14px 34px;border-radius:10px">Open Action Project PRO</a>
 </td></tr>
-<tr><td style="padding:14px 28px 26px;font-size:14px;line-height:1.6;color:#3b4552">
- <b>Getting started</b><br>${temp ? '1. Open the link and sign in with the email and temporary password above.<br>2. Choose your own password when asked.<br>' : '1. Open the link and sign in with the email above.<br>2. '}${temp ? '3. ' : ''}On iPhone: open the link in Safari, tap Share, then <b>Add to Home Screen</b>.
+<tr><td style="padding:14px 28px 4px;font-size:14px;line-height:1.6;color:#3b4552">
+ <b>Getting started</b><br>${temp ? '1. Open the link and sign in with the email and temporary password above.<br>2. Choose your own password when asked.<br>3. ' : '1. Open the link and sign in with the email above.<br>2. '}Put the app on your phone's home screen, so it opens like any other app:
 </td></tr>
+<tr><td style="padding:0 28px 8px">${this.homeSteps().map(o=>`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;border-radius:10px;border:1px solid #e2e5ea;margin-top:10px"><tr><td style="padding:12px 18px 4px;font-size:15px;font-weight:800;color:#0d1b2e">${o.name}</td></tr><tr><td style="padding:0 18px 14px;font-size:14.5px;line-height:1.6;color:#1d232b">${o.steps.map((x, i)=>`<b style="color:#b47a00">${i+1}.</b> ${x}`).join('<br>')}</td></tr></table>`).join('')}</td></tr>
+<tr><td style="padding:6px 28px 24px;font-size:14px;line-height:1.6;color:#3b4552">${roleKey(role)==='foreman' ? 'Need help later? Tap <b>How to</b> in the app.' : ''}</td></tr>
 <tr><td style="background:#f4f5f7;padding:16px 28px;font-size:12px;color:#8a929c;border-top:1px solid #e2e5ea">Action Electrical &amp; Mechanical Contractors · 2600 Collins Springs Dr. SE · Atlanta, GA 30339 · (404) 799-3551</td></tr>
 </table></td></tr></table>`;
   },
   inviteText(em, role, temp){
-    return `You've been invited to Action Project PRO\n\n${this.inviteFrom()} added you as ${ROLES[roleKey(role)].label}, so you can ${this.accessText(role)}. Everything updates live, on your computer or your phone.\n\nOpen: ${this.appUrl()}\nEmail: ${em}\n${temp ? `Temporary password: ${temp}\n\n1. Open the link and sign in with the email and temporary password above.\n2. Choose your own password when asked.\n3. ` : `Password: the one you already use (forgot it? tap Forgot your password on the sign-in page)\n\n1. Open the link and sign in.\n2. `}On iPhone: open the link in Safari, tap Share, then Add to Home Screen.\n\nAction Electrical & Mechanical Contractors`;
+    return `You've been invited to Action Project PRO\n\n${this.inviteFrom()} added you as ${ROLES[roleKey(role)].label}, so you can ${this.accessText(role)}. Everything updates live, on your computer or your phone.\n\nOpen: ${this.appUrl()}\nEmail: ${em}\n${temp ? `Temporary password: ${temp}\n\n1. Open the link and sign in with the email and temporary password above.\n2. Choose your own password when asked.\n3. ` : `Password: the one you already use (forgot it? tap Forgot your password on the sign-in page)\n\n1. Open the link and sign in.\n2. `}Put the app on your phone's home screen:\n\n${this.homeSteps().map(o=>`${o.name.toUpperCase()}\n${o.text.map((x, i)=>`  ${i+1}. ${x}`).join('\n')}`).join('\n\n')}\n\n${roleKey(role)==='foreman' ? 'Need help later? Tap How to in the app.\n\n' : ''}Action Electrical & Mechanical Contractors`;
   },
   inviteCard(em, role, temp){
     const subj = "You've been invited to Action Project PRO";
@@ -469,7 +531,7 @@ if(Cloud.on){
   const _settings = $('#btnSettings').onclick; $('#btnSettings').onclick = function(){ _settings(); Cloud.people(); };
   document.addEventListener('focusout', ()=>setTimeout(()=>{ if(Cloud.holdDrawer && !Cloud.typing()){ Cloud.holdDrawer=false; if(openId) renderDrawer(); } }, 0));
   /* View only: lock the fields so nobody types into something that won't save. */
-  new MutationObserver(()=>{ if(Cloud.ready && !Cloud.canEdit()) document.querySelectorAll('#drawer input,#drawer select,#drawer textarea,#grid select,#settingsBox input,#settingsBox select').forEach(el=>{ if(!el.disabled && !el.closest('.chatin')) el.disabled = true; }); })
+  new MutationObserver(()=>{ if(Cloud.ready && !Cloud.canEdit()) document.querySelectorAll('#drawer input,#drawer select,#drawer textarea,#grid select,#settingsBox input,#settingsBox select').forEach(el=>{ if(!el.disabled && !el.closest('.chatin,.fmedit')) el.disabled = true; }); })
     .observe(document.body, {childList:true, subtree:true});
   $('#lGo').onclick = ()=>Cloud.doSignIn();
   document.querySelectorAll('#login .lgLogo').forEach(im=>im.src = document.querySelector('header .brand img').src);

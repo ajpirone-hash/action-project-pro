@@ -1,17 +1,19 @@
 /* v1.07 Rules check (owner only). The published Firebase rules can't be read from the app, so the rules files carry a "canary":
    a read-only path named after the rules revision (rulecheck/<RULES_REV>). If the rules that are live include that revision, the read
-   is allowed; older rules refuse it. When the rules change, bump RULES_REV here and in firestore.rules / storage.rules together. */
+   is allowed; older rules refuse it. When the rules change, bump RULES_REV here and in firestore.rules / storage.rules together.
+   v1.15: the path is now rulesrev/<RULES_REV>, and the rules allow that one name only. Before this the rules allowed
+   rulecheck/<any name>, so rules that were out of date still showed as Current after a bump. */
 (function(){
   if(typeof Cloud==='undefined' || !Cloud.on) return;
-  Cloud.RULES_REV = '2026-12-17';
+  Cloud.RULES_REV = '2026-12-23';
   /* returns {fs, st}: each 'ok' (current) | 'old' (needs republishing) | 'unknown' (couldn't tell, e.g. offline) | 'none' (no Storage) */
   Cloud.checkRules = async function(){
     const rev = this.RULES_REV, r = {fs:'unknown', st:'none'};
-    try{ await this.db.collection('rulecheck').doc(rev).get({source:'server'}); r.fs = 'ok'; }
+    try{ await this.db.collection('rulesrev').doc(rev).get({source:'server'}); r.fs = 'ok'; }
     catch(e){ r.fs = e && e.code==='permission-denied' ? 'old' : 'unknown'; }
     if(this.storage){
       r.st = 'unknown';
-      try{ await this.storage.ref('rulecheck/'+rev).getMetadata(); r.st = 'ok'; }
+      try{ await this.storage.ref('rulesrev/'+rev).getMetadata(); r.st = 'ok'; }
       catch(e){ const c = e && e.code; r.st = c==='storage/object-not-found' ? 'ok' : c==='storage/unauthorized' ? 'old' : 'unknown'; }
     }
     this.rules = r; return r;
@@ -28,7 +30,7 @@
     box.insertBefore(d, row);
     const paint = r=>{
       const line = (name, what, k)=>`<div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)"><b style="min-width:150px">${name}</b><span class="rc-${LBL[k][1]}" style="font-weight:600;${LBL[k][1]==='bad'?'color:var(--lost)':LBL[k][1]==='ok'?'color:var(--won)':'color:var(--muted)'}">${LBL[k][0]}</span><span class="note" style="flex-basis:100%;margin:0">${what}</span></div>`;
-      $('#rcRows').innerHTML = line('Firestore rules','Jobs, chat, links, Project Manager logs, Estimating, uploads, people.', r.fs) + line('Storage rules','Quote PDFs, job Documents, letters, renamed files.', r.st)
+      $('#rcRows').innerHTML = line('Firestore rules','Jobs, chat, links, Project Manager logs, Estimating, uploads, people, what foremen can open.', r.fs) + line('Storage rules','Quote PDFs, job Documents, letters, renamed files.', r.st)
         + (r.fs==='old'||r.st==='old' ? `<div class="note" style="margin-top:8px"><b>Out of date.</b> Ask Claude in the project for the current rules code, then paste it into Firebase and publish. Run this check again after.</div>` : '');
     };
     const run = async ()=>{ $('#rcRows').innerHTML = '<div class="note">Checking…</div>'; paint(await this.checkRules()); };
