@@ -20,4 +20,4 @@ To change the script later: edit, then Deploy > Manage deployments > edit the sa
 
 ## Limits written into the script
 
-1.5 MB a photo (the app shrinks one to about 0.3 MB), JPEG only, 400 photos a job, 1,500 photos a day over all jobs. The script cannot read, list, share or delete anything.
+1.5 MB a photo (the app shrinks one to about 0.3 MB), JPEG only, 400 photos a job, 1,500 photos a day over all jobs. The script does not open, share or delete any file. The only thing it looks at is the names of the folders inside "Action Jobs".

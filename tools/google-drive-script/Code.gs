@@ -2,7 +2,8 @@
    Runs as the Google account that owns the "Action Jobs" folder. It can only do two things:
    1. find or make one job's folder inside "Action Jobs"
    2. save one shrunk photo into that job's "Walkthrough photos" folder
-   It never reads, lists, shares or deletes anything, and it holds no password. */
+   It does not open, share or delete any file, and it holds no password. The only thing it looks at is the names of the
+   folders inside "Action Jobs", so that a job that already has a folder does not get a second one. */
 
 const ACTION_JOBS_FOLDER_ID = 'PASTE_THE_ACTION_JOBS_FOLDER_ID_HERE';
 const FIREBASE_PROJECT = 'action-project-pro-d38d9';
