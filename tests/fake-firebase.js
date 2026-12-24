@@ -79,6 +79,7 @@
       async commit(){ ops.forEach(([ref, data])=>{ const i = ref.path.lastIndexOf('/'); write(ref.path.slice(0, i), ref.path.slice(i+1), data); }); } }; }
   };
   const auth = {
+    get currentUser(){ return F.user ? {email:F.user, getIdToken: async()=>'fake-token-for-'+F.user} : null; },   // v1.18: what the Google Drive script is sent
     onAuthStateChanged(cb){ setTimeout(()=>cb(F.user ? {email:F.user, updatePassword: async()=>{}} : null), 5); return ()=>{}; },
     async signOut(){}, useEmulator(){}, async signInWithEmailAndPassword(){ throw {code:'auth/wrong-password'}; }, async sendPasswordResetEmail(){},
     async verifyPasswordResetCode(){ throw {code:'auth/expired-action-code'}; }
