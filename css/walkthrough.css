@@ -174,3 +174,5 @@
 }
 /* v1.18 text boxes at 16px on a touch screen, so an iPhone does not zoom in when one is tapped. Kept last: the rules above set 13px and 14px. */
 @media (pointer:coarse){ #walkM .wkin,#walkM #wkCard .wkin{font-size:16px} }
+/* v1.18 a closed foldable (about 344 wide): all three tabs fit without sliding the row */
+@media (max-width:380px){ #wkCard .wkseg button{padding-left:8px;padding-right:8px;font-size:12.5px;gap:4px} #wkCard .wkseg button .n{margin-left:3px} }
