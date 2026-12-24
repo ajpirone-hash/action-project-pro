@@ -51,6 +51,7 @@ $('#btnNew').onclick = ()=>{
       recapLocation:($('#nLoc').value||'').trim(), recapDesc:($('#svDesc').value||'').trim()});
     Store.jobs.unshift(j); Store.save();
     $('#newBid').classList.remove('open'); filter='Active'; bidTab='bq'; render(); openJob(j.id);
+    if(window.DriveJobs) DriveJobs.newJob(j);                 // v1.18: its folder in Google Drive, when that is set up
   };
 };
 $('#newBid').onclick = e=>{ if(e.target.id==='newBid') $('#newBid').classList.remove('open'); };

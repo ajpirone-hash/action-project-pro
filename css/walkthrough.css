@@ -26,7 +26,7 @@
 #wkCard .wki .q{font-size:13.5px;color:var(--ink);line-height:1.35}
 #wkCard .wki .q small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
 #wkCard .wki .q .tag{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:1px 6px;margin-right:6px;vertical-align:1px}
-#wkCard .wki .ctl{grid-column:1 / -1;display:flex;flex-direction:column;gap:6px;min-width:0}
+#wkCard .wki .ctl{grid-column:1 / -1;display:flex;flex-direction:column;gap:6px;min-width:0;max-height:none;overflow:visible;margin:0;border-top:0}   /* v1.18: the Contacts picker also has a .ctl (a scrolling list with a line on top); none of that belongs here */
 #wkCard .wki .opts{display:flex;gap:5px;flex-wrap:wrap}
 #wkCard .wki .opts button{appearance:none;font:inherit;font-size:12.5px;padding:5px 11px;min-height:30px;border-radius:999px;border:1px solid var(--line2,var(--line));background:var(--field,var(--panel));color:var(--ink2,var(--ink));cursor:pointer}
 #wkCard .wki .opts button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
@@ -68,6 +68,56 @@
   #wkCard .wki{padding:10px}
   #wkCard .wki .opts button{min-height:34px}
   #wkCard .wkflag .lb{display:none}
+}
+
+/* v1.18 "Before we draw" first, photos on a question, the standard questions under "More questions" */
+#wkCard .wkgrp2{border:1px solid var(--line);border-radius:var(--rs);background:var(--panel);overflow:hidden}
+#wkCard .wkgrp2 .gh{display:flex;align-items:baseline;gap:10px;padding:11px 12px 9px}
+#wkCard .wkgrp2 .gh b{font-size:15px;font-weight:650;color:var(--ink)}
+#wkCard .wkgrp2 .gh span{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+#wkCard .wki .q{display:flex;gap:8px;align-items:flex-start}
+#wkCard .wki .q>span:last-child{min-width:0}
+#wkCard .wki.bd .q{font-size:14.5px;font-weight:550}
+#wkCard .wki .tick{flex:none;width:17px;height:17px;margin-top:1px;border-radius:50%;border:1.5px solid var(--line2,var(--line));display:grid;place-items:center;color:transparent;font-size:10.5px;font-weight:700}
+#wkCard .wki.done .tick{background:var(--won,#0f8f55);border-color:var(--won,#0f8f55);color:#fff}
+#wkCard .wki.dkd .tick{background:var(--muted);border-color:var(--muted);color:#fff}
+#wkCard .wki.bd.f{box-shadow:none}
+#wkCard .wki.bd .opts{gap:7px}
+#wkCard .wki.bd .opts button{font-size:14px;min-height:40px;padding:6px 14px}
+#wkCard .wki .opts button.dk{border-style:dashed;color:var(--muted)}
+#wkCard .wki .opts button.dk.on{background:var(--ink2,var(--ink));border-color:var(--ink2,var(--ink));border-style:solid;color:var(--panel-solid,var(--panel))}
+#wkCard .wkcam{display:inline-grid;place-items:center;width:40px;height:36px;border:1px solid var(--line2,var(--line));border-radius:9px;background:var(--field,var(--panel));color:var(--ink2,var(--ink));cursor:pointer;position:relative;flex:none}
+#wkCard .wkcam svg{width:20px;height:20px}
+#wkCard .wkcam input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#wkCard .wkcam:focus-within{outline:3px solid var(--focus,var(--accent-soft));outline-offset:1px}
+#wkCard .wkph{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#wkCard .wkph small{flex-basis:100%;font-size:12px;color:var(--muted)}
+#wkCard .wkpt{position:relative;width:46px;height:46px;border-radius:9px;border:1px solid var(--line2,var(--line));background:var(--fill);overflow:visible;flex:none}
+#wkCard .wkpt>a,#wkCard .wkpt>span{display:grid;place-items:center;width:100%;height:100%;border-radius:8px;overflow:hidden;color:var(--muted)}
+#wkCard .wkpt img{width:100%;height:100%;object-fit:cover;display:block}
+#wkCard .wkpt svg{width:20px;height:20px}
+#wkCard .wkpt.wait{border-style:dashed;border-color:var(--hi,#c0392b)}
+#wkCard .wkpt.wait img{opacity:.55}
+#wkCard .wkpt button{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;border:1px solid var(--line2,var(--line));background:var(--panel-solid,var(--panel));color:var(--muted);font-size:11px;line-height:1;cursor:pointer;padding:0}
+#wkCard .wkmore{border:1px solid var(--line);border-radius:var(--rs);background:var(--panel);overflow:hidden}
+#wkCard .wkmore>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:13px 12px;font-size:14.5px;font-weight:600;color:var(--ink)}
+#wkCard .wkmore>summary::-webkit-details-marker{display:none}
+#wkCard .wkmore>summary::before{content:'';width:7px;height:7px;border-right:1.8px solid var(--muted);border-bottom:1.8px solid var(--muted);transform:rotate(-45deg);transition:transform .2s;flex:none;margin:0 2px}
+#wkCard .wkmore[open]>summary::before{transform:rotate(45deg)}
+#wkCard .wkmore>summary .c{margin-left:auto;font-size:12px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+#wkCard .wkmore .wkfil{padding:0 12px 10px}
+#wkCard .wkmore .wksec{border-width:1px 0 0;border-radius:0}
+#wkCard .wkmore .wksec+.wksec{margin-top:0}
+#wkCard .wkmore .wkempty{margin:0 12px 12px}
+#wkCard .wkdrv{font-size:12.5px;color:var(--muted);display:flex;gap:6px 8px;align-items:center;flex-wrap:wrap}
+#wkCard .wkdrv b{color:var(--won,#0f8f55)}
+#wkCard .wkdrv.wait b{color:var(--hi,#c0392b)}
+#wkCard .wkdrv a{color:var(--accent);overflow-wrap:anywhere}
+@media (pointer:coarse){
+  #wkCard .wki .opts button{min-height:40px;font-size:14px;padding:6px 13px}
+  #wkCard .wki.bd .opts button{min-height:44px;font-size:15px}
+  #wkCard .wkcam{width:44px;height:44px}
+  #wkCard .wkflag{height:40px}
 }
 
 /* v0.81 the walkthrough window (menu item) */
@@ -122,3 +172,5 @@
   header .btn#btnWalk{order:1;justify-content:center;margin-bottom:10px;border:1px solid rgba(255,255,255,.18);color:#dfe6f2;font-weight:600}
   header .btn#btnWalk:hover{background:rgba(255,255,255,.08);color:#fff}
 }
+/* v1.18 text boxes at 16px on a touch screen, so an iPhone does not zoom in when one is tapped. Kept last: the rules above set 13px and 14px. */
+@media (pointer:coarse){ #walkM .wkin,#walkM #wkCard .wkin{font-size:16px} }

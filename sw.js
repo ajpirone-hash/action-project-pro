@@ -1,4 +1,4 @@
-/* Action Project PRO service worker (v1.09): lets the app open with no signal.
+/* Action Project PRO service worker (v1.09, v1.18 walk.html): lets the app open with no signal.
    - The app files (index.html, js/, css/, Firebase SDK) are saved on the device.
      Pages always try the network first (4 s), so a signal always gets you the newest version; no signal uses the saved copy.
    - js/ and css/ files carry ?v=<version>, so each one is saved once per version and read from the device first (fast, and never stale).
@@ -26,6 +26,7 @@ self.addEventListener('install', e => {
     await c.put('index.html', res);
     const need = [...html.matchAll(/(?:src|href)="((?:js|css)\/[^"]+)"/g)].map(m => m[1]);
     await Promise.all(need.map(u => c.add(new Request(u, { cache: 'reload' }))));       // any miss fails the install; the old worker stays
+    await c.add(new Request('walk.html', { cache: 'reload' })).catch(() => {});         // v1.18 the crew's walkthrough page; the files it loads are in the list above
     const libs = await caches.open(LIBS);                                               // only what this device doesn't have yet
     await Promise.all(OPTIONAL.map(async u => { if (!(await libs.match(u))) await libs.add(new Request(u, { cache: 'reload' })).catch(() => {}); }));
     await self.skipWaiting();
@@ -52,14 +53,17 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
 
   // 1. the page itself: network first, saved copy when there is no signal
+  //    v1.18: the crew's walkthrough page (walk.html) is saved under its own name. Before this every page was saved as
+  //    index.html, so opening a walkthrough link replaced the saved app, and the link could not open with no signal.
   if (req.mode === 'navigate' && url.origin === self.location.origin) {
+    const page = /\/walk\.html$/.test(url.pathname) ? 'walk.html' : 'index.html';
     e.respondWith((async () => {
       try {
         const res = await withTimeout(fetch(req), 4000);
-        if (res.ok && !/oobCode/.test(url.search)) { const c = await caches.open(SHELL); c.put('index.html', res.clone()); }
+        if (res.ok && !/oobCode/.test(url.search)) { const c = await caches.open(SHELL); c.put(page, res.clone()); }
         return res;
       } catch (_) {
-        const hit = await caches.match('index.html');
+        const hit = await caches.match(page);
         return hit || new Response('Offline, and the app is not saved on this device yet. Open it once with a signal.', { status: 503, headers: { 'content-type': 'text/plain' } });
       }
     })());
