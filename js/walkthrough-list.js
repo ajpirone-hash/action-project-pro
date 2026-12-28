@@ -67,3 +67,38 @@ window.WALK_CHECKLIST = [
     {id:'x3', q:'Anything that changes the price or the schedule'},
   ]},
 ];
+
+/* v1.18 "Before we draw": the short list asked first, all taps. These are the site facts a drawing and a takeoff need
+   before they start (water source, existing pipe and drain, what else is on the line, ceiling, framing).
+   Each item: id (never reuse one), q, o (answers; the last is always "Don't know"), h (hint),
+   m:1 = more than one answer can be picked (saved as "Copper, PEX"), x = an answer that clears the others,
+   w:[other id, answer, answer...] = only asked when that other question has one of those answers. */
+window.WALK_DK = "Don't know";
+window.WALK_BEFORE = {id:'before', t:'Before we draw', items:[
+  {id:'bd-src',  q:'Where does the water come from?', o:['City','Well']},
+  {id:'bd-psw',  q:'Pressure switch setting', h:'On the label inside the switch cover', o:['30/50','40/60','Other'], w:['bd-src','Well']},
+  {id:'bd-chk',  q:'Is there a check valve at the well tank?', o:['Yes','No'], w:['bd-src','Well']},
+  {id:'bd-wmat', q:'Existing water pipe: what is it made of?', h:'Tap all that you see', m:1, o:['Copper','PEX','CPVC','Galvanized','Poly (HDPE)']},
+  {id:'bd-wsz',  q:'Existing water pipe: what size?', o:['1/2"','3/4"','1"','1-1/4"','Bigger']},
+  {id:'bd-wfit', q:'How is the existing water pipe joined?', h:'Tap all that you see', m:1, o:['Soldered','Crimp ring','Push-fit (SharkBite)','Glued','Threaded']},
+  {id:'bd-dmat', q:'Existing drain where we tie in: what is it made of?', m:1, o:['PVC','Cast iron','ABS','Copper']},
+  {id:'bd-dsz',  q:'Existing drain where we tie in: what size?', o:['1-1/2"','2"','3"','4"']},
+  {id:'bd-main', q:'Size of the main drain', o:['3"','4"','6"']},
+  {id:'bd-other',q:'What else drains into that line?', h:'Tap all that you see', m:1, x:'Nothing else', o:['Toilet','Sink','Floor drain','Hub drain','Washer','Nothing else']},
+  {id:'bd-ceil', q:'Ceiling where the pipe runs', o:['Open','Drop tile','Drywall']},
+  {id:'bd-fr',   q:'Wall framing', o:['Wood stud','Metal stud','Block or concrete']},
+  {id:'bd-frd',  q:'How deep is the framing?', o:['2x4 (3-1/2")','2x6 (5-1/2")','Other'], w:['bd-fr','Wood stud','Metal stud']},
+].map(function(it){ it.o = it.o.concat(window.WALK_DK); it.b = 1; return it; })};
+/* Shared by the app and the crew page: the answers picked on an item ("Copper, PEX" -> ['Copper','PEX']), toggling one, and whether an item is asked. */
+window.WalkQ = {
+  picked: function(it, a){ a = String(a||''); if(!a) return []; return it.m ? a.split(', ').filter(function(x){ return it.o.indexOf(x)>=0; }) : [a]; },
+  toggle: function(it, a, o){
+    var cur = this.picked(it, a), was = cur.indexOf(o)>=0;
+    if(!it.m) return was ? '' : o;
+    if(o===window.WALK_DK || o===it.x) return was ? '' : o;
+    var keep = cur.filter(function(x){ return x!==window.WALK_DK && x!==it.x && x!==o; }); if(!was) keep.push(o);
+    return it.o.filter(function(x){ return keep.indexOf(x)>=0; }).join(', ');
+  },
+  asked: function(it, answerOf){ if(!it.w) return true; var got = String(answerOf(it.w[0])||'').split(', '); return it.w.slice(1).some(function(v){ return got.indexOf(v)>=0; }); },
+  dk: function(a){ return String(a||'')===window.WALK_DK; }
+};

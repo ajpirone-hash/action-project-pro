@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d1b2e">
+<meta name="app-version" content="v1.18">
 <title>Site walkthrough · Action Project PRO</title>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* Crew page for a job's site walkthrough (v0.80). Opened from the link in the job's Site walkthrough card. No sign-in:
+/* Crew page for a job's site walkthrough (v0.80; v1.18: "Before we draw" first, a camera button on each question, opens with no signal). Opened from the link in the job's Site walkthrough card. No sign-in:
    the random code in the link is the key. Same colors as the app (Navy Smoke tokens), light and dark follow the phone. */
 :root{--font:"Inter",system-ui,-apple-system,sans-serif;--bg:#e9edf3;--panel:#fff;--fill:#f0f3f8;--field:#fff;--ink:#0b1220;--ink2:#3a4456;--muted:#6b7588;
   --line:rgba(15,30,60,.10);--line2:rgba(15,30,60,.16);--accent:#1d4fc2;--accent-ink:#fff;--accent-soft:rgba(29,79,194,.09);--focus:rgba(29,79,194,.22);
@@ -61,6 +62,7 @@ details.sec>summary .c{margin-left:auto;font-size:13px;font-weight:500;color:var
 details.sec>summary .c.full{color:var(--won)}
 .it{padding:12px 14px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:9px}
 .it.f{box-shadow:inset 3px 0 0 var(--hi)}
+.it.bd.f{box-shadow:none}
 .it .q{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
 .it .q span{font-size:15px;font-weight:500;line-height:1.35}
 .it .q small{display:block;font-size:12.5px;color:var(--muted);font-weight:400;margin-top:2px}
@@ -75,12 +77,43 @@ details.sec>summary .c.full{color:var(--won)}
 .dock .in2{max-width:760px;margin:0 auto;display:flex;gap:10px;align-items:center}
 .dock .msg{flex:1;font-size:12.5px;color:var(--muted);line-height:1.3}
 .dock .btn{min-width:140px}
-.done{text-align:center;padding:36px 20px}
-.done .ok{width:56px;height:56px;border-radius:50%;background:color-mix(in srgb,var(--won) 14%,transparent);color:var(--won);display:grid;place-items:center;margin:0 auto 12px;font-size:28px}
-.done h2{margin:0 0 6px;font-size:20px}
+.card.done{text-align:center;padding:36px 20px}   /* the Sent card only: an answered question row is .it.done */
+.card.done .ok{width:56px;height:56px;border-radius:50%;background:color-mix(in srgb,var(--won) 14%,transparent);color:var(--won);display:grid;place-items:center;margin:0 auto 12px;font-size:28px}
+.card.done h2{margin:0 0 6px;font-size:20px}
 .empty{padding:40px 20px;text-align:center;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;transition:.25s;z-index:20;pointer-events:none;max-width:90vw}
 .toast.show{opacity:1;transform:translateX(-50%)}
+.grp>.gh{display:flex;align-items:baseline;gap:10px;padding:14px 14px 10px}
+.grp>.gh b{font-size:16px;font-weight:650}
+.grp>.gh span{margin-left:auto;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.it .q>span{display:flex;gap:9px;align-items:flex-start}
+.it .q>span>span{min-width:0}
+.tick{flex:none;width:18px;height:18px;margin-top:2px;border-radius:50%;border:1.5px solid var(--line2);display:grid;place-items:center;color:transparent;font-size:11px;font-weight:700}
+.it.done .tick{background:var(--won);border-color:var(--won);color:#fff}
+.it.dkd .tick{background:var(--muted);border-color:var(--muted);color:#fff}
+.it.bd .opts button{min-height:44px;font-size:15px;padding:0 15px}
+.opts button.dk{border-style:dashed;color:var(--muted)}
+.opts button.dk.on{background:var(--ink2);border-color:var(--ink2);border-style:solid;color:var(--panel)}
+.cam{flex:none;position:relative;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:10px;border:1px solid var(--line2);background:var(--field);color:var(--ink2);cursor:pointer}
+.cam svg{width:21px;height:21px}
+.cam input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.cam:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.qbtns{display:flex;gap:6px;flex:none}
+.ph{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ph small{flex-basis:100%;font-size:12.5px;color:var(--muted)}
+.ph small .hot{color:var(--hi);font-weight:600}
+.pt{position:relative;width:48px;height:48px;border-radius:9px;border:1px solid var(--line2);background:var(--fill);flex:none}
+.pt img{width:100%;height:100%;object-fit:cover;display:block;border-radius:8px}
+.pt.wait{border-style:dashed;border-color:var(--hi)}
+.pt.wait img{opacity:.55}
+.pt button{position:absolute;top:-9px;right:-9px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line2);background:var(--panel);color:var(--muted);font-size:12px;line-height:1;padding:0;cursor:pointer}
+details.more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:15px 14px;font-weight:600;font-size:15.5px;min-height:54px}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::before{content:'';width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .2s;flex:none;margin:0 3px}
+details.more[open]>summary::before{transform:rotate(45deg)}
+details.more>summary .c{margin-left:auto;font-size:13px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+details.more details.sec:first-of-type{border-top:1px solid var(--line)}
+.off{margin:0 0 12px;padding:10px 14px;border:1px dashed var(--line2);border-radius:var(--rs);font-size:13px;color:var(--ink2)}
 @media (min-width:700px){.wrap{padding-top:20px}.top{padding-left:max(16px,calc(50% - 366px));padding-right:max(16px,calc(50% - 366px))}}
 </style>
 </head>
@@ -92,109 +125,200 @@ details.sec>summary .c.full{color:var(--won)}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="sdk/firebase-app-compat.js"></script>
 <script src="sdk/firebase-firestore-compat.js"></script>
+<script src="js/walkthrough-list.js?v=v1.18"></script>
+<script src="js/walk-photos.js?v=v1.18"></script>
 <script>
 (function(){
 const CFG = {"apiKey":"AIzaSyCGvTCBJVSUc-V6655Ukbqjomnv6d_a9t0","authDomain":"action-project-pro-d38d9.firebaseapp.com","projectId":"action-project-pro-d38d9","storageBucket":"action-project-pro-d38d9.firebasestorage.app","messagingSenderId":"328180623566","appId":"1:328180623566:web:7a9595d6477f33fbf4489f"};
 const $ = s => document.querySelector(s);
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const FLAG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 14V2.5M3.5 3h8l-1.6 3 1.6 3h-8"/></svg>';
+const CAM = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5h3l1.3-2h6.4l1.3 2h3v9h-15z"/><circle cx="10" cy="10.8" r="3"/></svg>';
+const DK = window.WALK_DK || "Don't know";
 const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(e._h); e._h = setTimeout(()=>e.classList.remove('show'), 2400); };
 const t = (new URLSearchParams(location.search).get('t')||'').replace(/[^a-f0-9]/gi,'').slice(0,64);
-const KEY = 'walk.v1:' + t;
-let L = null, D = {by:'', photos:'', note:'', ans:{}}, open = new Set();
+const KEY = 'walk.v1:' + t, LKEY = 'walk.link:' + t, SCOPE = 'link:' + t;
+let L = null, D = {by:'', photos:'', note:'', ans:{}}, open = new Set(), sizes = {}, fromCache = false;
 try{ D = Object.assign(D, JSON.parse(localStorage.getItem(KEY)) || {}); }catch(_){}
 try{ if(!D.by) D.by = localStorage.getItem('walk.by') || ''; }catch(_){}
 const keep = () => { try{ localStorage.setItem(KEY, JSON.stringify(D)); if(D.by) localStorage.setItem('walk.by', D.by); }catch(_){} };
 
-function fail(msg){ $('#jobName').textContent = 'Site walkthrough'; $('#app').innerHTML = `<div class="card"><div class="empty">${msg}</div></div>`; }
-if(window.TEST_LINK){ L = window.TEST_LINK; start(); }
-else if(!t){ fail('This link is missing its code. Ask the office to send the walkthrough link again.'); }
-else {
-  let db;
-  try{ firebase.initializeApp(CFG); db = firebase.firestore(); window._walkDb = db; }catch(e){ fail('Could not start: ' + esc(e.message)); }
-  if(db) db.collection('walklinks').doc(t).get().then(s=>{
-    if(!s.exists){ fail('This walkthrough link is closed or not valid. Ask the office for a new one.'); return; }
-    L = s.data(); start();
-  }).catch(e=>fail(e && e.code==='permission-denied' ? 'This walkthrough link is closed or not valid. Ask the office for a new one.' : 'Could not load the walkthrough. Check your signal and reload the page.'));
-}
+/* v1.18 the page and its files are saved on the phone the first time it opens, so it opens again with no signal */
+try{ if('serviceWorker' in navigator && window.isSecureContext && !window.TEST_LINK){ const v = (document.querySelector('meta[name="app-version"]')||{}).content || 'dev';
+  navigator.serviceWorker.register('sw.js?v=' + encodeURIComponent(v)).catch(()=>{}); } }catch(_){}
 
-function items(){ return (L.sections||[]).flatMap(s=>s.items||[]); }
-function stats(){ const I = items(); let a = 0, f = 0; I.forEach(it=>{ const v = D.ans[it.id]||{}; if(v.a) a++; if(v.f) f++; }); return {n:I.length, a, f}; }
+function fail(msg){ $('#jobName').textContent = 'Site walkthrough'; $('#app').innerHTML = `<div class="card"><div class="empty">${msg}</div></div>`; }
+const CLOSED = 'This walkthrough link is closed or not valid. Ask the office for a new one.';
+/* ----- the questions ----- */
+const secs = () => L.sections || [];
+const before = () => secs().filter(s=>s.b);
+const rest = () => secs().filter(s=>!s.b);
+const A = id => (D.ans[id]||{}).a;
+const asked = it => !it.w || !window.WalkQ || WalkQ.asked(it, A);
+function items(){ return secs().flatMap(s=>s.items||[]).filter(asked); }
+const shots = id => (D.ans[id]||{}).p || [];
+const canPhoto = () => !!(L && window.WalkPhotos && WalkPhotos.okUrl(L.drive) && !window.NO_PHOTOS);
+function stats(){ const I = items(); let a = 0, f = 0, bn = 0, ba = 0, ph = 0, pw = 0; I.forEach(it=>{ const v = D.ans[it.id]||{}; if(v.a) a++; if(v.f) f++; if(it.b){ bn++; if(v.a) ba++; } (v.p||[]).forEach(x=>{ ph++; if(!x.i) pw++; }); }); return {n:I.length, a, f, bn, ba, ph, pw}; }
 function prog(){
-  const s = stats(); $('#prog').hidden = false;
-  $('#progBar').style.width = (s.n ? Math.round(100*s.a/s.n) : 0) + '%';
-  $('#progTxt').innerHTML = `<b>${s.a}</b> of ${s.n} answered${s.f?` · <span class="fl">${s.f} flagged</span>`:''}`;
-  document.querySelectorAll('details.sec').forEach(d=>{ const sec = (L.sections||[]).find(x=>x.id===d.dataset.sec); if(!sec) return;
-    const n = sec.items.filter(it=>(D.ans[it.id]||{}).a).length, c = d.querySelector('summary .c'); c.textContent = n + '/' + sec.items.length; c.classList.toggle('full', n===sec.items.length); });
+  const s = stats(), n = s.bn || s.n, a = s.bn ? s.ba : s.a; $('#prog').hidden = false;
+  $('#progBar').style.width = (n ? Math.round(100*a/n) : 0) + '%';
+  $('#progTxt').innerHTML = `<b>${a}</b> of ${n} answered${s.ph?`, ${s.ph} photo${s.ph>1?'s':''}`:''}${s.f?` · <span class="fl">${s.f} to follow up</span>`:''}`;
+  document.querySelectorAll('details.sec').forEach(d=>{ const sec = secs().find(x=>x.id===d.dataset.sec); if(!sec) return;
+    const I = sec.items.filter(asked), n = I.filter(it=>(D.ans[it.id]||{}).a).length, c = d.querySelector('summary .c'); c.textContent = n + '/' + I.length; c.classList.toggle('full', n===I.length); });
+  const m = $('#moreC'); if(m){ const I = rest().flatMap(x=>x.items), n = I.filter(it=>(D.ans[it.id]||{}).a).length; m.textContent = n ? n + ' of ' + I.length + ' answered' : I.length + ', if needed'; }
+  dockMsg();
+}
+function dockMsg(){
+  const s = stats(), m = $('#dockMsg'); if(!m) return;
+  m.textContent = s.pw ? `${s.pw} photo${s.pw>1?'s':''} waiting for a signal. Your answers are kept on this phone.`
+    : D.resend ? 'Your photos are up. Tap Send again so the office gets them.'
+    : D.pending ? 'No signal. This sends by itself when the phone is back in range.'
+    : D.sentAt ? 'Sent ' + new Date(D.sentAt).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + '. Change anything and send again.'
+    : 'Your answers are kept on this phone until you send them.';
+}
+function photosHtml(it){
+  const P = shots(it.id); if(!P.length) return '';
+  const last = P[P.length-1], sz = sizes[last.k], wait = P.filter(x=>!x.i).length, bad = P.find(x=>x.e);
+  const info = bad ? `<span class="hot">Could not send a photo: ${esc(bad.e)}</span>` : wait ? `<span class="hot">${wait} waiting for a signal.</span> ${wait>1?'They go':'It goes'} up when the phone is back in range.` : sz ? `Shrunk on the phone from ${WalkPhotos.size(sz[0])} to ${WalkPhotos.size(sz[1])}. Sent to the job's photo folder.` : '';
+  return `<div class="ph">${P.map((x,i)=>`<span class="pt ${x.i?'':'wait'}">${x.v?`<img src="${esc(x.v)}" alt="Photo ${i+1}">`:''}<button type="button" data-px="${esc(x.k)}" aria-label="Take photo ${i+1} off this question">✕</button></span>`).join('')}${info?`<small>${info}</small>`:''}</div>`;
 }
 function itemHtml(it){
-  const v = D.ans[it.id]||{};
-  return `<div class="it ${v.f?'f':''}" data-it="${esc(it.id)}">
-    <div class="q"><span>${it.tag?`<i class="tag">${esc(it.tag)}</i>`:''}${esc(it.q)}${it.h?`<small>${esc(it.h)}</small>`:''}</span>
-      <button type="button" class="flag ${v.f?'on':''}" data-flag aria-pressed="${!!v.f}">${FLAG}${v.f?'Follow up':'Flag'}</button></div>
-    ${it.o ? `<div class="opts" role="group" aria-label="${esc(it.q)}">${it.o.map(o=>`<button type="button" data-o="${esc(o)}" class="${v.a===o?'on':''}" aria-pressed="${v.a===o}">${esc(o)}</button>`).join('')}</div>
-      <input class="in" data-n value="${esc(v.n||'')}" placeholder="Note (optional)" enterkeyhint="done">`
-    : `<textarea class="in" data-a rows="1" placeholder="${it.tag?'What you found':'Answer'}">${esc(v.a||'')}</textarea>`}
-  </div>`;
+  const v = D.ans[it.id]||{}, sel = it.o ? (it.b && window.WalkQ ? WalkQ.picked(it, v.a) : (v.a ? [v.a] : [])) : [];
+  const cam = canPhoto() ? `<label class="cam" title="Add a photo">${CAM}<input type="file" accept="image/*" capture="environment" data-ph aria-label="Add a photo to: ${esc(it.q)}"></label>` : '';
+  const flag = it.b ? '' : `<button type="button" class="flag ${v.f?'on':''}" data-flag aria-pressed="${!!v.f}">${FLAG}${v.f?'Follow up':'Flag'}</button>`;
+  return `<div class="it ${it.b?'bd':''} ${v.f?'f':''} ${v.a?(it.b&&v.f?'dkd':'done'):''}" data-it="${esc(it.id)}">
+    <div class="q"><span>${it.b?`<i class="tick" aria-hidden="true" style="font-style:normal">${v.f?'?':'✓'}</i>`:''}<span>${it.tag?`<i class="tag">${esc(it.tag)}</i>`:''}${esc(it.q)}${it.h?`<small>${esc(it.h)}</small>`:''}</span></span>
+      <span class="qbtns">${cam}${flag}</span></div>
+    ${it.o ? `<div class="opts" role="group" aria-label="${esc(it.q)}">${it.o.map(o=>`<button type="button" data-o="${esc(o)}" class="${it.b&&o===DK?'dk ':''}${sel.includes(o)?'on':''}" aria-pressed="${sel.includes(o)}">${esc(o)}</button>`).join('')}</div>
+      ${!it.b || v.n || sel.includes('Other') ? `<input class="in" data-n value="${esc(v.n||'')}" placeholder="Note (optional)" enterkeyhint="done" aria-label="Note">` : ''}`
+    : `<textarea class="in" data-a rows="1" placeholder="${it.tag?'What you found':'Answer'}" aria-label="${esc(it.q)}">${esc(v.a||'')}</textarea>`}
+    ${photosHtml(it)}</div>`;
+}
+const secHtml = sec => `<details class="sec" data-sec="${esc(sec.id)}" ${open.has(sec.id)?'open':''}><summary>${esc(sec.t)}<span class="c"></span></summary>${(sec.items||[]).filter(asked).map(itemHtml).join('')}</details>`;
+function listHtml(){
+  const B = before(), R = rest();
+  if(!B.length){ const f = R[0]; if(f && !open.size) open.add(f.id); return `<div class="card" id="ck"><h2>Checklist</h2>${R.map(secHtml).join('')}</div>`; }
+  const job = R.filter(s=>s.id==='job'), more = R.filter(s=>s.id!=='job');
+  return `<div id="ck">${B.concat(job).map(sec=>{ const I = (sec.items||[]).filter(asked); return `<div class="card grp"><div class="gh"><b>${esc(sec.t)}</b><span>${I.length} question${I.length===1?'':'s'}</span></div>${I.map(itemHtml).join('')}</div>`; }).join('')}
+    ${more.length ? `<details class="card more" id="more" ${D.more?'open':''}><summary>More questions<span class="c" id="moreC"></span></summary>${more.map(secHtml).join('')}</details>` : ''}</div>`;
 }
 function start(){
   document.title = 'Walkthrough: ' + (L.name||'Job') + ' · Action Project PRO';
   $('#jobName').textContent = L.name || 'Job';
   const maps = L.addr ? `<a href="https://maps.google.com/?q=${encodeURIComponent(L.addr)}" target="_blank" rel="noopener">${esc(L.addr)}</a>` : '';
   $('#jobSub').innerHTML = [L.sv ? esc(L.sv) : '', maps].filter(Boolean).map(x=>`<span>${x}</span>`).join('');
-  if(L.open===false){ $('#app').innerHTML = `<div class="card"><div class="empty">The office turned this walkthrough link off. Ask them if you still need it.</div></div>`; return; }
-  const P = L.prints||[];
-  const firstOpen = (L.sections||[])[0]; if(firstOpen && !open.size) open.add(firstOpen.id);
+  if(L.open===false){ $('#app').innerHTML = `<div class="card"><div class="empty">The office turned this walkthrough link off. Ask them if you still need it.</div></div>`; $('#dock').hidden = true; return; }
+  const P = L.prints||[], oldPhotos = L.photos || !canPhoto();
   $('#app').innerHTML = `
+    ${fromCache ? `<div class="off" id="offnote">Showing the walkthrough saved on this phone. Your answers are kept here and send when you have a signal.</div>` : ''}
     <div class="card"><h2>You</h2><div class="pad"><label class="field">Your name<input class="in" id="by" value="${esc(D.by)}" placeholder="First and last name" autocomplete="name" enterkeyhint="done"></label></div></div>
-    <div class="card"><h2>Prints${P.length?' ('+P.length+')':''}</h2><div class="pad">
-      ${P.length ? P.map(p=>`<a class="file" href="${esc(p.url)}" target="_blank" rel="noopener"><span class="tg">PDF</span><span class="nm">${esc(p.name)}</span><span class="go">Open ↗</span></a>`).join('') : '<div class="muted">No prints were added for this walk.</div>'}
-    </div></div>
-    <div class="card"><h2>Photos</h2><div class="pad">
-      ${L.photos ? `<a class="btn primary" href="${esc(L.photos)}" target="_blank" rel="noopener">Open the photo folder ↗</a><div class="muted">Opens the job's OneDrive folder. Add your pictures there.</div>`
+    ${P.length ? `<div class="card"><h2>Prints (${P.length})</h2><div class="pad">${P.map(p=>`<a class="file" href="${esc(p.url)}" target="_blank" rel="noopener"><span class="tg">PDF</span><span class="nm">${esc(p.name)}</span><span class="go">Open ↗</span></a>`).join('')}</div></div>` : ''}
+    ${oldPhotos ? `<div class="card"><h2>Photos</h2><div class="pad">
+      ${L.photos ? `<a class="btn primary" href="${esc(L.photos)}" target="_blank" rel="noopener">Open the photo folder ↗</a><div class="muted">Opens the job's photo folder. Add your pictures there.</div>`
         : `<div class="muted">No photo folder was set up. If you put your pictures in a shared folder, paste its link here.</div>`}
       <label class="field">${L.photos ? 'Used a different folder? Paste its link' : 'Photo folder link'}<input class="in" id="photos" type="url" inputmode="url" value="${esc(D.photos)}" placeholder="https://…"></label>
-    </div></div>
-    <div class="card" id="ck"><h2>Checklist</h2>${(L.sections||[]).map(sec=>`<details class="sec" data-sec="${esc(sec.id)}" ${open.has(sec.id)?'open':''}><summary>${esc(sec.t)}<span class="c"></span></summary>${(sec.items||[]).map(itemHtml).join('')}</details>`).join('')}</div>
+    </div></div>` : ''}
+    ${listHtml()}
     <div class="card"><h2>Anything else</h2><div class="pad"><textarea class="in" id="note" rows="3" placeholder="Notes for the office">${esc(D.note)}</textarea></div></div>`;
   $('#dock').hidden = false; prog(); wire();
 }
 function grow(el){ el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight + 2, 240) + 'px'; }
-function set(id, patch){ const v = Object.assign({}, D.ans[id]||{}, patch); if(!v.a && !v.n && !v.f) delete D.ans[id]; else D.ans[id] = v; keep(); prog(); }
-function wire(){
-  $('#by').oninput = e=>{ D.by = e.target.value.slice(0,80); keep(); };
-  $('#photos').onchange = e=>{ let v = e.target.value.trim().slice(0,600); if(v && !/^https?:\/\//i.test(v)) v = 'https://' + v; e.target.value = D.photos = v; keep(); };
-  $('#note').oninput = e=>{ D.note = e.target.value.slice(0,4000); keep(); };
+function set(id, patch){ const v = Object.assign({}, D.ans[id]||{}, patch); if(!v.a && !v.n && !v.f && !(v.p && v.p.length)) delete D.ans[id]; else D.ans[id] = v; keep(); prog(); }
+const itemOf = id => secs().flatMap(s=>s.items||[]).find(it=>it.id===id);
+/* one question changed: draw it again, or the whole list when a follow-on question comes or goes */
+function redrawItem(it){
+  const y = window.scrollY, hasKids = secs().some(s=>(s.items||[]).some(x=>x.w && x.w[0]===it.id));
+  if(hasKids){ const ck = $('#ck'); ck.outerHTML = listHtml(); wireList(); }
+  else { const row = document.querySelector(`[data-it="${CSS.escape(it.id)}"]`); if(row){ row.outerHTML = itemHtml(it); const ta = document.querySelector(`[data-it="${CSS.escape(it.id)}"] textarea[data-a]`); if(ta) grow(ta); } }
+  prog(); window.scrollTo(0, y);
+}
+function wireList(){
   document.querySelectorAll('details.sec').forEach(d=>d.ontoggle = ()=>{ d.open ? open.add(d.dataset.sec) : open.delete(d.dataset.sec); });
-  const ck = $('#ck');
-  ck.addEventListener('click', e=>{
-    const b = e.target.closest('button'); if(!b) return; const row = b.closest('[data-it]'); if(!row) return; const id = row.dataset.it, v = D.ans[id]||{};
-    if(b.dataset.o!=null){ const a = v.a===b.dataset.o ? '' : b.dataset.o; set(id, {a});
-      row.querySelectorAll('[data-o]').forEach(x=>{ const on = x.dataset.o===a; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); }
-    else if(b.hasAttribute('data-flag')){ const f = !v.f; set(id, {f}); b.classList.toggle('on', f); b.setAttribute('aria-pressed', f); b.innerHTML = FLAG + (f ? 'Follow up' : 'Flag'); row.classList.toggle('f', f); }
+  const m = $('#more'); if(m) m.ontoggle = ()=>{ D.more = m.open; keep(); };
+  const ck = $('#ck'); if(!ck) return;
+  ck.addEventListener('click', async e=>{
+    const b = e.target.closest('button'); if(!b) return; const row = b.closest('[data-it]'); if(!row) return; const id = row.dataset.it, v = D.ans[id]||{}, it = itemOf(id); if(!it) return;
+    if(b.dataset.o!=null){ const o = b.dataset.o, a = it.b && window.WalkQ ? WalkQ.toggle(it, v.a, o) : (v.a===o ? '' : o);
+      set(id, it.b ? {a, f: a===DK} : {a}); redrawItem(it); }
+    else if(b.hasAttribute('data-flag')){ set(id, {f: !v.f}); redrawItem(it); }
+    else if(b.dataset.px!=null){ const k = b.dataset.px, x = shots(id).find(p=>p.k===k); if(!x) return;
+      if(!x.i) WalkPhotos.del(k); set(id, {p: shots(id).filter(p=>p.k!==k)}); redrawItem(it); toast(x.i ? 'Taken off. The photo stays in the folder.' : 'Photo removed'); }
   });
   ck.addEventListener('input', e=>{ const el = e.target, row = el.closest('[data-it]'); if(!row) return;
-    if(el.hasAttribute('data-a')){ set(row.dataset.it, {a: el.value.trim().slice(0,500)}); grow(el); }
+    if(el.hasAttribute('data-a')){ set(row.dataset.it, {a: el.value.trim().slice(0,500)}); row.classList.toggle('done', !!el.value.trim()); grow(el); }
     if(el.hasAttribute('data-n')) set(row.dataset.it, {n: el.value.trim().slice(0,1000)}); });
+  ck.addEventListener('change', async e=>{ const el = e.target; if(!el.hasAttribute('data-ph')) return;
+    const row = el.closest('[data-it]'), it = row && itemOf(row.dataset.it), f = el.files && el.files[0]; el.value = ''; if(!it || !f) return;
+    try{ const p = await WalkPhotos.add({file: f, scope: SCOPE, qid: it.id, label: it.q, by: D.by});
+      sizes[p.k] = [p.before, p.after]; set(it.id, {p: shots(it.id).concat({k: p.k, v: p.v})}); redrawItem(it); drain(); }
+    catch(err){ toast('Could not add that photo. Try taking it again.'); } });
   ck.querySelectorAll('textarea[data-a]').forEach(grow);
-  if(D.sentAt) $('#dockMsg').textContent = 'Sent ' + new Date(D.sentAt).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + '. Change anything and send again.';
-  $('#send').onclick = send;
 }
-async function send(){
-  if(!D.by.trim()){ toast('Type your name first'); const b = $('#by'); b.focus(); b.scrollIntoView({block:'center'}); return; }
-  const s = stats(); if(!s.a && !s.f && !D.note.trim() && !D.photos){ toast('Answer at least one question first'); return; }
+function wire(){
+  $('#by').oninput = e=>{ D.by = e.target.value.slice(0,80); keep(); };
+  const ph = $('#photos'); if(ph) ph.onchange = e=>{ let v = e.target.value.trim().slice(0,600); if(v && !/^https?:\/\//i.test(v)) v = 'https://' + v; e.target.value = D.photos = v; keep(); };
+  $('#note').oninput = e=>{ D.note = e.target.value.slice(0,4000); keep(); };
+  wireList(); $('#send').onclick = ()=>send();
+}
+/* photos that are waiting go to the job's folder through the office's Google script; the walkthrough link is what lets them in */
+function drain(){
+  if(!canPhoto() || window.TEST_NO_DRAIN) return Promise.resolve();
+  return WalkPhotos.drain({scope: SCOPE, url: L.drive, who: ()=>({t}),
+    done(rec, a){ const x = shots(rec.qid).find(p=>p.k===rec.k); if(!x) return; x.i = String(a.id); delete x.e; if(D.sentAt) D.resend = true; keep(); const it = itemOf(rec.qid); if(it && $('#ck')) redrawItem(it); },
+    refused(rec){ const x = shots(rec.qid).find(p=>p.k===rec.k); if(x){ x.e = rec.err; keep(); const it = itemOf(rec.qid); if(it && $('#ck')) redrawItem(it); } }});
+}
+window.addEventListener('online', ()=>{ setTimeout(()=>{ if(!L) return; drain().then(()=>{ if(D.pending) send(true); }); }, 1200); });
+async function send(quiet){
+  if(!D.by.trim()){ if(!quiet){ toast('Type your name first'); const b = $('#by'); if(b){ b.focus(); b.scrollIntoView({block:'center'}); } } return; }
+  const s = stats(); if(!s.a && !s.f && !s.ph && !D.note.trim() && !D.photos){ if(!quiet) toast('Answer at least one question first'); return; }
   const btn = $('#send'); btn.disabled = true; btn.textContent = 'Sending…';
-  const ans = {}; items().forEach(it=>{ const v = D.ans[it.id]; if(v && (v.a || v.n || v.f)){ const o = {}; if(v.a) o.a = v.a; if(v.n) o.n = v.n; if(v.f) o.f = true; ans[it.id] = o; } });
+  let withPreview = 40;
+  const ans = {}; items().forEach(it=>{ const v = D.ans[it.id]; if(v && (v.a || v.n || v.f || (v.p||[]).some(x=>x.i))){ const o = {}; if(v.a) o.a = v.a; if(v.n) o.n = v.n; if(v.f) o.f = true;
+    const p = (v.p||[]).filter(x=>x.i).map(x=>{ const y = {k: x.k, i: x.i}; if(x.v && withPreview-- > 0) y.v = x.v; return y; }); if(p.length) o.p = p; ans[it.id] = o; } });
   const doc = {by: D.by.trim().slice(0,80), photos: (D.photos||'').slice(0,600), note: (D.note||'').trim().slice(0,4000), ans, n: s.a, flags: s.f};
   try{
-    if(window.TEST_LINK){ window.TEST_SENT = doc; }
-    else { doc.at = firebase.firestore.FieldValue.serverTimestamp(); await window._walkDb.collection('walklinks').doc(t).collection('subs').add(doc); }
-    D.sentAt = Date.now(); keep();
-    $('#app').innerHTML = `<div class="card done"><div class="ok">✓</div><h2>Sent to the office</h2><p class="muted">${s.a} answered${s.f?`, ${s.f} flagged to follow up`:''}. Thanks, ${esc(D.by.split(/\s+/)[0])}.</p><p class="muted">Your answers stay on this phone. You can change them and send again.</p><button type="button" class="btn" id="again">Back to the checklist</button></div>`;
-    $('#dock').hidden = true; $('#again').onclick = ()=>{ start(); window.scrollTo(0,0); };
-  }catch(e){ toast(e && e.code==='permission-denied' ? 'This link was turned off. Ask the office.' : 'Could not send. Check your signal and try again.'); }
+    if(window.TEST_LINK){ if(window.TEST_SEND_FAILS) throw new Error('offline'); window.TEST_SENT = doc; }
+    else {
+      if(navigator.onLine===false) throw new Error('offline');
+      doc.at = firebase.firestore.FieldValue.serverTimestamp(); await window._walkDb.collection('walklinks').doc(t).collection('subs').add(doc);
+    }
+    D.sentAt = Date.now(); D.pending = false; D.resend = false; keep();
+    if(quiet){ dockMsg(); toast('Sent to the office'); }
+    else {
+      $('#app').innerHTML = `<div class="card done"><div class="ok">✓</div><h2>Sent to the office</h2><p class="muted">${s.a} answered${s.f?`, ${s.f} to follow up`:''}${s.ph?`, ${s.ph-s.pw} photo${s.ph-s.pw===1?'':'s'}`:''}. Thanks, ${esc(D.by.split(/\s+/)[0])}.</p>
+        ${s.pw ? `<p class="muted"><b>${s.pw} photo${s.pw>1?'s are':' is'} still waiting for a signal.</b> Open this page again when you are back in range, then tap Send once more.</p>` : ''}
+        <p class="muted">Your answers stay on this phone. You can change them and send again.</p><button type="button" class="btn" id="again">Back to the checklist</button></div>`;
+      $('#dock').hidden = true; $('#again').onclick = ()=>{ start(); window.scrollTo(0,0); };
+    }
+  }catch(e){
+    if(e && e.code==='permission-denied') toast('This link was turned off. Ask the office.');
+    else { D.pending = true; keep(); dockMsg(); if(!quiet) toast('No signal. Your answers are saved and will send when the phone is back in range.'); }
+  }
   btn.disabled = false; btn.textContent = 'Send';
 }
+/* ----- open the link (kept last: everything above has to be in place before the first draw) ----- */
+if(window.TEST_LINK){ L = window.TEST_LINK; start(); }
+else if(!t){ fail('This link is missing its code. Ask the office to send the walkthrough link again.'); }
+else {
+  /* the walkthrough as it was the last time this phone had a signal: shown right away, then checked against the office's copy */
+  try{ const c = JSON.parse(localStorage.getItem(LKEY) || 'null'); if(c && c.sections){ L = c; fromCache = true; start(); } }catch(_){}
+  let db;
+  try{ firebase.initializeApp(CFG); db = firebase.firestore(); window._walkDb = db; }catch(e){ if(!L) fail('Could not start: ' + esc(e.message)); }
+  if(db) db.collection('walklinks').doc(t).get().then(s=>{
+    if(!s.exists){ try{ localStorage.removeItem(LKEY); }catch(_){} fail(CLOSED); $('#dock').hidden = true; $('#prog').hidden = true; return; }
+    const was = L && JSON.stringify(L.sections), d = s.data(); delete d.at;
+    try{ localStorage.setItem(LKEY, JSON.stringify(d)); }catch(_){}
+    const typing = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+    L = d; fromCache = false;
+    if(!was || d.open===false || (was!==JSON.stringify(d.sections) && !typing)) start(); else { const o = $('#offnote'); if(o) o.remove(); }
+    drain();
+  }).catch(e=>{
+    if(e && e.code==='permission-denied'){ try{ localStorage.removeItem(LKEY); }catch(_){} fail(CLOSED); $('#dock').hidden = true; $('#prog').hidden = true; return; }
+    if(!L) fail('Could not load the walkthrough. Check your signal and reload the page. Once it has opened with a signal, it opens without one.');
+  });
+}
+if(L && !window.TEST_LINK) drain();
+window.__walk = {D: ()=>D, drain, stats};
 })();
 </script>
 </body>

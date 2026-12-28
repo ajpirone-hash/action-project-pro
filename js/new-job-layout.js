@@ -285,6 +285,7 @@ const Guided = NJ.Guided = {
       const cust = ($('#nCust').value||'').trim(), due = $('#nDue').value||'';
       if(cust) j.customer = cust; if(due) j.bidDue = due;
       Store.jobs.unshift(j); Store.save(); filter = 'Active'; bidTab = 'bq'; render(); openJob(j.id);
+      if(window.DriveJobs) DriveJobs.newJob(j);               // v1.18: its folder in Google Drive, when that is set up
       this.recapStep(j);
     };
   },
