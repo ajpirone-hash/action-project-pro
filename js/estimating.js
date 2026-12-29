@@ -119,7 +119,8 @@ E.start = function(){
     E.render();
   }, err=>console.warn('estimating '+c+':', err.message));
   listen('assemblies', E.asm, 'a'); listen('prices', E.prices, 'p');
-  const m = /^#est(?:\/(asm|book))?$/.exec(location.hash); if(m) E.show(m[1]);
+  if(typeof EstFU!=='undefined') EstFU.start();                      // v1.20 follow-ups: listen from sign-in so the menu can show how many are open
+  const m = /^#est(?:\/(asm|book|fu))?$/.exec(location.hash); if(m) E.show(m[1]);
 };
 E.seed = async function(){
   if(!E.canEdit() || E.asm.size) return;
@@ -172,12 +173,13 @@ E.render = function(){
   const keep = [...el.querySelectorAll('.tblwrap,.alist')].map(x=>x.scrollTop);
   const P = [...E.prices.values()], vis = P.filter(d=>!d.hide);
   const recent = vis.filter(d=>{ const s = E.stats(d); return s.last && s.last.t && (Date.now() - new Date(s.last.t+'T00:00:00')) < 90*864e5; }).length;
-  const ro = !E.canEdit();
+  const ro = !E.canEdit(), fu = typeof EstFU!=='undefined';          // v1.20 the Follow-ups tab (js/est-followups.js)
+  if(E.tab==='fu' && !fu) E.tab = 'asm';
   el.innerHTML = `<div class="pm est">
-    <div class="pmhead"><div><h1>Estimating</h1><p>Assemblies and the price book${ro?' · read only':''}</p>
+    <div class="pmhead"><div><h1>Estimating</h1><p>${fu?'Assemblies, the price book and follow-ups':'Assemblies and the price book'}${ro?' · read only':''}</p>
       <span class="lock">🔒 Only the owner, Plumbing estimators and the Claude login can see this page</span></div>
-      <div class="seg2" role="tablist"><button class="${E.tab==='asm'?'on':''}" data-etab="asm">Assemblies<span class="n">${E.asm.size}</span></button><button class="${E.tab==='book'?'on':''}" data-etab="book">Price book<span class="n">${vis.length}</span></button></div></div>
-    <div class="pmstats">
+      <div class="seg2" role="tablist"><button class="${E.tab==='asm'?'on':''}" data-etab="asm">Assemblies<span class="n">${E.asm.size}</span></button><button class="${E.tab==='book'?'on':''}" data-etab="book">Price book<span class="n">${vis.length}</span></button>${fu?`<button class="${E.tab==='fu'?'on':''}" data-etab="fu">Follow-ups<span class="n">${EstFU.openCount()}</span></button>`:''}</div></div>
+    ${E.tab==='fu' && fu ? EstFU.html() : `<div class="pmstats">
       <div class="pmstat"><span>Assemblies</span><b class="num">${E.asm.size}</b><small>${[...E.asm.values()].filter(a=>a.starter && !a.edited).length} still at starting averages</small></div>
       <div class="pmstat"><span>Parts in price book</span><b class="num">${vis.length}</b><small>From job material lists and quotes</small></div>
       <div class="pmstat"><span>Priced in last 90 days</span><b class="num">${recent}</b><small>${vis.length?Math.round(recent/vis.length*100):0}% of the book</small></div>
@@ -187,7 +189,7 @@ E.render = function(){
     <div class="pmcard soon"><h3>Coming next</h3><p class="hint" style="margin:0">Planned for this page in later versions.</p>
       <ul><li><b>Labor history:</b> hours per item from past recaps against the hours the crews really logged.</li>
       <li><b>Bid log:</b> won and lost bids and how far off the price was.</li>
-      <li><b>Takeoff from prints:</b> draft counts and lengths from drawings for you to check (a bigger, later step).</li></ul></div>
+      <li><b>Takeoff from prints:</b> draft counts and lengths from drawings for you to check (a bigger, later step).</li></ul></div>`}
   </div>`;
   el.querySelectorAll('.tblwrap,.alist').forEach((x,i)=>{ if(keep[i]) x.scrollTop = keep[i]; });
   E.wire(el);
@@ -294,6 +296,7 @@ E.wire = function(el){
   el.querySelectorAll('[data-etab]').forEach(b=>b.onclick=()=>{ E.tab = b.dataset.etab; E.q = ''; E._force = true; E.render(); try{ history.replaceState(null,'','#est/'+E.tab); }catch(_){} });
   const q = el.querySelector('#estQ'); if(q) q.oninput = ()=>{ E.q = q.value; clearTimeout(E._qt); E._qt = setTimeout(()=>{ E._force = true; E.render(); const n = $('#estQ'); if(n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 200); };
   const c = el.querySelector('#estCat'); if(c) c.onchange = ()=>{ E.cat = c.value; E._force = true; E.render(); };
+  if(typeof EstFU!=='undefined') EstFU.wire(el);
   const hd = el.querySelector('#estHid'); if(hd) hd.onchange = ()=>{ E.showHidden = hd.checked; E._force = true; E.render(); };
   el.querySelectorAll('[data-asm]').forEach(b=>b.onclick=()=>{ E.sel = b.dataset.asm; E._force = true; E.render();
     if(innerWidth<=900){ const k = $('#estPage [data-acard]'); if(k) k.scrollIntoView({behavior:'smooth', block:'start'}); } });
