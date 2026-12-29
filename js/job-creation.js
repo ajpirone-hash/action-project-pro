@@ -14,7 +14,7 @@ function pickParent(j){
   $('#pick').classList.add('open'); draw(); $('#pkQ').oninput = draw; setTimeout(()=>$('#pkQ').focus(),30);
   $('#pkCancel').onclick = ()=>$('#pick').classList.remove('open');
   $('#pick').onclick = e=>{ if(e.target.id==='pick') $('#pick').classList.remove('open'); };
-  $('#pkOk').onclick = ()=>{ const P = Store.get(chosen); j.parentId = P.id; $('#pick').classList.remove('open'); changed(); toast(`Added as a change order to ${P.name}`); };
+  $('#pkOk').onclick = ()=>{ const P = Store.get(chosen); j.coAt = coStamp(P.id); j.parentId = P.id; $('#pick').classList.remove('open'); changed(); toast(`Added as a change order to ${P.name}`); };
 }
 
 /* ---------------- New bid ---------------- */
@@ -116,7 +116,7 @@ function newChangeOrder(preId){
     if(!P){ toast('Pick the awarded job this change order is for'); return; }
     if(!name){ toast('Enter a change order name'); return $('#ncoName').focus(); }
     const j = normalizeJob({id:'job-'+Date.now(), sv:$('#ncoSv').value.trim(), name, priority:$('#ncoPri').value, estStatus:'In Progress', startDate:today(), bidStatus:'Estimating',
-      federal: !!P.federal, parentId: P.id, recapLocation: P.recapLocation||'', recapDesc:($('#ncoDesc').value||'').trim()});
+      federal: !!P.federal, parentId: P.id, coAt: coStamp(P.id), recapLocation: P.recapLocation||'', recapDesc:($('#ncoDesc').value||'').trim()});
     Store.jobs.unshift(j); Store.save();
     $('#newCO').classList.remove('open'); bidTab='bq'; render(); openJob(j.id);
     toast(`Change order ${childrenOf(P.id).length} added to ${P.name}`);
