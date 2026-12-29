@@ -1,2 +1,11 @@
 node_modules
 test-results/
+
+# Output of tools/PullEmails.bat. This repo is public: never commit pulled emails, attachments or email lists.
+Pulled Emails/
+already-saved.txt
+Email list.csv
+*.msg
+*.eml
+*.pst
+*.ost
