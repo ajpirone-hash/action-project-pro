@@ -72,9 +72,14 @@ function Save-Attachments($mail, [string]$baseName) {
             $file = [string]$att.FileName
             if (-not $file) { $file = $label }
             # Skip small pictures shown inside the message (signature logos).
-            if ($file -match '\.(png|jpe?g|gif|bmp)$' -and $att.Size -lt 20000) {
-                $cid = Get-MapiProperty $att '0x3712001F'
-                if ($cid -and ([string]$mail.HTMLBody).Contains("cid:$cid")) { continue }
+            # Some have no file extension, so the attachment's own type is checked too.
+            if ($att.Size -lt 20000) {
+                $isPicture = $file -match '\.(png|jpe?g|gif|bmp)$'
+                if (-not $isPicture) { $isPicture = (Get-MapiProperty $att '0x370E001F') -like 'image/*' }
+                if ($isPicture) {
+                    $cid = Get-MapiProperty $att '0x3712001F'
+                    if ($cid -and ([string]$mail.HTMLBody).Contains("cid:$cid")) { continue }
+                }
             }
             $file = Get-SafeName $file 200
             $ext = [IO.Path]::GetExtension($file)
@@ -131,7 +136,36 @@ function Save-Mail($mail, [string]$folderPath) {
 }
 
 function Read-Folder($folder, [string]$folderPath) {
+    # 0 = a mail folder. Calendar, Contacts, Tasks and Notes folders hold no emails.
+    $isMail = $false
+    try { $isMail = ($folder.DefaultItemType -eq 0) } catch { }
+    if ($isMail) { Read-Items $folder $folderPath }
+    Read-Subfolders $folder $folderPath
+}
+
+function Read-Subfolders($folder, [string]$folderPath) {
+    $subCount = 0
+    try { $subCount = $folder.Folders.Count } catch { }
+    for ($f = 1; $f -le $subCount; $f++) {
+        try {
+            $sub = $folder.Folders.Item($f)
+            $subId = [string]$sub.EntryID
+            $subName = [string]$sub.Name
+        }
+        catch {
+            $stats.Failed++
+            Write-Host "  COULD NOT OPEN A FOLDER INSIDE ${folderPath}: $($_.Exception.Message)" -ForegroundColor Yellow
+            continue
+        }
+        if ($skipFolders.ContainsKey($subId)) { continue }
+        if ($folderPath) { $subName = "$folderPath\$subName" }
+        Read-Folder $sub $subName
+    }
+}
+
+function Read-Items($folder, [string]$folderPath) {
     Write-Host "Checking $folderPath"
+    $stats.Folders++
     try {
         $items = $folder.Items
         $items.Sort('[ReceivedTime]', $true)
@@ -163,17 +197,12 @@ function Read-Folder($folder, [string]$folderPath) {
         $stats.Failed++
         Write-Host "  COULD NOT READ THIS FOLDER: $($_.Exception.Message)" -ForegroundColor Yellow
     }
-    $subCount = 0
-    try { $subCount = $folder.Folders.Count } catch { }
-    for ($f = 1; $f -le $subCount; $f++) {
-        $sub = $folder.Folders.Item($f)
-        Read-Folder $sub "$folderPath\$($sub.Name)"
-    }
 }
 
 try {
     Write-Host 'PULL EMAILS FROM OUTLOOK'
     Write-Host 'Saves copies to this PC. Nothing in your mailbox is changed.'
+    Write-Host 'Reads every mail folder in your mailbox, including Sent, Deleted and Junk.'
     Write-Host ''
 
     $days = 0
@@ -192,7 +221,9 @@ try {
     Write-Host 'Connecting to Outlook...'
     try {
         $outlook = New-Object -ComObject Outlook.Application
-        $inbox = $outlook.GetNamespace('MAPI').GetDefaultFolder(6)
+        $namespace = $outlook.GetNamespace('MAPI')
+        $inbox = $namespace.GetDefaultFolder(6)
+        $mailbox = $inbox.Store.GetRootFolder()
     }
     catch {
         Write-Host 'Could not connect to classic Outlook.' -ForegroundColor Red
@@ -214,11 +245,18 @@ try {
     if (Test-Path -LiteralPath $donePath) {
         foreach ($line in [IO.File]::ReadAllLines($donePath)) { if ($line) { $done[$line] = $true } }
     }
-    $stats = @{ Saved = 0; Skipped = 0; Attachments = 0; Problems = 0; Failed = 0 }
+    $stats = @{ Saved = 0; Skipped = 0; Attachments = 0; Problems = 0; Failed = 0; Folders = 0 }
 
-    Read-Folder $inbox ([string]$inbox.Name)
+    # Drafts (16), Outbox (4) and Sync Issues (20) hold no sent or received emails, so they are left out.
+    $skipFolders = @{}
+    foreach ($number in 16, 4, 20) {
+        try { $skipFolders[[string]$namespace.GetDefaultFolder($number).EntryID] = $true } catch { }
+    }
+
+    Read-Subfolders $mailbox ''
 
     Write-Host ''
+    Write-Host "Checked $($stats.Folders) folders."
     Write-Host "Saved $($stats.Saved) emails and $($stats.Attachments) attachments."
     Write-Host "Skipped $($stats.Skipped) that were already saved."
     if ($stats.Failed) { Write-Host "$($stats.Failed) could not be saved or read. See the messages above." -ForegroundColor Yellow }
