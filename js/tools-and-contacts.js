@@ -95,9 +95,9 @@ const ToolReq = {
     return '﻿' + rows.map(r=>r.map(c).join(',')).join('\r\n') + '\r\n';
   },
   /* the crew's list plus tools the office added (j.toolAdds[listId], v0.51) */
-  adds(l){ return (((Store.get(this.jobFor)||{}).toolAdds||{})[l.id]) || []; },
-  full(l){
-    const A = this.adds(l); if(!A.length) return l;
+  adds(l, j){ return (((j||Store.get(this.jobFor)||{}).toolAdds||{})[l.id]) || []; },
+  full(l, j){
+    const A = this.adds(l, j); if(!A.length) return l;
     const lines = [...(l.lines||[]), ...A.map(a=>Object.assign({added:true}, a))];
     const text = `Gang box list (${lines.length} items)\n\n` + [l.jobNumber?`Job #: ${l.jobNumber}`:'', l.jobName?`Job: ${l.jobName}`:'', l.jobAddress?`Address: ${l.jobAddress}`:'', l.requestedBy?`Requested by: ${l.requestedBy}`:'', l.dateNeeded?`Needed: ${ToolForms.usd(l.dateNeeded)}`:'', l.container?`Send in: ${l.container}`:''].filter(Boolean).join('\n')
       + '\n\n' + lines.map(i=>`- ${i.qty} x ${i.tool}${i.option?', '+i.option:''}${i.note?' ('+i.note+')':''}${i.added?' [added by office]':''}`).join('\n') + '\n';
@@ -267,7 +267,7 @@ const ToolAdd = {
   }
 };
 /* ---------------- Warehouse forms from a tool list (v0.50) ----------------
-   Fills the company's TOOL AND EQUIPMENT REQUISITION and TRUCK TRIP REQUEST (.xlsx, the blank copies come from
+   Fills the company's TOOL AND EQUIPMENT REQUISITION, TRUCK TRIP REQUEST and SHOP STOCK TICKET (.xlsx, the blank copies come from
    ToolTpl, js/toolform-store.js) from a list the crew sent back. Anything the list or job doesn't say is asked in a window.
    Remembers: per job j.truckTrip (T&M, timesheet, delivery contact/phone, truck needs),
    per pickup place Store.settings.truckSpots[place] (contact, phone, street, city), and j.toolForms[listId] = {at, by}. */
@@ -301,101 +301,172 @@ const ToolForms = {
       ssBy: l.requestedBy||'', ssTaken: '', ssTo: 'JOB SITE',
       pickFrom: pick, pickContact: sp.contact||'', pickPhone: sp.phone||'', pickDate: '', pickTime: '',
       pickStreet: sp.street || (pick==='JOB SITE' ? st : pick==='ACTION WAREHOUSE' ? 'ACTION WAREHOUSE' : ''), pickCity: sp.city || (pick==='JOB SITE' ? city : ''), pickTruck: sp.truck||'',
-      delTo: 'JOB SITE', delContact: tt.delContact || l.requestedBy || '', delPhone: tt.delPhone||'', delDate: l.dateNeeded||'', delTime: '',
+      delTo: 'JOB SITE', delContact: tt.delContact || l.requestedBy || '', delPhone: tt.delPhone || this.phoneOf(tt.delContact || l.requestedBy), delDate: l.dateNeeded||'', delTime: '',
       delStreet: st, delCity: city, delTruck: tt.delTruck||''
     };
   },
-  /* where each answer came from, for the little label next to it */
-  known: {ssBy:'tool list', ssTo:'tool list', crew:'tool list', jobNo:'job', jobName:'job', addr:'tool list', desc:'tool list', reqDate:'today', reqTime:'now', reqBy:'you', delContact:'tool list', delDate:'tool list', delStreet:'tool list', delCity:'tool list', deliv:'tool list', pickStreet:'saved', pickFrom:'default', delTo:'default'},
+  /* v1.19: a shorter window. It asks only the 7 boxes nobody can know ahead of time (ASK). The other 24 are filled from the
+     tool list, the job and what was saved before, and sit folded under "Already filled in". The crew name and the job address are
+     typed once and feed every box that repeats them. The three forms still get the same cells (truckCells, toolPages, buildStock). */
+  ALL: ['reqBy','crew','reqDate','reqTime','jobNo','jobName','tm','sheet','desc','hazards','pickFrom','pickContact','pickPhone','pickDate','pickTime','pickStreet','pickCity','pickTruck',
+    'delTo','delContact','delPhone','delDate','delTime','delStreet','delCity','delTruck','addr','deliv','ssBy','ssTaken','ssTo'],
+  ASK: ['tm','sheet','delDate','delTime','pickDate','pickTime','hazards'],
   NEED: ['tm','sheet','delDate'],          // the form says these must be answered
+  /* where a starting answer came from, for the little label next to a question */
+  known: {delDate:'from the tool list', tm:'from last time', sheet:'from last time'},
+  NAME: {tm:'Is the job T&M?', sheet:'customer timesheet', delDate:'deliver date', reqBy:'your name', crew:'crew name', reqDate:'date of request', reqTime:'time of request', jobNo:'job #', jobName:'job name',
+    desc:'items being moved', addr:'job address', deliv:'delivery instructions', pickContact:'pickup contact', pickPhone:'pickup phone', pickStreet:'pickup street', pickCity:'pickup city', pickTruck:'truck or loading at the pickup',
+    delContact:'onsite contact', delPhone:'onsite phone', delStreet:'delivery street', delCity:'delivery city', delTruck:'truck or loading at the delivery', ssBy:'ordered by', ssTaken:'Taken by (warehouse)', ssTo:'shop stock deliver to'},
+  nice(p){ return ({'ACTION WAREHOUSE':'Action Warehouse','SHEET METAL SHOP':'the Sheet Metal Shop','MILLWRIGHT SHOP':'the Millwright Shop','PIPE FITTER SHOP':'the Pipe Fitter Shop','JOB SITE':'the job site','SUPPLIER - SEE NOTES':'the supplier'})[p] || p; },
+  phoneOf(name){ const c = typeof Contacts!=='undefined' && Contacts.find(name); return (c && c.phone) || ''; },
   open(j, l){
-    this.job = j; this.list = l; this.v = this.start(j, l);
+    this.job = j; this.list = l; this.v = this.start(j, l); this.v0 = Object.assign({}, this.v); this.x = {};
     const saved = ((j.toolSplit||{})[l.id]) || [];
     this.kind = (l.lines||[]).map((i,k)=>saved.length===(l.lines||[]).length ? saved[k] : (this.isStock(i) ? 'stock' : 'tool'));
-    this.draw(); $('#tfModal').classList.add('open');
-    $('#tfModal').onclick = e=>{ if(e.target.id==='tfModal') this.close(); };
+    this.draw(); this.show();
   },
+  show(){ $('#tfModal').classList.add('open'); $('#tfModal').onclick = e=>{ if(e.target.id==='tfModal') this.close(); }; },
   close(){ $('#tfModal').classList.remove('open'); },
-  fld(k, label, type='text', extra=''){
-    const v = this.v[k] ?? '', blank = String(v).trim()==='', src = !blank && this.known[k] && this.srcOK(k) ? this.known[k] : (blank ? (this.NEED.includes(k) ? 'needed' : 'fill in if known') : 'saved');
-    const cls = blank ? 'need' : (this.known[k] && this.srcOK(k) ? 'known' : '');
-    const lab = `<label for="tf_${k}">${label}<span class="src">${esc(src)}</span></label>`;
-    let ctl;
-    if(type==='yn') ctl = `<div class="yn" role="radiogroup" aria-label="${esc(label)}">${['Yes','No'].map(o=>`<label><input type="radio" name="tf_${k}" value="${o}" ${v===o?'checked':''} data-tf="${k}"> ${o}</label>`).join('')}</div>`;
-    else if(type==='place') ctl = `<select id="tf_${k}" data-tf="${k}">${TRUCK_PLACES.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select>`;
-    else if(type==='area') ctl = `<textarea id="tf_${k}" data-tf="${k}" rows="2" ${extra}>${esc(v)}</textarea>`;
-    else ctl = `<input id="tf_${k}" data-tf="${k}" type="${type}" value="${esc(v)}" ${extra}>`;
-    return `<div class="f ${cls} ${type==='area'?'wide':''}" data-tff="${k}">${type==='yn'?`<label>${label}<span class="src">${esc(src)}</span></label>`:lab}${ctl}</div>`;
+  /* a box that is not on any form this time: no pickup, no delivery, no shop stock lines or no tools */
+  off(k){
+    const v = this.v;
+    if(/^pick(?!From)/.test(k) && v.pickFrom==='NONE') return true;
+    if(/^del(?!To|iv)/.test(k) && v.delTo==='NONE') return true;
+    if(/^ss/.test(k) && !this.linesOf('stock').length) return true;
+    return (k==='addr' || k==='deliv') && !this.linesOf('tool').length;
   },
-  srcOK(k){ const s = this.start(this.job, this.list); return String(this.v[k]??'')===String(s[k]??''); },
-  blanks(){ const all = ['tm','sheet','hazards','pickContact','pickPhone','pickDate','pickTime','pickStreet','pickCity','pickTruck','delContact','delPhone','delDate','delTime','delStreet','delCity','delTruck'];
-    const off = k => (k.startsWith('pick') && this.v.pickFrom==='NONE') || (k.startsWith('del') && this.v.delTo==='NONE');
-    const blank = k => !off(k) && !String(this.v[k]??'').trim();
-    return {all: all.filter(blank), need: this.NEED.filter(blank)}; },
-  bar(){ const b = this.blanks();
-    return `<div class="tfbar" id="tfBar">${b.all.length ? `<span><b>${b.all.length}</b> answer${b.all.length===1?'':'s'} still blank${b.need.length?`, <b>${b.need.length}</b> needed`:''}.</span>` : '<span>✓ Every box is filled.</span>'}
-      <span class="tfkey"><i class="k"></i>filled from the tool list or job</span><span class="tfkey"><i class="n"></i>needs your answer</span></div>`; },
+  isBlank(k){ return !String(this.v[k]??'').trim(); },
+  blanks(){ const blank = k => !this.off(k) && this.isBlank(k);
+    return {all: this.ALL.filter(blank), need: this.NEED.filter(blank), rest: this.ALL.filter(k=>!this.ASK.includes(k) && blank(k))}; },
+  fstate(k){
+    const blank = this.isBlank(k), need = this.NEED.includes(k), same = String(this.v[k]??'')===String(this.v0[k]??'');
+    return {cls: blank ? (need ? 'need' : '') : (same && this.known[k] ? 'known' : ''), src: blank ? (need ? 'needed' : 'if known') : (same && this.known[k]) || ''};
+  },
+  yn(k, label){ const v = this.v[k];
+    return `<div class="yn" role="radiogroup" aria-label="${esc(label)}">${['Yes','No'].map(o=>`<label><input type="radio" id="tf_${k}_${o}" name="tf_${k}" value="${o}" ${v===o?'checked':''} data-tf="${k}"> ${o}</label>`).join('')}</div>`; },
+  /* one box. ask:true = one of the 7 questions (shows where its answer came from, gold when a needed one is blank) */
+  fld(k, label, type='text', o={}){
+    const v = this.v[k] ?? '', st = o.ask ? this.fstate(k) : {cls:'', src:''}, src = o.ask ? `<span class="src">${esc(st.src)}</span>` : '';
+    let ctl;
+    if(type==='place') ctl = `<select id="tf_${k}" data-tf="${k}" aria-label="${esc(o.aria||label)}">${TRUCK_PLACES.map(p=>`<option ${p===v?'selected':''}>${p}</option>`).join('')}</select>`;
+    else if(type==='area') ctl = `<textarea id="tf_${k}" data-tf="${k}" rows="2">${esc(v)}</textarea>`;
+    else ctl = `<input id="tf_${k}" data-tf="${k}" type="${type}" value="${esc(v)}" ${o.extra||''}>`;
+    return `<div class="f ${st.cls} ${type==='area'||o.wide?'wide':''}" data-tff="${k}" ${o.ask?'data-tfask':''}>${label ? `<label for="tf_${k}">${label}${src}</label>` : ''}${ctl}</div>`;
+  },
+  askYN(k, q){ const st = this.fstate(k);
+    return `<div class="tfask f ${st.cls}" data-tff="${k}" data-tfask><div class="tfq">${q}<span class="src">${esc(st.src)}</span></div>${this.yn(k, q.replace(/&amp;/g,'&'))}</div>`; },
+  askWhen(title, kd, kt, none){
+    return `<div class="tfask"><div class="tfq">${esc(title)}</div>${none ? `<div class="note">${esc(none)}</div>` : `<div class="tfpair">${this.fld(kd,'Date','date',{ask:1})}${this.fld(kt,'Time','time',{ask:1})}</div>`}</div>`; },
+  /* the lines of the window that change as you type (data-tfl="name") */
+  status(){ const need = this.blanks().need;
+    return need.length ? `<div class="tfbar"><span><b>${need.length}</b> needed answer${need.length===1?'':'s'} left: ${esc(need.map(k=>this.NAME[k]).join(', '))}.</span></div>`
+      : `<div class="tfbar ok"><span>✓ Nothing needed is blank. Ready to make the forms.</span></div>`; },
+  filledT(){ const n = this.ALL.filter(k=>!this.ASK.includes(k) && !this.off(k) && !this.isBlank(k)).length; return `${n} box${n===1?'':'es'} already filled in`; },
+  filledS(){ const v = this.v, blank = this.blanks().rest;
+    const trip = v.pickFrom==='NONE' ? (v.delTo==='NONE' ? 'No pickup and no delivery' : `No pickup, deliver to ${this.nice(v.delTo)}`) : v.delTo==='NONE' ? `Pick up at ${this.nice(v.pickFrom)}, no delivery` : `Pick up at ${this.nice(v.pickFrom)}, deliver to ${this.nice(v.delTo)}`;
+    return esc(`${trip}, for ${v.crew||'the crew'}. Filled from the job, the tool list and what was saved before.`) + (blank.length ? ` <b class="tfblank">Left blank: ${esc(blank.map(k=>this.NAME[k]).join(', '))}.</b>` : ''); },
+  splitT(){ const t = this.linesOf('tool').length, p = this.toolRows().length, s = this.linesOf('stock').length;
+    return [t ? `${t} tool${t===1?'':'s'}${p!==t ? ` (${p} pieces)` : ''}` : 'No tools', s ? `${s} shop stock` : 'no shop stock'].join(' · '); },
+  placeSum(p){ const v = this.v, t = x => String(x||'').trim(), a = [v[p+'Contact'], v[p+'Phone'], [v[p+'Street'], v[p+'City']].filter(t).join(', ')].filter(t);
+    if(!a.length && !t(v[p+'Truck'])) return `<span class="tfnone">Nothing saved for this place yet.</span>`;
+    return esc(a.join(' · ')) + (t(v[p+'Truck']) ? (a.length?' · ':'') + esc(v[p+'Truck']) : ` · <span class="tfnone">no truck or loading notes</span>`); },
+  pickSum(){ return this.placeSum('pick'); },
+  delSum(){ return this.placeSum('del'); },
+  /* every box that will be written, read from the same cell lists make() uses */
+  preview(){
+    const v = this.v, row = (lab, val) => `<tr><th scope="row">${lab}</th><td>${String(val??'').trim() ? esc(val) : '<span class="tfnone">blank</span>'}</td></tr>`;
+    const lines = L => L.map(i=>`${esc(i.qty)} × ${esc(this.itemText(i))}`).join('<br>');
+    const T = this.truckCells(v), TL = {C3:'Pick up from', F3:'Deliver to', A6:'Requested by', H6:'Date of request', A8:'Job #', C8:'Job site name', H8:'Time of request', B10:'Is job T&amp;M?', H10:'Customer timesheet?', C11:'Items to be transported', C12:'Potential hazards',
+      A15:'Pickup contact', G15:'Pickup phone', A17:'Date to pick up', D17:'Time to pick up', A19:'Pickup street', F19:'Pickup city, state, zip', A21:'Pickup truck / loading',
+      A25:'Delivery contact', G25:'Delivery phone', A27:'Date to deliver', D27:'Time to deliver', A29:'Delivery street', F29:'Delivery city, state, zip', A31:'Delivery truck / loading'};
+    let h = `<table class="tfprev"><caption>Truck Trip Request</caption><tbody>${Object.keys(TL).map(c=>row(TL[c], T[c])).join('')}</tbody></table>`;
+    const P = this.toolPages(v), tr = this.toolRows();
+    if(P.length) h += `<table class="tfprev"><caption>Tool &amp; Equipment Requisition${P.length>1?` (${P.length} pages)`:''}</caption><tbody>${row('Job name', P[0].D2)}${row('Job #', P[0].H2)}${row('Requested by', P[0].D3)}${row('Date', P[0].H3)}${row('Job address', P[0].D4)}${row('Delivery instructions', v.deliv)}
+      <tr><th scope="row">${tr.length} line${tr.length===1?'':'s'}, one per tool for serial #s</th><td>${lines(tr)}</td></tr></tbody></table>`;
+    const S = this.linesOf('stock'), none = v.delTo==='NONE';
+    if(S.length) h += `<table class="tfprev"><caption>Shop Stock Ticket${S.length>89?` (${Math.ceil(S.length/89)} tickets)`:''}</caption><tbody>${row('Job name', v.jobName)}${row('Job #', v.jobNo)}${row('Ordered by', v.ssBy)}${row('Date', this.usd(v.reqDate))}${row('Taken by', v.ssTaken)}${row('Date required', this.usd(none?'':v.delDate))}${row('Time required', this.hm(none?'':v.delTime))}${row('Deliver to', v.ssTo)}
+      <tr><th scope="row">${S.length} line${S.length===1?'':'s'}</th><td>${lines(S)}</td></tr></tbody></table>`;
+    return h;
+  },
+  splitRows(){ return `<div class="tfsplit">${(this.list.lines||[]).map((i,k)=>`<div class="tfsrow"><span class="tfsn"><b>${esc(i.qty)} ×</b> ${esc(this.itemText(i))}</span><span class="seg" role="group" aria-label="Form for ${esc(i.tool)}"><button type="button" class="${this.kind[k]==='tool'?'on':''}" data-tfk="${k}" data-v="tool">Tool request</button><button type="button" class="${this.kind[k]==='stock'?'on':''}" data-tfk="${k}" data-v="stock">Shop stock</button></span></div>`).join('')}</div>`; },
+  /* a pickup or delivery place: one line, with the details behind "Change details" */
+  placeBlock(p){
+    const from = p==='pick' ? 'pickFrom' : 'delTo', title = p==='pick' ? 'Pick up from' : 'Deliver to', f = this.fld.bind(this), open = !!this.x[p];
+    return `<div class="tfgrp"><h4>${title}</h4><div class="form">${f(from, '', 'place', {aria:title})}</div>
+      ${this.v[from]==='NONE' ? `<div class="tfline"><span>${p==='pick'?'No pickup':'No delivery'}, so that part of the Truck Trip Request is left blank.</span></div>`
+      : `<div class="tfline"><span data-tfl="${p}Sum">${this.placeSum(p)}</span><button type="button" class="tflnk" data-tfa="fold" data-k="${p}" aria-expanded="${open}">Change details</button></div>
+      <div class="form tfsub" data-tfb="${p}" ${open?'':'hidden'}>${f(p+'Contact','Onsite contact name')}${f(p+'Phone','Phone #','tel')}${f(p+'Street','Street address')}${f(p+'City','City, state, zip')}${f(p+'Truck','Type of truck / loading (dock height? ground only? forklift?)','area')}</div>`}</div>`;
+  },
+  filledBody(){
+    const f = this.fld.bind(this), nS = this.linesOf('stock').length, nT = this.toolRows().length;
+    return `<div class="tfgrp"><h4>Names <span>typed once, used on every form that asks</span></h4><div class="form">${f('reqBy','Your name')}${f('crew','Crew name')}</div></div>
+      <div class="tfgrp"><h4>Job <span>the address is typed once</span></h4><div class="form">${f('jobNo','Job #')}${f('jobName','Job name')}${f('addr','Job address','text',{wide:1})}</div></div>
+      <div class="tfgrp"><h4>Request made <span>today and now, unless you change it</span></h4><div class="form">${f('reqDate','Date','date')}${f('reqTime','Time','time')}</div></div>
+      ${this.placeBlock('pick')}${this.placeBlock('del')}
+      <div class="tfgrp"><h4>Wording</h4><div class="form">${f('desc','Items being moved','area')}${nT ? f('deliv','Delivery instructions','area') : ''}</div></div>
+      ${nS ? `<div class="tfgrp"><h4>Shop Stock Ticket</h4><div class="form">${f('ssTaken','Taken by (warehouse)')}${f('ssTo','Deliver to')}</div></div>` : ''}`;
+  },
+  /* a folded line: title and note are plain text, or {l:'name'} for a line that changes as you type */
+  fold(k, title, note, action, body){
+    const open = !!this.x[k], part = (tag, x) => x && x.l ? `<${tag} data-tfl="${x.l}">${this[x.l]()}</${tag}>` : `<${tag}>${x}</${tag}>`;
+    return `<div class="tffold"><button type="button" class="tffoldb" data-tfa="fold" data-k="${k}" aria-expanded="${open}"><span class="tffoldt">${part('b', title)}${part('small', note)}</span><span class="tffolda">${action} <i>▾</i></span></button>
+      <div class="tffoldbody" data-tfb="${k}" ${open?'':'hidden'}>${body}</div></div>`;
+  },
+  head(sub){ const j = this.job;
+    return `<div class="tfhead"><div><h3>Warehouse forms</h3><p class="tfsum">${esc([jid(j), j.name].filter(Boolean).join(' '))} · ${sub}</p></div><button class="btn ghost sm" id="tfX" aria-label="Close">✕</button></div>`; },
   draw(){
-    const j = this.job, l = this.list, f = this.fld.bind(this), n = (l.lines||[]).length;
-    const nS = this.kind.filter(k=>k==='stock').length, nT = this.toolRows().length;
-    $('#tfBox').innerHTML = `<div class="tfhead"><div><h3>Warehouse forms</h3>
-        <p class="tfsum">${esc([jid(j), j.name].filter(Boolean).join(' '))} · ${esc(l.requestedBy||'Crew')}'s list from ${esc(JobChat.when(l.at))}</p></div>
-        <button class="btn ghost sm" id="tfX" aria-label="Close">✕</button></div>
-      <div class="note">Fills in the <b>Truck Trip Request</b>, the <b>Tool &amp; Equipment Requisition</b> (tools) and the <b>Shop Stock Ticket</b> (consumables). Boxes the tool list already answers are filled in; the rest are yours to fill.</div>
-      ${this.bar()}
-      <div class="ncostep">1 · Request</div>
-      <div class="form">
-        ${f('reqBy','Requested by (truck trip)')}${f('crew','Requested by (tool list)')}
-        ${f('reqDate','Date of request','date')}${f('reqTime','Time of request','time')}
-        ${f('jobNo','Job #')}${f('jobName','Job site name (deliver to)')}
-        ${f('tm','Is job T&amp;M?','yn')}${f('sheet',"Put on job timesheet for customer's signature?",'yn')}
-        ${f('desc','Description of items to be transported','area')}
-        ${f('hazards','Potential hazards (chemicals, sharp / jagged edges, etc.)','area','placeholder="e.g. None, or: grinder discs, cutting blades"')}
+    const l = this.list, v = this.v, nT = this.toolRows().length, nS = this.linesOf('stock').length, hz = this.fstate('hazards');
+    $('#tfBox').innerHTML = this.head(`${esc(l.requestedBy||'Crew')}'s list from ${esc(JobChat.when(l.at))}`) + `
+      <div data-tfl="status">${this.status()}</div>
+      <div class="ncostep">Your answers</div>
+      <div class="tfasks">
+        ${this.askYN('tm','Is the job T&amp;M?')}${this.askYN('sheet',"Put on the job timesheet for the customer's signature?")}
+        ${this.askWhen('Deliver to '+this.nice(v.delTo), 'delDate', 'delTime', v.delTo==='NONE' ? 'No delivery on this trip.' : '')}
+        ${this.askWhen('Pick up from '+this.nice(v.pickFrom), 'pickDate', 'pickTime', v.pickFrom==='NONE' ? 'No pickup on this trip.' : '')}
+        <div class="tfask f wide ${hz.cls}" data-tff="hazards" data-tfask><div class="tfq">Any hazards?<span class="src">${esc(hz.src)}</span></div>
+          <div class="tfhaz"><input id="tf_hazards" data-tf="hazards" type="text" aria-label="Any hazards" value="${esc(v.hazards)}" placeholder="Chemicals, sharp or jagged edges"><button type="button" class="btn" data-tfa="haz">None</button></div></div>
       </div>
-      <div class="ncostep">2 · Pick up from</div>
-      <div class="form">
-        ${f('pickFrom','Pick up from','place')}${this.v.pickFrom==='NONE' ? `<div class="f wide note">No pickup, so the Pick Up From part of the form is left blank.</div>` : `${f('pickContact','Onsite contact name')}${f('pickPhone','Phone #','tel')}
-        ${f('pickDate','Date to pick up','date')}${f('pickTime','Time to pick up','time')}
-        ${f('pickStreet','Pickup street address')}${f('pickCity','Pickup city, state, zip')}
-        ${f('pickTruck','Type of truck / loading (dock height? ground only? forklift?)','area')}`}
-      </div>
-      <div class="ncostep">3 · Deliver to</div>
-      <div class="form">
-        ${f('delTo','Deliver to','place')}${this.v.delTo==='NONE' ? `<div class="f wide note">No delivery, so the Deliver To part of the form is left blank.</div>` : `${f('delContact','Onsite contact name')}${f('delPhone','Phone #','tel')}
-        ${f('delDate','Date to deliver','date')}${f('delTime','Time to deliver','time')}
-        ${f('delStreet','Delivery street address')}${f('delCity','Delivery city, state, zip')}
-        ${f('delTruck','Type of truck / loading (dock height? ground only? forklift?)','area')}`}
-      </div>
-      <div class="ncostep">4 · Which form each line goes on</div>
-      <div class="note" style="margin-bottom:6px">Tools go on the Tool Request. Consumables (the gang box list's Consumables section) go on the Shop Stock Ticket. Tap to switch any line.</div>
-      <div class="tfsplit">${(l.lines||[]).map((i,k)=>`<div class="tfsrow"><span class="tfsn"><b>${esc(i.qty)} ×</b> ${esc(this.itemText(i))}</span><span class="seg" role="group" aria-label="Form for ${esc(i.tool)}"><button type="button" class="${this.kind[k]==='tool'?'on':''}" data-tfk="${k}" data-v="tool">Tool request</button><button type="button" class="${this.kind[k]==='stock'?'on':''}" data-tfk="${k}" data-v="stock">Shop stock</button></span></div>`).join('')}</div>
-      ${nT ? `<div class="ncostep">5 · Tool &amp; Equipment Requisition (${nT} line${nT===1?'':'s'}, one per tool for serial #s)</div>
-      <div class="form">${f('addr','Job address')}${f('deliv','Delivery instructions','area')}</div>
-      ${nT>19?`<p class="tfitems"><b>More than 19 tools, so it makes ${Math.ceil(nT/19)} pages.</b></p>`:''}` : ''}
-      ${nS ? `<div class="ncostep">${nT?6:5} · Shop Stock Ticket (${nS} line${nS===1?'':'s'})</div>
-      <div class="form">${f('ssBy','Ordered by')}${f('ssTaken','Taken by (warehouse)')}${f('ssTo','Deliver to','area')}</div>
-      <p class="tfitems">Date required and time required come from Date / Time to deliver above.${nS>89?` <b>More than 89 lines, so it makes ${Math.ceil(nS/89)} tickets.</b>`:''}</p>` : ''}
+      <div class="ncostep">Already filled in</div>
+      ${this.fold('filled', {l:'filledT'}, {l:'filledS'}, 'Change', this.filledBody())}
+      <div class="ncostep">On the forms</div>
+      ${this.fold('split', {l:'splitT'}, 'Sorted for you from the gang box list.', 'Move something', `<p class="tfitems">Tools go on the Tool Request. Consumables go on the Shop Stock Ticket. Tap to switch any line.</p>${this.splitRows()}
+        ${nT>19 ? `<p class="tfitems"><b>More than 19 tools, so the Tool Request makes ${Math.ceil(nT/19)} pages.</b></p>` : ''}${nS>89 ? `<p class="tfitems"><b>More than 89 lines, so it makes ${Math.ceil(nS/89)} Shop Stock Tickets.</b></p>` : ''}`)}
+      ${this.fold('preview', 'Every box on the forms', 'The same boxes as before, filled the same way.', 'Check', `<div data-tfl="preview">${this.preview()}</div>`)}
       <div class="tfacts"><button class="btn" id="tfCancel">Cancel</button><button class="btn primary" id="tfGo">Make the forms</button></div>`;
     this.wire();
   },
-  wire(){
-    $('#tfX').onclick = $('#tfCancel').onclick = ()=>this.close();
+  /* refreshes the lines that change as you type, without redrawing the box you are typing in */
+  soft(){
     const box = $('#tfBox');
-    box.querySelectorAll('[data-tf]').forEach(el=>{
-      const k = el.dataset.tf;
-      const upd = ()=>{
-        this.v[k] = el.type==='radio' ? (el.checked ? el.value : this.v[k]) : el.value;
-        if(k==='pickFrom' || k==='delTo') return this.placeChanged(k);
-        const w = box.querySelector(`[data-tff="${k}"]`), blank = !String(this.v[k]??'').trim();
-        if(w){ const known = !blank && this.known[k] && this.srcOK(k);
-          w.classList.toggle('need', blank); w.classList.toggle('known', !!known);
-          const s = w.querySelector('.src'); if(s) s.textContent = blank ? (this.NEED.includes(k)?'needed':'fill in if known') : known ? this.known[k] : 'typed'; }
-        $('#tfBar').outerHTML = this.bar();
-      };
-      el.oninput = el.onchange = upd;
-    });
+    box.querySelectorAll('[data-tfl]').forEach(el=>{ el.innerHTML = this[el.dataset.tfl](); });
+    box.querySelectorAll('[data-tfask]').forEach(w=>{ const st = this.fstate(w.dataset.tff);
+      w.classList.toggle('need', st.cls==='need'); w.classList.toggle('known', st.cls==='known'); const s = w.querySelector('.src'); if(s) s.textContent = st.src; });
+  },
+  redraw(){ const box = $('#tfBox'), keep = box.scrollTop, a = document.activeElement, id = a && box.contains(a) ? a.id : '';
+    this.draw(); box.scrollTop = keep; const el = id && document.getElementById(id); if(el) el.focus({preventScroll:true}); },
+  set(k, val, el){
+    const v = this.v, old = v[k]; v[k] = val;
+    if(k==='pickFrom' || k==='delTo') return this.placeChanged(k);
+    const put = (kk, x) => { v[kk] = x; const i = document.getElementById('tf_'+kk); if(i && i!==el) i.value = x; };
+    /* typed once: the crew name is also who ordered the shop stock and the onsite contact; the job address is also where it is delivered */
+    if(k==='crew'){ if(v.ssBy===old) put('ssBy', val); if(v.delTo==='JOB SITE' && v.delContact===old) put('delContact', val); }
+    if(k==='addr'){ const [a, b] = this.splitAddr(old), [st, city] = this.splitAddr(val);
+      ['del','pick'].forEach(p=>{ if(v[p==='del'?'delTo':'pickFrom']==='JOB SITE' && v[p+'Street']===a && v[p+'City']===b){ put(p+'Street', st); put(p+'City', city); } }); }
+    this.soft();
+  },
+  wire(){
+    const box = $('#tfBox');
+    $('#tfX').onclick = $('#tfCancel').onclick = ()=>this.close();
     $('#tfGo').onclick = ()=>this.make();
-    box.querySelectorAll('[data-tfk]').forEach(b=>b.onclick=()=>{ this.kind[+b.dataset.tfk] = b.dataset.v; const keep = box.scrollTop; this.draw(); $('#tfBox').scrollTop = keep; });
+    box.oninput = box.onchange = e=>{ const el = e.target.closest('[data-tf]'); if(!el || (el.type==='radio' && !el.checked) || this.v[el.dataset.tf]===el.value) return; this.set(el.dataset.tf, el.value, el); };
+    box.onclick = e=>{
+      const sw = e.target.closest('[data-tfk]'); if(sw){ this.kind[+sw.dataset.tfk] = sw.dataset.v; return this.redraw(); }
+      const b = e.target.closest('[data-tfa]'); if(!b) return;
+      if(b.dataset.tfa==='haz'){ const i = $('#tf_hazards'); i.value = 'None'; return this.set('hazards', 'None', i); }
+      const k = b.dataset.k; this.x[k] = !this.x[k];
+      box.querySelectorAll(`[data-tfb="${k}"]`).forEach(x=>{ x.hidden = !this.x[k]; });
+      box.querySelectorAll(`[data-tfa="fold"][data-k="${k}"]`).forEach(x=>x.setAttribute('aria-expanded', !!this.x[k]));
+    };
     Contacts.bind($('#tf_pickContact'), {phone: $('#tf_pickPhone')}); Contacts.bind($('#tf_delContact'), {phone: $('#tf_delPhone')});
   },
   /* changing a pick-up / delivery place swaps in what's saved for that place */
@@ -407,9 +478,55 @@ const ToolForms = {
     else if(k==='pickFrom'){ const sp = this.spot(v.pickFrom);
       v.pickContact = sp.contact||''; v.pickPhone = sp.phone||''; v.pickTruck = sp.truck||'';
       v.pickStreet = sp.street || (v.pickFrom==='JOB SITE' ? st : v.pickFrom==='ACTION WAREHOUSE' ? 'ACTION WAREHOUSE' : ''); v.pickCity = sp.city || (v.pickFrom==='JOB SITE' ? city : ''); }
-    else { if(v.delTo==='JOB SITE'){ v.delStreet = st; v.delCity = city; v.delContact = (this.job.truckTrip||{}).delContact || this.list.requestedBy || ''; if(!v.delDate) v.delDate = this.list.dateNeeded||''; }
+    else { if(v.delTo==='JOB SITE'){ const tt = this.job.truckTrip||{}; v.delStreet = st; v.delCity = city; v.delContact = tt.delContact || v.crew || this.list.requestedBy || ''; v.delPhone = tt.delPhone || this.phoneOf(v.delContact); if(!v.delDate) v.delDate = this.list.dateNeeded||''; }
       else { const sp = this.spot(v.delTo); v.delStreet = sp.street || (v.delTo==='ACTION WAREHOUSE' ? 'ACTION WAREHOUSE' : ''); v.delCity = sp.city||''; v.delContact = sp.contact||''; v.delPhone = sp.phone||''; } }
-    const keep = $('#tfBox').scrollTop; this.draw(); $('#tfBox').scrollTop = keep;
+    /* a place with no contact or address saved yet opens its details, so they are not missed */
+    const p = k==='pickFrom' ? 'pick' : 'del';
+    if(v[k]!=='NONE' && !['Contact','Phone','City'].some(x=>String(v[p+x]||'').trim())) this.x.filled = this.x[p] = true;
+    this.redraw();
+  },
+  /* v1.19: Actions > Warehouse forms opens the window in one tap. One list back: straight to it. Several: pick one. None: say so. */
+  ms(a){ return a && a.toMillis ? a.toMillis() : a && a.seconds ? a.seconds*1000 : (+new Date(a) || 0); },
+  toTools(msg){ this.close(); openTab = 'tools'; renderDrawer(); const t = $('#drawer .tabs.jt'); if(t) t.scrollIntoView({block:'start', behavior:'smooth'}); if(msg) toast(msg); },
+  async fromMenu(j){
+    if(!ToolReq.avail()) return this.toTools('Tool lists only come back in the online app, so the forms are made there.');
+    const t = j.toolLink && j.toolLink.t;
+    this.job = j; this.list = null; this.show();
+    if(!t) return this.none('No link has been sent to the crew for this job yet.');
+    let L = ToolReq.t===t && ToolReq.unsub && !ToolReq.loading && !ToolReq.err ? ToolReq.lists : null;
+    if(!L){
+      $('#tfBox').innerHTML = this.head('tool lists') + `<div class="note" style="padding:14px 0 18px">Loading the tool lists…</div>`; $('#tfX').onclick = ()=>this.close();
+      try{ const snap = await ToolReq.col().doc(t).collection('lists').orderBy('at','desc').limit(100).get(); L = snap.docs.map(d=>Object.assign({id:d.id}, d.data({serverTimestamps:'estimate'}))); }
+      catch(e){ if(this.job===j && !this.list) this.toTools(e.code==='permission-denied' ? 'Tool lists are waiting on a one-time update to the Firestore rules.' : 'Could not load the tool lists: '+(e.message||e)); return; }
+      if(this.job!==j || this.list || !$('#tfModal').classList.contains('open')) return;      // closed, or something else opened, while it loaded
+    }
+    L = L.map(l=>ToolReq.full(l, j));
+    if(!L.length) return this.none('Nothing has come back from the crew for this job yet.');
+    if(L.length===1) return this.open(j, L[0]);
+    this.pick(j, L);
+  },
+  none(why){
+    $('#tfBox').innerHTML = this.head('no tool list yet') + `<div class="tfbar"><span>The forms are filled from the crew's tool list. ${esc(why)}</span></div>
+      <p class="tfitems">Send the crew the link. When their list comes back, this opens straight to the forms.</p>
+      <div class="tfacts"><button class="btn" id="tfCancel">Close</button><button class="btn primary" id="tfGo">Go to the crew link</button></div>`;
+    const box = $('#tfBox'); box.oninput = box.onchange = box.onclick = null;
+    $('#tfX').onclick = $('#tfCancel').onclick = ()=>this.close(); $('#tfGo').onclick = ()=>this.toTools();
+  },
+  /* several lists are back: the ones with no forms yet first, then newest first */
+  pick(j, L){
+    const made = l => (j.toolForms||{})[l.id], split = l => { const s = (j.toolSplit||{})[l.id]||[], n = (l.lines||[]).length;
+      const st = (l.lines||[]).filter((i,k)=>s.length===n ? s[k]==='stock' : this.isStock(i)).length, t = n - st;
+      return [t ? `${t} tool${t===1?'':'s'}` : '', st ? `${st} shop stock` : ''].filter(Boolean).join(', ') || 'no tools'; };
+    L = L.slice().sort((a,b)=>(!!made(a) - !!made(b)) || (this.ms(b.at) - this.ms(a.at)));
+    $('#tfBox').innerHTML = this.head(`${L.length} tool lists are back`) + `<div class="ncostep">Which tool list?</div>
+      <div class="tfpicks">${L.map((l,i)=>{ const fm = made(l);
+        return `<button type="button" class="tfpick ${i===0?'first':''}" data-tfpick="${esc(l.id)}"><span class="t"><span><b>${esc(l.requestedBy||'Crew')}</b> · ${esc(JobChat.when(l.at))}</span><small>${esc(split(l))}${l.dateNeeded?' · needed '+esc(this.usd(l.dateNeeded)):''}${l.done?' · pulled':''}</small></span>
+          ${fm ? `<span class="pill done">Forms made ${esc(fdate(String(fm.at).slice(0,10)))}</span>` : `<span class="pill">Forms not made yet</span>`}</button>`; }).join('')}</div>
+      <p class="tfitems">A list with no forms yet is at the top, then newest first.</p>
+      <div class="tfacts"><button class="btn" id="tfCancel">Cancel</button></div>`;
+    const box = $('#tfBox'); box.oninput = box.onchange = null;
+    $('#tfX').onclick = $('#tfCancel').onclick = ()=>this.close();
+    box.onclick = e=>{ const b = e.target.closest('[data-tfpick]'), l = b && L.find(x=>x.id===b.dataset.tfpick); if(l) this.open(j, l); };
   },
   b64(s){ const b = atob(s), u = new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i] = b.charCodeAt(i); return u.buffer; },
   async build(tpl, cells){

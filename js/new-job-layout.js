@@ -230,7 +230,7 @@ function openActions(j, btn){
     if(a==='rfi') return openRfi(j);
     if(a==='foreman') return openForemanReport(j);
     if(a==='recap') return importRecap(j);
-    if(a==='forms'){ openTab = 'tools'; renderDrawer(); const t = $('#drawer .tabs.jt'); if(t) t.scrollIntoView({block:'start', behavior:'smooth'}); return toast('Press Warehouse forms on the returned tool list'); }
+    if(a==='forms') return ToolForms.fromMenu(j);
     if(a==='complete') return completeJob(j);
     if(a==='reopen') return reopenJob(j);
     if(a==='detach'){ const x = $('#dDetach'); return x && x.click(); }
