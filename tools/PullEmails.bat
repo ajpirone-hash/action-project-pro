@@ -120,6 +120,7 @@ function Save-Mail($mail, [string]$folderPath) {
         Date        = $received.ToString('yyyy-MM-dd HH:mm')
         Sender      = Get-CsvText $sender
         Address     = Get-CsvText $address
+        To          = Get-CsvText ([string]$mail.To)
         Subject     = Get-CsvText $subject
         Attachments = Get-CsvText ($atts.Saved -join '; ')
         Folder      = Get-CsvText $folderPath
