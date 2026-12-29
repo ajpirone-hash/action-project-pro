@@ -91,7 +91,16 @@ function bidBuild(j){
 /* Linked change orders: a job can be attached to another job as a change
    order (job.parentId). It keeps its own bid builder; its bid total rolls into
    the parent's CO total, with its status mapped to a CO status.             */
-const childrenOf = id => Store.jobs.filter(x=>x.parentId===id);
+/* v1.21 A change order's number (CO 1, CO 2 on the job's tabs) is its place in this list. The place used to be wherever the job
+   sat in the app's list in memory: a new one went in front as CO 1 and pushed the rest down, until the app was opened again and
+   the server's order (by saved id) took over. Now the order is fixed:
+     - change orders saved before v1.21 carry no coAt and keep the order the app opens with today, by their saved id;
+     - one added from v1.21 on is stamped with the time it became a change order (coAt) and goes after them.
+   So adding one never renumbers the others, and every device shows the same numbers. Nothing saved is rewritten. */
+const coDocId = j => encodeURIComponent(String(j.id)).replace(/\./g,'%2E');           // the id as the server sorts it (Cloud.enc)
+const coOrder = (a, b) => ((+a.coAt||0) - (+b.coAt||0)) || (coDocId(a) < coDocId(b) ? -1 : coDocId(a) > coDocId(b) ? 1 : 0);
+const childrenOf = id => Store.jobs.filter(x=>x.parentId===id).sort(coOrder);
+const coStamp = pid => Math.max(Date.now(), ...childrenOf(pid).map(c=>(+c.coAt||0) + 1));   // always after the ones already there, whatever this device's clock says
 const parentOf = j => j.parentId ? Store.get(j.parentId) : null;
 const isChild = j => !!parentOf(j);
 const topJobs = () => Store.jobs.filter(j=>!isChild(j));
