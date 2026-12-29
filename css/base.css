@@ -440,7 +440,7 @@ html.dark #tfBox .f.need .src{color:var(--gold,#e8a317)}
 .tffold{border:1px solid var(--line2,var(--line));border-radius:var(--rs,10px);background:var(--field,#fff);margin-bottom:8px}
 .tffoldb{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:11px 12px;border-radius:var(--rs,10px);min-height:48px;cursor:pointer}
 .tffoldt{min-width:0;display:flex;flex-direction:column;gap:2px}
-.tffoldt b{font-weight:600;font-size:14px}
+.tffoldt>b{font-weight:600;font-size:14px}
 .tffoldt small{font-size:12.5px;color:var(--muted);line-height:1.35}
 .tffoldt small .tfblank{font-weight:500;color:#9a6a00}
 html.dark .tffoldt small .tfblank{color:var(--gold,#e8a317)}
@@ -456,6 +456,9 @@ html.dark .tffoldt small .tfblank{color:var(--gold,#e8a317)}
 .tfnone{color:var(--muted);font-style:italic}
 .tflnk{border:0;background:none;padding:4px 0;font:inherit;font-weight:600;font-size:13px;color:var(--accent,#1b3a66);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .tfsub{margin-top:10px}
+#tfBox .f{min-width:0}
+#tfBox .f input,#tfBox .f select,#tfBox .f textarea{min-width:0;max-width:100%}
+@media (max-width:420px){#tfBox .tffoldbody .form{grid-template-columns:minmax(0,1fr)}}
 .tfsrow{flex-wrap:wrap}
 .tfsrow .tfsn{flex:1 1 150px}
 .tfprev{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:6px}
