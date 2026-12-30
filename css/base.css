@@ -212,6 +212,13 @@ table.rc{font-size:12px}table.rc td,table.rc th{padding:3px 6px}
 .bondd{font-size:11.5px;color:var(--muted);padding:0 0 4px 10px}
 .bondd div{display:flex;justify-content:space-between}
 select.inl{border:1px solid var(--line);border-radius:5px;padding:2px 4px;background:#fff;font-size:12.5px}
+/* v1.22 a box typed right in a list line (Supplier Quotes: quote # and amount). Looks like the dropdowns beside it. */
+input.ined{border:1px solid var(--line);border-radius:5px;padding:2px 6px;background:#fff;font:inherit;font-size:12.5px;color:var(--ink);width:auto;max-width:100%;min-width:0;box-sizing:border-box}
+input.ined.amt{text-align:right;font-variant-numeric:tabular-nums}
+input.ined:focus{outline:2px solid var(--accent);outline-offset:1px}
+input.ined:disabled{border-color:transparent;background:none;box-shadow:none;opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);padding-left:0;padding-right:0}
+td:has(input.ined){white-space:nowrap}
+@media (pointer:coarse){ input.ined{font-size:16px;padding:3px 6px} }   /* no zoom on iPhone, and easier to hit */
 .fedq{margin-top:14px;background:#f3f6fb;border:1px solid #d6e2f1;border-radius:10px;padding:12px 14px}
 .yn{display:flex;gap:18px;margin-top:8px}
 .rccheck{margin-top:12px;border-radius:10px;padding:10px 14px;font-size:13.5px}

@@ -295,7 +295,7 @@ const LOGS = {
     extraHead:['Hotel cost','Per diem','Total'], extra:r=>{const c=travelLine(r); return [money(c.hotel),money(c.pd),money(c.total)];},
     total:j=>totals(j).trav, totalLabel:'Travel cost'},
   // bid-building logs (always open)
-  bq:{label:'Supplier Quotes', key:'quotes',
+  bq:{label:'Supplier Quotes', key:'quotes', edit:['quote','amount'],   // v1.22 the quote # and the amount of a saved quote are typed right in the list
     cols:[['Supplier','supplier'],['Quote #','quote'],['Scope / items','desc'],['Recap line','cat','select',['Pipe, Valves, Fittings','Equipment']],['Date','date','date'],['Amount','amount','money'],['Use in bid','use','select',['Yes','No']]],
     total:j=>bidBuild(j).mat, totalLabel:'Quotes used in bid'},
   bs:{label:'Subcontractors', key:'subs',
@@ -324,6 +324,9 @@ function logTable(j, tabKey){
   const heads = L.cols.map(c=>[c[0], NUMT.has(c[2])]).concat((L.extraHead||[]).map(h=>[h,true]));
   const cell = (r,ri,[_,k,t,o]) => {
     if(t==='select') return `<td><select class="inl" data-edit="${ri}" data-ek="${k}">${opts(colOpts(o), r[k])}</select></td>`;
+    if((L.edit||[]).includes(k)) return t==='money'
+      ? `<td class="num"><input class="inl ined amt" inputmode="decimal" autocomplete="off" data-edit="${ri}" data-ek="${k}" data-et="money" value="${money(r[k],2)}" style="width:${Math.max(10, money(r[k],2).length+2)}ch" aria-label="${esc(_)}, line ${ri+1}"></td>`
+      : `<td><input class="inl ined" autocomplete="off" data-edit="${ri}" data-ek="${k}" data-et="text" value="${esc(r[k])}" size="${Math.min(18,Math.max(6,String(r[k]??'').length+1))}" aria-label="${esc(_)}, line ${ri+1}"></td>`;
     if(t==='money') return `<td class="num">${money(r[k],2)}</td>`;
     if(t==='date') return `<td>${fdate(r[k])}</td>`;
     if(t==='number' && L.editNum) return `<td class="num"><input class="inl" type="number" step="any" style="width:64px;text-align:right" data-edit="${ri}" data-ek="${k}" value="${r[k]??''}"></td>`;
@@ -494,7 +497,16 @@ function bindLog(j, wrap){
   });
   if(wrap.dataset.log==='mat'){ const T = moveTargets();
     wrap.querySelectorAll('[data-move]').forEach(s=>s.onchange=()=>moveMaterial(j, +s.dataset.move, T[+s.value])); }
-  wrap.querySelectorAll('[data-edit]').forEach(s=>s.onchange=()=>{ j[L.key][+s.dataset.edit][s.dataset.ek] = s.type==='number' ? +s.value : s.value; changed(); if(L.key==='materialItems') writeMaterialList(j).catch(()=>{}); });
+  wrap.querySelectorAll('[data-edit]').forEach(s=>s.onchange=()=>{
+    const row = j[L.key][+s.dataset.edit], k = s.dataset.ek;
+    if(s.dataset.et){                                   // v1.22 typed in place: saved at once, and the page is drawn again without losing your place
+      s._done = s.value;
+      const v = s.dataset.et==='money' ? typedMoney(s.value) : s.value.trim();
+      if(v==null){ s.value = money(row[k],2); toast('Type the amount as a number, like 1250.00'); return; }
+      if(v===(s.dataset.et==='money' ? +row[k]||0 : String(row[k]??''))){ if(s.dataset.et==='money') s.value = money(v,2); return; }
+      row[k] = v; Store.save(); redrawInPlace(); return;
+    }
+    row[k] = s.type==='number' ? +s.value : s.value; changed(); if(L.key==='materialItems') writeMaterialList(j).catch(()=>{}); });
   if(wrap.querySelector('[data-addrow]')) wrap.querySelector('[data-addrow]').onclick = ()=>{
     const row = {}; let filled = false;
     wrap.querySelectorAll('[data-add]').forEach(el=>{
@@ -507,6 +519,42 @@ function bindLog(j, wrap){
   };
 }
 function changed(){ Store.save(); render(); renderDrawer(); }
+/* v1.22 A number typed into a list line (Supplier Quotes: quote # and amount).
+   typedMoney: "$48,215.50", "48215.5" and "(120)" all read as a number; empty is 0; anything else is refused (null).
+   redrawInPlace: the totals have to be drawn again, and a redraw throws every box away. So it waits until the tap or click that
+   ended the typing is finished (a button pressed next still gets its click), then draws, and puts back the box you moved to,
+   how far each list was scrolled sideways, and anything typed in an Add form that was not added yet. */
+function typedMoney(v){
+  let t = String(v??'').replace(/[$,\s]/g,''); if(t==='') return 0;
+  const neg = /^\(.*\)$/.test(t); if(neg) t = t.slice(1,-1);
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(t) ? (neg ? -1 : 1) * +t : null;
+}
+let ptrDown = false, redrawWait = 0;
+addEventListener('pointerdown', ()=>{ ptrDown = true; }, true);
+['pointerup','pointercancel'].forEach(t=>addEventListener(t, ()=>{ ptrDown = false; }, true));
+function redrawInPlace(){
+  if(redrawWait) return;
+  const go = ()=>{
+    if(!redrawWait) return; clearTimeout(redrawWait); redrawWait = 0;
+    const logs = ()=>[...document.querySelectorAll('#drawer [data-log]')];
+    const a = document.activeElement, inLog = a && a.closest && a.closest('#drawer [data-log]');
+    const at = !inLog ? '' : a.dataset.edit!=null ? `[data-edit="${a.dataset.edit}"][data-ek="${a.dataset.ek}"]` : a.dataset.add ? `[data-add="${a.dataset.add}"]` : '';
+    let sel = null; try{ if(at && a.tagName==='INPUT' && a.selectionStart!=null) sel = [a.selectionStart, a.selectionEnd, a.value]; }catch(_){}
+    const half = !!(sel && a.dataset.et && a.value!==a.defaultValue && a.value!==a._done);   // already typing in the next box: what is typed so far comes along
+    const keep = logs().map(w=>({log:w.dataset.log, left:[...w.querySelectorAll('.tscroll, table')].map(x=>x.scrollLeft),
+      add:[...w.querySelectorAll('[data-add]')].map(x=>[x.dataset.add, x.value])}));
+    render(); renderDrawer();
+    logs().forEach(w=>{ const was = keep.find(x=>x.log===w.dataset.log); if(!was) return;
+      was.add.forEach(([k,v])=>{ const x = w.querySelector(`[data-add="${k}"]`); if(x && x.value!==v) x.value = v; });
+      [...w.querySelectorAll('.tscroll, table')].forEach((x,i)=>{ if(was.left[i]) x.scrollLeft = was.left[i]; }); });
+    const n = at && document.querySelector(`#drawer [data-log="${inLog.dataset.log}"] ${at}`);
+    if(n && !n.disabled){ if(half) n.value = sel[2];
+      n.focus({preventScroll:true}); try{ if(sel && n.value===sel[2]) n.setSelectionRange(sel[0], sel[1]); else if(n.select) n.select(); }catch(_){} }
+  };
+  redrawWait = setTimeout(go, 1500);                                                   // in case the finger or mouse button never reports back
+  if(ptrDown) ['pointerup','pointercancel'].forEach(t=>addEventListener(t, ()=>setTimeout(go, 0), {capture:true, once:true}));
+  else setTimeout(go, 0);
+}
 
 let bidTab = 'bq';
 /* Bonding box (shown when the job's bond is on): bid bond / bid guarantee. */

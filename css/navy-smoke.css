@@ -42,7 +42,7 @@ html .status-sel{background:var(--field)!important;border:1px solid color-mix(in
 html.dark .status-sel{box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
 html .pri{border-radius:6px;font-weight:650}
 /* controls */
-html .search,html .sort,html .f input,html .f select,html .f textarea,html select.inl,html .bset .pct{background:var(--field)!important;border:1px solid var(--line2)!important;border-radius:10px!important;box-shadow:inset 0 1px 2px rgba(15,30,60,.06)}
+html .search,html .sort,html .f input,html .f select,html .f textarea,html select.inl,html input.ined:not(:disabled),html .bset .pct{background:var(--field)!important;border:1px solid var(--line2)!important;border-radius:10px!important;box-shadow:inset 0 1px 2px rgba(15,30,60,.06)}
 html .search:focus,html .f input:focus{outline:none;border-color:var(--accent)!important;box-shadow:0 0 0 4px var(--focus)!important}
 html main .chip.on{border-bottom-color:var(--accent)!important}
 html :is(main,.drawer,.modal) .btn{border-radius:10px;background:var(--field);border:1px solid var(--line2);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 1px 2px rgba(15,30,60,.06);transition:transform .35s var(--spring),box-shadow .2s}
