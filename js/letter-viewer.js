@@ -1,10 +1,12 @@
-/* v0.62 quote letter viewer.
+/* v0.62 quote letter viewer. v1.23: opens every PDF on a job's Files card, supplier quotes included.
    Opens a quote letter as its pages, the way the PDF looks (letterhead, layout, signature), with
    Download PDF and Download Word. Works for:
    - letters made in the app (Preview in the quote letter window, and right after Make),
    - saved letters in a job's Files card: a saved PDF is shown as-is; a Word letter with no PDF
-     beside it is laid out into a PDF in the browser (same engine as the app's PDF letters).
-   PDF pages are drawn with pdf.js (sdk/pdfjs), so they look the same on phone, tablet and desktop. */
+     beside it is laid out into a PDF in the browser (same engine as the app's PDF letters),
+   - any other saved PDF (forms, scans, supplier quotes), shown as-is.
+   PDF pages are drawn with pdf.js (sdk/pdfjs), so they look the same on phone, tablet and desktop.
+   Only the pages near the screen are drawn, so a long scan does not run a phone or tablet out of memory. */
 const LetterView = {
   el: null, src: null, doc: null, zoom: 1, token: 0, lastW: 0, pushed: false, back: null,
   ICON: {
@@ -21,13 +23,13 @@ const LetterView = {
     return this.pdfjs = m;
   },
 
-  /* a saved letter (j.docFiles entry); finds the PDF or Word copy saved beside it */
+  /* a saved file (j.docFiles or j.quotePdfs entry); a saved letter also finds the PDF or Word copy saved beside it */
   openFile(j, e){
-    const b = this.base(e.name).toLowerCase(), x = JobDocs.ext(e.name);
-    const sib = docsOf(j).filter(f=>f!==e && this.base(f.name).toLowerCase()===b);
-    const pdfE = x==='pdf' ? e : sib.find(f=>JobDocs.ext(f.name)==='pdf');
+    const quote = (j.quotePdfs||[]).includes(e), b = this.base(e.name).toLowerCase(), x = JobDocs.ext(e.name);
+    const sib = quote ? [] : docsOf(j).filter(f=>f!==e && this.base(f.name).toLowerCase()===b);
+    const pdfE = quote || x==='pdf' ? e : sib.find(f=>JobDocs.ext(f.name)==='pdf');
     const wordE = /^docx?$/.test(x) ? e : sib.find(f=>/^docx?$/.test(JobDocs.ext(f.name)));
-    const who = e.from==='generated' ? 'Made in the app' : 'Uploaded';
+    const who = e.from==='generated' ? 'Made in the app' : e.from==='claude' ? 'Added by Claude' : quote ? 'Added' : 'Uploaded';
     this.show({
       title: this.base(e.name),
       sub: [j.sv ? String(j.sv).toUpperCase() : '', j.name, who + (e.at ? ' ' + fdate(String(e.at).slice(0,10)) : '')].filter(Boolean).join(' · '),
@@ -96,8 +98,8 @@ const LetterView = {
 
   async show(src){
     const el = this.build(), my = ++this.token;
-    this.src = src; this.doc = null; this.zoom = 1; this.lastW = 0; this.back = document.activeElement;
-    el.querySelector('#lvName').textContent = src.title || 'Quote letter';
+    this.src = src; this.drop(); this.zoom = 1; this.lastW = 0; this.back = document.activeElement;
+    el.querySelector('#lvName').textContent = src.title || 'File';
     el.querySelector('#lvSub').textContent = src.sub || '';
     el.querySelector('#lvNote').hidden = true;
     el.querySelectorAll('[data-lvdl="word"]').forEach(b=>b.hidden = !src.word);
@@ -124,7 +126,7 @@ const LetterView = {
   note(t){ const n = this.el.querySelector('#lvNote'); n.textContent = t; n.hidden = false; },
   skeleton(){
     const w = this.fitW();
-    this.el.querySelector('#lvPages').innerHTML = `<div class="lvpage sk" style="width:${w}px;height:${Math.round(w*11/8.5)}px" aria-label="Loading the letter"><div class="lvsk"><i class="logo"></i><i style="width:22%"></i><i style="width:34%"></i><i style="width:30%"></i><i style="width:26%;margin-bottom:18px"></i><i style="width:70%"></i><i style="width:92%"></i><i style="width:86%"></i><i style="width:90%"></i><i style="width:64%"></i></div></div>`;
+    this.el.querySelector('#lvPages').innerHTML = `<div class="lvpage sk" style="width:${w}px;height:${Math.round(w*11/8.5)}px" aria-label="Loading the file"><div class="lvsk"><i class="logo"></i><i style="width:22%"></i><i style="width:34%"></i><i style="width:30%"></i><i style="width:26%;margin-bottom:18px"></i><i style="width:70%"></i><i style="width:92%"></i><i style="width:86%"></i><i style="width:90%"></i><i style="width:64%"></i></div></div>`;
   },
   fail(err){
     const has = !!(this.src && (this.src.word || (this.src.pdf && !this.src.pdf.made)));
@@ -135,17 +137,25 @@ const LetterView = {
     let lib;
     try{ lib = await this.lib(); }
     catch(_){ // no pdf.js (opened from the file on the PC): let the browser show the PDF
-      const f = document.createElement('iframe'); f.className = 'lvframe'; f.title = 'Quote letter';
+      const f = document.createElement('iframe'); f.className = 'lvframe'; f.title = this.src.title || 'File';
       f.src = URL.createObjectURL(new Blob([u8], {type:'application/pdf'}));
       const P = this.el.querySelector('#lvPages'); P.innerHTML = ''; P.appendChild(f);
       this.el.querySelector('.lvzoom').hidden = true; return;
     }
     this.el.querySelector('.lvzoom').hidden = false;
     const task = lib.getDocument({data: u8.slice(), standardFontDataUrl: new URL('sdk/pdfjs/standard_fonts/', location.href).href, isEvalSupported:false});
-    const doc = await task.promise;
+    let doc;
+    try{ doc = await task.promise; }
+    catch(err){
+      const n = err && err.name;
+      if(n==='PasswordException') throw new Error('This PDF is locked with a password, so it can\'t be shown here.');
+      if(n==='InvalidPDFException') throw new Error('This file is damaged or is not a real PDF.');
+      throw err;
+    }
     if(my!==this.token){ doc.destroy(); return; }
-    this.doc = doc; this.pages = [];
-    for(let i=1;i<=doc.numPages;i++) this.pages.push(await doc.getPage(i));
+    const pages = [];
+    for(let i=1;i<=doc.numPages;i++){ pages.push(await doc.getPage(i)); if(my!==this.token){ doc.destroy(); return; } }
+    this.doc = doc; this.pages = pages;
     this.paint(true);
   },
   fitW(){
@@ -168,25 +178,43 @@ const LetterView = {
     el.querySelector('[data-lvz="-1"]').disabled = this.zoom<=0.75; el.querySelector('[data-lvz="1"]').disabled = this.zoom>=2.5;
     if(!force && Math.abs(w - this.lastW) < 4) return;
     this.lastW = w;
-    const P = el.querySelector('#lvPages'), dpr = Math.min(3, Math.max(1, devicePixelRatio||1)), my = this.token;
-    P.innerHTML = '';
+    const P = el.querySelector('#lvPages');
+    this.freeAll(); P.innerHTML = '';
+    this.seen = new IntersectionObserver(L=>L.forEach(x=>x.isIntersecting ? this.drawPage(x.target) : this.freePage(x.target)), {root: el.querySelector('#lvScroll'), rootMargin: '100% 100%'});
     this.pages.forEach((pg, i)=>{
-      const v0 = pg.getViewport({scale:1}), s = w / v0.width, h = Math.round(v0.height * s);
-      const box = document.createElement('div'); box.className = 'lvpage'; box.style.width = w + 'px'; box.style.height = h + 'px';
-      box.setAttribute('role','img'); box.setAttribute('aria-label', `${this.src.title || 'Letter'}, page ${i+1}`);
-      const c = document.createElement('canvas'); box.appendChild(c); P.appendChild(box);
-      const v = pg.getViewport({scale: s * dpr});
-      c.width = Math.floor(v.width); c.height = Math.floor(v.height);
-      if(pg._lvTask) try{ pg._lvTask.cancel(); }catch(_){}
-      pg._lvTask = pg.render({canvasContext: c.getContext('2d'), viewport: v});
-      pg._lvTask.promise.catch(()=>{});
+      const v0 = pg.getViewport({scale:1}), s = w / v0.width;
+      const box = document.createElement('div'); box.className = 'lvpage'; box.style.width = w + 'px'; box.style.height = Math.round(v0.height * s) + 'px';
+      box.setAttribute('role','img'); box.setAttribute('aria-label', `${this.src.title || 'File'}, page ${i+1}`);
+      box._pg = pg; box._s = s;
+      P.appendChild(box); this.seen.observe(box);
     });
   },
+  /* v1.23: a page is drawn when it comes near the screen and let go once it is well past it */
+  MAXPX: 16e6,   // iPhone and iPad show a blank page above about 16.7 million dots
+  drawPage(box){
+    if(box.querySelector('canvas')) return;
+    const pg = box._pg, v0 = pg.getViewport({scale:1}), dpr = Math.min(3, Math.max(1, devicePixelRatio||1));
+    const v = pg.getViewport({scale: Math.min(box._s * dpr, Math.sqrt(this.MAXPX / (v0.width * v0.height)))});
+    const c = document.createElement('canvas'); c.width = Math.floor(v.width); c.height = Math.floor(v.height);
+    box.appendChild(c);
+    box._task = pg.render({canvasContext: c.getContext('2d'), viewport: v});
+    box._task.promise.catch(()=>{});
+  },
+  freePage(box){
+    if(box._task){ try{ box._task.cancel(); }catch(_){} box._task = null; }
+    const c = box.querySelector('canvas'); if(c){ c.width = c.height = 0; c.remove(); }
+  },
+  freeAll(){
+    if(this.seen){ this.seen.disconnect(); this.seen = null; }
+    this.el.querySelectorAll('.lvpage').forEach(b=>this.freePage(b));
+  },
+  /* let go of the open PDF */
+  drop(){ this.freeAll(); if(this.doc){ try{ this.doc.destroy(); }catch(_){} } this.doc = null; this.pages = []; },
   async download(k){
     const s = this.src && this.src[k]; if(!s) return;
     try{
       if(!s.blob) await this.bytes(s);
-      const a = document.createElement('a'); a.href = URL.createObjectURL(s.blob); a.download = s.name || ('Quote letter.' + (k==='pdf'?'pdf':'docx'));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(s.blob); a.download = s.name || ('File.' + (k==='pdf'?'pdf':'docx'));
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 8000);
     }catch(err){
       if(s.entry && s.entry.url){ location.href = s.entry.url; return; }
@@ -197,7 +225,7 @@ const LetterView = {
     if(!this.el || this.el.hidden) return;
     this.token++;
     this.el.hidden = true; document.documentElement.classList.remove('lvopen');
-    if(this.doc){ try{ this.doc.destroy(); }catch(_){} this.doc = null; }
+    this.drop();
     this.el.querySelector('#lvPages').innerHTML = '';
     this.el.querySelectorAll('iframe').forEach(f=>URL.revokeObjectURL(f.src));
     if(!fromPop && this.pushed){ this.pushed = false; try{ history.back(); }catch(_){} }
@@ -205,9 +233,9 @@ const LetterView = {
   }
 };
 window.LetterView = LetterView;
-// View on a letter in a job's Files card
+// View on a file in a job's Files card (data-lview: a saved document, data-qview: a quote PDF)
 document.addEventListener('click', e=>{
-  const b = e.target.closest && e.target.closest('[data-lview]'); if(!b) return;
-  const j = Store.get(openId), f = j && docsOf(j).find(x=>x.id===b.dataset.lview); if(!f) return;
+  const b = e.target.closest && e.target.closest('[data-lview],[data-qview]'); if(!b) return;
+  const j = Store.get(openId), q = b.dataset.qview, f = j && (q ? (j.quotePdfs||[]).find(x=>x.id===q) : docsOf(j).find(x=>x.id===b.dataset.lview)); if(!f) return;
   e.preventDefault(); LetterView.openFile(j, f);
 });

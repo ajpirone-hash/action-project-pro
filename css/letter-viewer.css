@@ -16,6 +16,7 @@ html.dark .lv{background:#050507}
 .lvzoom span{min-width:46px;text-align:center;font:500 12px/1 var(--num);color:var(--ink2);font-variant-numeric:tabular-nums;border-left:1px solid var(--line);border-right:1px solid var(--line);padding:10px 0}
 .lvdl{display:flex;gap:8px;flex:none}
 .lvdl .btn,.lvfoot .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;white-space:nowrap}
+.lvdl .btn[hidden],.lvfoot .btn[hidden]{display:none}   /* no Word copy, no Word button */
 .lvdl .btn svg,.lvfoot .btn svg{width:15px;height:15px;flex:none}
 .lvdl .btn:disabled,.lvfoot .btn:disabled{opacity:.45;cursor:default}
 .lv .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -55,6 +56,6 @@ html.dark .lvpage{box-shadow:0 0 0 1px rgba(255,255,255,.06),0 14px 40px -10px r
   .lvfoot{display:flex;gap:8px;flex:none;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
   .lvfoot .btn{flex:1;min-height:44px;font-size:14px}
 }
-/* the letter row in Files gets a View button */
+/* the View button on a row in Files */
 #drawer .njact .btn.lvopenbtn{font-weight:600;background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 #drawer .njact .btn.lvopenbtn:hover{filter:brightness(1.08)}
