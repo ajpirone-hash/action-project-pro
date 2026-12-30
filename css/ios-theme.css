@@ -177,7 +177,7 @@ a{color:var(--accent)}
 .db>.card,.db>.lockwrap,.db>div{flex:none}
 
 .f label{color:var(--muted)}
-.f input,.f select,.f textarea,.addgrid input,.addgrid select,select.inl,.bset .pct,.sum .pct,.chatin textarea{background:var(--field,var(--panel));border:1px solid var(--line2);border-radius:var(--rs);color:var(--ink)}
+.f input,.f select,.f textarea,.addgrid input,.addgrid select,select.inl,input.ined,.bset .pct,.sum .pct,.chatin textarea{background:var(--field,var(--panel));border:1px solid var(--line2);border-radius:var(--rs);color:var(--ink)}
 .f input:focus,.f select:focus,.f textarea:focus,.addgrid input:focus,.addgrid select:focus,.chatin textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--focus)}
 .f .ro{color:var(--ink)}
 

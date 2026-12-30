@@ -54,7 +54,7 @@ View-only accounts only see the copy items.`},
  x:`New bids are known by their SV # (for example SV26-1545). When a job is awarded and the company gives it a job number, open the job, press the SV # button or Actions, choose **Change to job number...**, type it and press Save job number. The job number becomes the main ID; the SV # stays on the job and still works in search, PDF intake and links. Edit or remove it from the same menu ("Go back to SV number").`},
 {id:'bidbuilder', t:'Bid builder (Build the bid)', k:'bid builder build estimate price markup o&p labor hours material quotes subs rentals expenses suggested total rates locals escalation consumables tax',
  x:`The **Build the bid** card prices a bid. Tabs: Supplier Quotes, Subcontractors, Equipment Rentals, Labor Estimate, Job Expenses. Add lines with + Add line (or paste rows from Excel).
-- Supplier Quotes: supplier, quote #, scope, recap line, amount, Use in bid. Settings on this tab: consumables ($/MH or lump), sales tax %, material O&P %.
+- Supplier Quotes: supplier, quote #, scope, recap line, amount, Use in bid. On a quote already in the list, the quote # and the amount can be typed over right in the line (saved when you leave the box or press Enter). Settings on this tab: consumables ($/MH or lump), sales tax %, material O&P %.
 - Subcontractors: company, trade, outside sub or Action dept, quote, status; O&P on subs & rentals %.
 - Labor Estimate: classification, straight time or overtime, hours. Rates picks the labor rate set (Edit rates for another state or local); escalation hours, clean-up %, O&P on labor & expenses %.
 - Job Expenses: hotel, per diem, travel time and others; tool & truck $/day, inter office $.
